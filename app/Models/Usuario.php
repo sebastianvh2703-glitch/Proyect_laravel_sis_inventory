@@ -12,6 +12,7 @@ class Usuario extends Model
         'password',
         'idPersonal',
         'idRol',
+        'st_registro',
         'idUsuarioCrea',
         'fechaCrea',
         'pcTerminalCrea',

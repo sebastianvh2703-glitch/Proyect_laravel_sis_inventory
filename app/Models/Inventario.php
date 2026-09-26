@@ -12,14 +12,10 @@ class Inventario extends Model
         'idSala',
         'serie',
         'numero',
-        'nombreSala',
         'inventarioDRELM',
         'idCoordinadorArea',
-        'nombreCoordinadorArea',
         'idAsistenteAreaT1',
-        'nombreAsistenteAreaT1',
         'idAsistenteAreaT2',
-        'nombreAsistenteAreaT2',
         'fechaEntrega',
         'observacion',
         'st_inventario',
@@ -31,5 +27,4 @@ class Inventario extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
-
 }

@@ -24,6 +24,7 @@ return new class extends Migration
             $table->string('direccion',100)->nullable();
             //estado
             $table->boolean('st_registro')->default(true);
+            $table->softDeletes();
             //auditoria creacion
             $table->string('idUsuarioCrea', 20);
             $table->timestamp('fechaCrea')->useCurrent();

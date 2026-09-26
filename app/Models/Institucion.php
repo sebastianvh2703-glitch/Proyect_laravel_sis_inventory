@@ -15,7 +15,7 @@ class Institucion extends Model
         'sitioWeb',
         'telefono',
         'email',
-        'Director',
+        'director',
         'mision',
         'vision',
         'st_registro',

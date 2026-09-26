@@ -8,11 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class Grupo extends Model
 {
     protected $fillable = [
-        'idProgramaEstudio',
         'idSala',
         'nombre',
-        'codigoInterno',
-        'estado',
         'observacion',
         'st_registro',
         'idUsuarioCrea',

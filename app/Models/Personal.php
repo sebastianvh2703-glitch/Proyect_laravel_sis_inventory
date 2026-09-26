@@ -8,12 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 class Personal extends Model
 {
     protected $fillable = [
-        'apellidos',
-        'nombres',
+        'apellido',
+        'nombre',
         'dni',
-        'turno',
-        'celular',
         'email',
+        'telefono',
         'direccion',
         'st_registro',
         'idUsuarioCrea',

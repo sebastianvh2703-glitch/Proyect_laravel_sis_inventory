@@ -9,7 +9,6 @@ class Modelo extends Model
 {
     protected $fillable = [
         'idMarca',
-        'idProgramaEstudio',
         'nombre',
         'st_registro',
         'idUsuarioCrea',

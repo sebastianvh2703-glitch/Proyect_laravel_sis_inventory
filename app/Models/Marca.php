@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 class Marca extends Model
 {
     protected $fillable = [
-        'idProgramaEstudio',
         'nombre',
         'st_registro',
         'idUsuarioCrea',
