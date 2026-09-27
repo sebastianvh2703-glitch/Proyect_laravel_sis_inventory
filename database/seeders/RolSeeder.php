@@ -21,7 +21,12 @@ class RolSeeder extends Seeder
         ];
 
         foreach ($roles as $rol) {
-            Rol::firstOrCreate(['nombreRol' => $rol['nombreRol']], $rol);
+            Rol::firstOrCreate(
+                ['nombreRol' => $rol['nombreRol']],
+                array_merge($rol, [
+                    'pcTerminalCrea' => 'SEEDER',
+                ])
+            );
         }
     }
 }

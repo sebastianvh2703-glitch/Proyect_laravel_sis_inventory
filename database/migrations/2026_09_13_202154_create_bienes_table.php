@@ -32,7 +32,7 @@ return new class extends Migration
             $table->boolean('st_registro')->default(true);
             $table->softDeletes();
             //auditoria creacion
-            $table->unsignedBigInteger('idUsuarioCrea');
+            $table->unsignedBigInteger('idUsuarioCrea')->nullable();
             $table->timestamp('fechaCrea')->useCurrent();
             $table->string('pcTerminalCrea', 45);
             //auditoria modificacion
