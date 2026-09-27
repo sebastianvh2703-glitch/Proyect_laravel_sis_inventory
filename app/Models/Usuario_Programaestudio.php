@@ -12,6 +12,7 @@ class Usuario_Programaestudio extends Model
 
     protected $table = 'usuario_programaestudios';
     protected $primaryKey = 'idUsuarioProgramaEstudio';
+    public $timestamps = false;
 
     protected $fillable = [
         'idUsuario',

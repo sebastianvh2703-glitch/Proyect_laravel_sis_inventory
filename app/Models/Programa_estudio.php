@@ -12,6 +12,7 @@ class Programa_Estudio extends Model
 
     protected $table = 'programa_estudios';
     protected $primaryKey = 'idProgramaEstudio';
+    public $timestamps = false;
 
     protected $fillable = [
         'idInstitucion',

@@ -12,6 +12,7 @@ class Institucion extends Model
 
     protected $table = 'instituciones';
     protected $primaryKey = 'idInstitucion';
+    public $timestamps = false;
 
     protected $fillable = [
         'ruc',

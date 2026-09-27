@@ -12,6 +12,7 @@ class Sala extends Model
 
     protected $table = 'salas';
     protected $primaryKey = 'idSala';
+    public $timestamps = false;
 
     protected $fillable = [
         'idProgramaEstudio',

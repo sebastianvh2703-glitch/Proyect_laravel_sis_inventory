@@ -12,6 +12,7 @@ class Tipo extends Model
 
     protected $table = 'tipos';
     protected $primaryKey = 'idTipo';
+    public $timestamps = false;
 
     protected $fillable = [
         'nombre',

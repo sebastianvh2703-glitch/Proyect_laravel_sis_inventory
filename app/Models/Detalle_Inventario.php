@@ -12,6 +12,7 @@ class Detalle_Inventario extends Model
 
     protected $table = 'detalle_inventarios';
     protected $primaryKey = 'idInventarioDetalle';
+    public $timestamps = false;
 
     protected $fillable = [
         'idInventario',

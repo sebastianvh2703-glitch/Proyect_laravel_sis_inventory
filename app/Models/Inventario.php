@@ -12,6 +12,7 @@ class Inventario extends Model
 
     protected $table = 'inventarios';
     protected $primaryKey = 'idInventario';
+    public $timestamps = false;
 
     protected $fillable = [
         'idProgramaEstudio',

@@ -12,6 +12,7 @@ class Modelo extends Model
 
     protected $table = 'modelos';
     protected $primaryKey = 'idModelo';
+    public $timestamps = false;
 
     protected $fillable = [
         'idMarca',

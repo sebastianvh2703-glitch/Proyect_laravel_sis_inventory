@@ -12,6 +12,7 @@ class Grupo extends Model
 
     protected $table = 'grupos';
     protected $primaryKey = 'idGrupo';
+    public $timestamps = false;
 
     protected $fillable = [
         'idSala',

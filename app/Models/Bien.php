@@ -12,6 +12,7 @@ class Bien extends Model
 
     protected $table = 'bienes';
     protected $primaryKey = 'idBien';
+    public $timestamps = false;
 
     protected $fillable = [
         'idSala',

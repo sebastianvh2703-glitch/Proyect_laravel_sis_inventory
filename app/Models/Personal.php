@@ -12,6 +12,7 @@ class Personal extends Model
 
     protected $table = 'personales';
     protected $primaryKey = 'idPersonal';
+    public $timestamps = false;
 
     protected $fillable = [
         'apellido',

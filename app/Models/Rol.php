@@ -12,6 +12,7 @@ class Rol extends Model
 
     protected $table = 'roles';
     protected $primaryKey = 'idRol';
+    public $timestamps = false;
 
     protected $fillable = [
         'nombreRol',

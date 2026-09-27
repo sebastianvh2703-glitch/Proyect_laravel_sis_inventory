@@ -12,6 +12,7 @@ class Estado extends Model
 
     protected $table = 'estados';
     protected $primaryKey = 'idEstado';
+    public $timestamps = false;
 
     protected $fillable = [
         'nombre',

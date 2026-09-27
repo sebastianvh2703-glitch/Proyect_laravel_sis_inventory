@@ -12,6 +12,7 @@ class Usuario extends Model
 
     protected $table = 'usuarios';
     protected $primaryKey = 'idUsuario';
+    public $timestamps = false;
 
     protected $fillable = [
         'nickname',
