@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Tipo extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'tipos';
+    protected $primaryKey = 'idTipo';
+
     protected $fillable = [
         'nombre',
         'st_registro',
@@ -17,4 +23,20 @@ class Tipo extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+
+    protected $casts = [
+        'st_registro' => 'boolean',
+        'fechaCrea' => 'datetime',
+        'fechaModifica' => 'datetime',
+    ];
+
+    public function bienes()
+    {
+        return $this->hasMany(Bien::class, 'idTipo', 'idTipo');
+    }
+
+    public function detalleInventarios()
+    {
+        return $this->hasMany(Detalle_Inventario::class, 'idTipo', 'idTipo');
+    }
 }

@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Detalle_Inventario extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'detalle_inventarios';
+    protected $primaryKey = 'idInventarioDetalle';
+
     protected $fillable = [
         'idInventario',
         'idBien',
@@ -33,4 +39,45 @@ class Detalle_Inventario extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+
+    protected $casts = [
+        'st_registro' => 'boolean',
+        'fechaCrea' => 'datetime',
+        'fechaModifica' => 'datetime',
+    ];
+
+    public function inventario()
+    {
+        return $this->belongsTo(Inventario::class, 'idInventario', 'idInventario');
+    }
+
+    public function bien()
+    {
+        return $this->belongsTo(Bien::class, 'idBien', 'idBien');
+    }
+
+    public function grupo()
+    {
+        return $this->belongsTo(Grupo::class, 'idGrupo', 'idGrupo');
+    }
+
+    public function tipo()
+    {
+        return $this->belongsTo(Tipo::class, 'idTipo', 'idTipo');
+    }
+
+    public function marca()
+    {
+        return $this->belongsTo(Marca::class, 'idMarca', 'idMarca');
+    }
+
+    public function modelo()
+    {
+        return $this->belongsTo(Modelo::class, 'idModelo', 'idModelo');
+    }
+
+    public function estado()
+    {
+        return $this->belongsTo(Estado::class, 'idEstado', 'idEstado');
+    }
 }

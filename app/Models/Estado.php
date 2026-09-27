@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Estado extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'estados';
+    protected $primaryKey = 'idEstado';
+
     protected $fillable = [
         'nombre',
         'st_registro',
@@ -17,4 +23,20 @@ class Estado extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+
+    protected $casts = [
+        'st_registro' => 'boolean',
+        'fechaCrea' => 'datetime',
+        'fechaModifica' => 'datetime',
+    ];
+
+    public function bienes()
+    {
+        return $this->hasMany(Bien::class, 'idEstado', 'idEstado');
+    }
+
+    public function detalleInventarios()
+    {
+        return $this->hasMany(Detalle_Inventario::class, 'idEstado', 'idEstado');
+    }
 }

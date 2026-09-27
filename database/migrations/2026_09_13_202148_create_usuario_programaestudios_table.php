@@ -20,11 +20,11 @@ return new class extends Migration
             $table->boolean('acceso')->default(true);
             $table->softDeletes();
             //auditoría Creación
-            $table->string('idUsuarioCrea', 20);
+            $table->unsignedBigInteger('idUsuarioCrea');
             $table->timestamp('fechaCrea')->useCurrent();
             $table->string('pcTerminalCrea', 45);
             //auditoría Modificación
-            $table->string('idUsuarioModifica', 20)->nullable();
+            $table->unsignedBigInteger('idUsuarioModifica')->nullable();
             $table->timestamp('fechaModifica')->nullable();
             $table->string('pcTerminalModifica', 45)->nullable();
             //restriccion

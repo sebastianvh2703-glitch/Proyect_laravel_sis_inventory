@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Marca extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'marcas';
+    protected $primaryKey = 'idMarca';
+
     protected $fillable = [
         'nombre',
         'st_registro',
@@ -17,4 +23,25 @@ class Marca extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+
+    protected $casts = [
+        'st_registro' => 'boolean',
+        'fechaCrea' => 'datetime',
+        'fechaModifica' => 'datetime',
+    ];
+
+    public function modelos()
+    {
+        return $this->hasMany(Modelo::class, 'idMarca', 'idMarca');
+    }
+
+    public function bienes()
+    {
+        return $this->hasMany(Bien::class, 'idMarca', 'idMarca');
+    }
+
+    public function detalleInventarios()
+    {
+        return $this->hasMany(Detalle_Inventario::class, 'idMarca', 'idMarca');
+    }
 }

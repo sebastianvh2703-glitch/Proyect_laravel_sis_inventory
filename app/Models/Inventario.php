@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Inventario extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'inventarios';
+    protected $primaryKey = 'idInventario';
+
     protected $fillable = [
         'idProgramaEstudio',
         'idSala',
@@ -27,4 +33,39 @@ class Inventario extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+
+
+    protected $casts = [
+        'fechaEntrega' => 'date',
+    ];
+
+    public function programaEstudio()
+    {
+        return $this->belongsTo(Programa_Estudio::class, 'idProgramaEstudio', 'idProgramaEstudio');
+    }
+
+    public function sala()
+    {
+        return $this->belongsTo(Sala::class, 'idSala', 'idSala');
+    }
+
+    public function coordinadorArea()
+    {
+        return $this->belongsTo(Personal::class, 'idCoordinadorArea', 'idPersonal');
+    }
+
+    public function asistenteAreaT1()
+    {
+        return $this->belongsTo(Personal::class, 'idAsistenteAreaT1', 'idPersonal');
+    }
+
+    public function asistenteAreaT2()
+    {
+        return $this->belongsTo(Personal::class, 'idAsistenteAreaT2', 'idPersonal');
+    }
+
+    public function detalles()
+    {
+        return $this->hasMany(Detalle_Inventario::class, 'idInventario', 'idInventario');
+    }
 }

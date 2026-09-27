@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Rol extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'roles';
+    protected $primaryKey = 'idRol';
+
     protected $fillable = [
         'nombreRol',
         'descripcion',
@@ -18,4 +24,15 @@ class Rol extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+
+    protected $casts = [
+        'st_registro' => 'boolean',
+        'fechaCrea' => 'datetime',
+        'fechaModifica' => 'datetime',
+    ];
+
+    public function usuarios()
+    {
+        return $this->hasMany(Usuario::class, 'idRol', 'idRol');
+    }
 }

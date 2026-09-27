@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Grupo extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'grupos';
+    protected $primaryKey = 'idGrupo';
+
     protected $fillable = [
         'idSala',
         'nombre',
@@ -19,4 +25,25 @@ class Grupo extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+
+    protected $casts = [
+        'st_registro' => 'boolean',
+        'fechaCrea' => 'datetime',
+        'fechaModifica' => 'datetime',
+    ];
+
+    public function sala()
+    {
+        return $this->belongsTo(Sala::class, 'idSala', 'idSala');
+    }
+
+    public function bienes()
+    {
+        return $this->hasMany(Bien::class, 'idGrupo', 'idGrupo');
+    }
+
+    public function detalleInventarios()
+    {
+        return $this->hasMany(Detalle_Inventario::class, 'idGrupo', 'idGrupo');
+    }
 }

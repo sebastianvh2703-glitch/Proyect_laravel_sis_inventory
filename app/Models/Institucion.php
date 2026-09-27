@@ -4,9 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Institucion extends Model
 {
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'instituciones';
+    protected $primaryKey = 'idInstitucion';
+
     protected $fillable = [
         'ruc',
         'nombre',
@@ -26,4 +32,16 @@ class Institucion extends Model
         'fechaModifica',
         'pcTerminalModifica',
     ];
+    
+    protected $casts = [
+        'st_registro' => 'boolean',
+        'fechaCrea' => 'datetime',
+        'fechaModifica' => 'datetime',
+    ];
+
+    // Relaciones
+    public function programaEstudios()
+    {
+        return $this->hasMany(Programa_Estudio::class, 'idInstitucion', 'idInstitucion');
+    }
 }

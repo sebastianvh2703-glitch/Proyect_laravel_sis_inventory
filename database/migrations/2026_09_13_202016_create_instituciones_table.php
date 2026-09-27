@@ -30,11 +30,11 @@ return new class extends Migration
             $table->boolean('st_registro')->default(true);
             $table->softDeletes();
             //auditoria creacion
-            $table->string('idUsuarioCrea', 20);
+            $table->unsignedBigInteger('idUsuarioCrea');
             $table->timestamp('fechaCrea')->useCurrent();
             $table->string('pcTerminalCrea', 45);
             //auditoria modificacion
-            $table->string('idUsuarioModifica', 20)->nullable();
+            $table->unsignedBigInteger('idUsuarioModifica')->nullable();
             $table->timestamp('fechaModifica')->nullable();
             $table->string('pcTerminalModifica', 45)->nullable();
         });

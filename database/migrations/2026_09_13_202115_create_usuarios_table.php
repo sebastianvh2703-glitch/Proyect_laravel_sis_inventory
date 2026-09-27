@@ -26,11 +26,11 @@ return new class extends Migration
             //laravel auth
             $table->rememberToken();
             //auditoria creacion
-            $table->string('idUsuarioCrea', 20);
+            $table->unsignedBigInteger('idUsuarioCrea')->nullable();
             $table->timestamp('fechaCrea')->useCurrent();
             $table->string('pcTerminalCrea', 45);
             //auditoria modificacion
-            $table->string('idUsuarioModifica', 20)->nullable();
+            $table->unsignedBigInteger('idUsuarioModifica')->nullable();
             $table->timestamp('fechaModifica')->nullable();
             $table->string('pcTerminalModifica', 45)->nullable();
         });

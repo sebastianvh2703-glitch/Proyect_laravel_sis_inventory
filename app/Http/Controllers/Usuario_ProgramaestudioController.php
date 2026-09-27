@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 
-class ProgramaEstudioController extends Controller
+class Usuario_ProgramaestudioController extends Controller
 {
     //
 }
