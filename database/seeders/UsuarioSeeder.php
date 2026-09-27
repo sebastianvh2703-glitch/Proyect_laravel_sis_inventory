@@ -14,26 +14,14 @@ class UsuarioSeeder extends Seeder
      * Run the database seeds.
      */
     public function run(): void
-    { 
-        // 1. Registro de Personal para el administrador semilla
-        $personal = Personal::firstOrCreate(
-            ['dni' => '00000000'],
-            [
-                'apellido' => 'Sistema',
-                'nombre' => 'Administrador',
-                'email' => 'admin@institucion.edu.pe',
-                'pcTerminalCrea' => 'SEEDER',
-            ]
-        );
-
-        // 2. Rol Administrador (ya sembrado por RolSeeder)
+    {
+        $personal = Personal::where('dni', '00000000')->firstOrFail();
         $rolAdmin = Rol::where('nombreRol', 'Administrador')->firstOrFail();
 
-        // 3. Usuario administrador semilla
         Usuario::firstOrCreate(
             ['nickname' => 'admin'],
             [
-                'password' => 'CAMBIAR_ESTA_CLAVE_123', // se hashea solo por el cast 'password' => 'hashed'
+                'password' => 'admin123',
                 'idPersonal' => $personal->idPersonal,
                 'idRol' => $rolAdmin->idRol,
                 'pcTerminalCrea' => 'SEEDER',
