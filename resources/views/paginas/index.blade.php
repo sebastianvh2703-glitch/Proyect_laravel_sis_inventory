@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>Document</title>
-        <link rel="stylesheet" href="{{ asset('/bootstrap/css/bootstrap.min.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="{{ asset('/bootstrap/css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('/css/estilo.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/simple-notify/dist/simple-notify.css" />
@@ -40,7 +41,7 @@
         <div class="card-login__scroll">
 
             <div class="login-marca">
-                <i class="fa-solid fa-cash-register login-marca__icono"></i>
+                <i class="fa-solid fa-clipboard-list login-marca__icono"></i>
                 <div>
                     <strong>Sistema de Inventario</strong>
                     <span class="login-marca__subtitulo">Gestión de Inventario</span>
@@ -117,4 +118,8 @@
 <!-- Chart.js: usado por el módulo de Dashboard para sus gráficos -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="{{ asset('/js/login.js') }}"></script>
+<script>
+window.urlAcceder = "{{route('login.usuario')}}";
+window.urlHome = "{{ route('home.index') }}";
+</script>
 </html>

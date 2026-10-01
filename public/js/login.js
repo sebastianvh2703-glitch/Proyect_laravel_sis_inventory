@@ -1,5 +1,11 @@
+$.ajaxSetup({
+headers: {
+'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+}
+});
+
 $(document).ready(function () {
-    
+
     // Cacheamos elementos del DOM que usamos repetidamente para mejorar el rendimiento
     const $txtUsuario = $('#txtUsuario');
     const $txtPassword = $('#txtPassword');
@@ -8,7 +14,7 @@ $(document).ready(function () {
     // =========================================================================
     // 1. ANIMACIÓN DE ENTRADA Y FOCO AUTOMÁTICO
     // =========================================================================
-    
+
     // Escuchamos el fin de la animación en la tarjeta
     $('.card-login').one('animationend', function (e) {
         const animName = e.originalEvent.animationName;
@@ -29,7 +35,7 @@ $(document).ready(function () {
     // =========================================================================
     $('#btnVerPassword').on('click', function () {
         const isPassword = $txtPassword.attr('type') === 'password';
-        
+
         // Operadores ternarios y toggleClass reducen el if/else a 3 líneas
         $txtPassword.attr('type', isPassword ? 'text' : 'password');
         $('#iconoPassword').toggleClass('fa-eye fa-eye-slash');
@@ -65,26 +71,32 @@ $(document).ready(function () {
             return;
         }
 
-        $.ajax({          
+        $.ajax({
             type: 'POST',
             url: window.urlAcceder,
             dataType: 'json',
-            data: { user: usuario, pass: password },
+            data: { nickname: usuario, password: password },
+            beforeSend: () => {
+                $btnLogin.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Verificando...');
+            },
             beforeSend: () => {
                 $btnLogin.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Verificando...');
             },
             success: res => {
-                if (res.estado === 'exito') {
-                    // Si es exitoso, NO restauramos el botón para que se vea el "cargando" mientras redirige
-                    Swal.fire({ icon: 'success', title: 'Bienvenido', text: res.mensaje, showConfirmButton: false, timer: 1500 })
-                        .then(() => window.location.href = "../vistas/principalVista.php");
+                if (res.success === 'exito') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Bienvenido',
+                        text: '¡Inicio de sesión correcto!',
+                        showConfirmButton: false,
+                        timer: 1500
+                    }).then(() => window.location.href = window.urlHome);
                 } else {
-                    // Si falla, restauramos el botón y mostramos error
                     $btnLogin.prop('disabled', false).html('<i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar');
                     Swal.fire({
                         position: 'top-end',
                         icon: 'error',
-                        title: res.mensaje,
+                        title: res.success,
                         showConfirmButton: false,
                         timer: 2000,
                         returnFocus: false,
