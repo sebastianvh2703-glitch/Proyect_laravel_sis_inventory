@@ -1,0 +1,105 @@
+$(document).ready(function () {
+    
+    // Cacheamos elementos del DOM que usamos repetidamente para mejorar el rendimiento
+    const $txtUsuario = $('#txtUsuario');
+    const $txtPassword = $('#txtPassword');
+    const $btnLogin = $('#btnLogin');
+
+    // =========================================================================
+    // 1. ANIMACIÓN DE ENTRADA Y FOCO AUTOMÁTICO
+    // =========================================================================
+    
+    // Escuchamos el fin de la animación en la tarjeta
+    $('.card-login').one('animationend', function (e) {
+        const animName = e.originalEvent.animationName;
+        if (animName === "entradaTarjetaEscritorio" || animName === "entradaTarjetaMovil") {
+            $txtUsuario.focus();
+        }
+    });
+
+    // Disparamos la animación visual
+    setTimeout(() => $('body').addClass('loaded'), 100);
+
+    // Fallback de seguridad: si la animación falla, forzamos el foco tras 2.5s
+    setTimeout(() => { if (!$txtUsuario.is(':focus')) $txtUsuario.focus(); }, 2500);
+
+
+    // =========================================================================
+    // 2. VER/OCULTAR CONTRASEÑA
+    // =========================================================================
+    $('#btnVerPassword').on('click', function () {
+        const isPassword = $txtPassword.attr('type') === 'password';
+        
+        // Operadores ternarios y toggleClass reducen el if/else a 3 líneas
+        $txtPassword.attr('type', isPassword ? 'text' : 'password');
+        $('#iconoPassword').toggleClass('fa-eye fa-eye-slash');
+        $(this).css('opacity', isPassword ? '1' : '0.5');
+    });
+
+
+    // =========================================================================
+    // 3. OLVIDO DE CONTRASEÑA
+    // =========================================================================
+    $('#lnkOlvidoPass').on('click', e => {
+        e.preventDefault();
+        Mvalidar('Próximamente', 'La recuperación de contraseña todavía no está disponible. Contacta a un administrador.', 'info');
+    });
+
+    $('#frmLogin').on('submit', function (e) {
+        e.preventDefault();
+
+        const usuario = $txtUsuario.val().trim();
+        const password = $txtPassword.val().trim();
+
+        // Validación de campos vacíos
+        if (!usuario || !password) {
+            Swal.fire({
+                position: 'top-end',
+                icon: 'warning',
+                title: 'Campos obligatorios',
+                showConfirmButton: false,
+                timer: 1500,
+                returnFocus: false,
+                didClose: () => !usuario ? $txtUsuario.focus() : $txtPassword.focus()
+            });
+            return;
+        }
+
+        $.ajax({          
+            type: 'POST',
+            url: window.urlAcceder,
+            dataType: 'json',
+            data: { user: usuario, pass: password },
+            beforeSend: () => {
+                $btnLogin.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Verificando...');
+            },
+            success: res => {
+                if (res.estado === 'exito') {
+                    // Si es exitoso, NO restauramos el botón para que se vea el "cargando" mientras redirige
+                    Swal.fire({ icon: 'success', title: 'Bienvenido', text: res.mensaje, showConfirmButton: false, timer: 1500 })
+                        .then(() => window.location.href = "../vistas/principalVista.php");
+                } else {
+                    // Si falla, restauramos el botón y mostramos error
+                    $btnLogin.prop('disabled', false).html('<i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar');
+                    Swal.fire({
+                        position: 'top-end',
+                        icon: 'error',
+                        title: res.mensaje,
+                        showConfirmButton: false,
+                        timer: 2000,
+                        returnFocus: false,
+                        didClose: () => {
+                            $txtUsuario.val('').focus();
+                            $txtPassword.val('');
+                        }
+                    });
+                }
+            },
+            error: () => {
+                $btnLogin.prop('disabled', false).html('<i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar');
+                Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+            }
+        });
+    });
+
+});
