@@ -157,38 +157,41 @@ body.loaded .card-login {
 }
 
 /* ---- Textos y Encabezados (Grid Forzado) ---- */
-.login-marca { 
-    display: grid !important; 
+.login-marca {
+    display: grid !important;
     grid-template-columns: auto 1fr !important;
-    column-gap: 12px; 
-    margin-bottom: 26px; 
+    column-gap: 12px;
+    margin-bottom: 26px;
     align-items: center;
 }
 
-.login-marca__icono { 
+.login-marca__icono {
     grid-column: 1 !important;
-    grid-row: 1 / span 2 !important; /* Ocupa las 2 filas de la izquierda */
-    font-size: 2.2rem; 
-    color: var(--primary-blue); 
+    grid-row: 1 / span 2 !important;
+    /* Ocupa las 2 filas de la izquierda */
+    font-size: 2.2rem;
+    color: var(--primary-blue);
 }
 
-.login-marca strong { 
+.login-marca strong {
     grid-column: 2 !important;
-    grid-row: 1 !important; /* Fila superior */
+    grid-row: 1 !important;
+    /* Fila superior */
     display: block !important;
-    font-size: 1.8rem; 
-    color: #111; 
+    font-size: 1.8rem;
+    color: #111;
     line-height: 1.1;
 }
 
-.login-marca__subtitulo { 
+.login-marca__subtitulo {
     grid-column: 2 !important;
-    grid-row: 2 !important; /* Fila inferior */
+    grid-row: 2 !important;
+    /* Fila inferior */
     display: block !important;
-    font-size: 0.75rem; 
-    color: #888; 
-    font-weight: 500; 
-    line-height: 1.2; 
+    font-size: 0.75rem;
+    color: #888;
+    font-weight: 500;
+    line-height: 1.2;
 }
 
 .login-card__encabezado {
@@ -1039,17 +1042,17 @@ html.dark .dataTables_wrapper .dataTables_paginate .page-item.active .page-link 
 html.dark .table,
 html.dark .table thead th,
 html.dark .table tbody td,
-html.dark .table-striped > tbody > tr:nth-of-type(odd) > *,
-html.dark .table-hover > tbody > tr:hover > * {
+html.dark .table-striped>tbody>tr:nth-of-type(odd)>*,
+html.dark .table-hover>tbody>tr:hover>* {
     color: var(--color-texto-principal) !important;
     border-color: var(--color-borde) !important;
 }
 
-html.dark .table-striped > tbody > tr:nth-of-type(odd) > * {
+html.dark .table-striped>tbody>tr:nth-of-type(odd)>* {
     background-color: rgba(255, 255, 255, 0.02) !important;
 }
 
-html.dark .table-hover > tbody > tr:hover > * {
+html.dark .table-hover>tbody>tr:hover>* {
     background-color: rgba(255, 255, 255, 0.06) !important;
 }
 
@@ -1431,7 +1434,7 @@ html.dark .topbar {
     overflow: hidden;
 }
 
-.topbar__left > div {
+.topbar__left>div {
     min-width: 0;
     overflow: hidden;
 }
@@ -1697,7 +1700,7 @@ html.dark .topbar {
     color: var(--muted-foreground);
 }
 
-.breadcrumb-item + .breadcrumb-item::before {
+.breadcrumb-item+.breadcrumb-item::before {
     color: var(--muted-foreground);
 }
 
@@ -1937,38 +1940,38 @@ html.dark .topbar {
 }
 
 
-    .dt-buttons {
-        display: flex !important;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px;
-        margin-bottom: 15px;
-    }
-
-    .dt-buttons .btn {
-        margin: 0 !important;
-    }
-
-    div.dataTables_wrapper div.dataTables_filter {
-        display: flex;
-        justify-content: center;
-        text-align: center;
-        margin-top: 10px;
-    }
-
-    div.dataTables_wrapper div.dataTables_filter label {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        margin-bottom: 0;
-    }
-
-    div.dataTables_wrapper div.dataTables_filter input {
-        width: auto !important;
-        margin-left: 0 !important;
-    }
+.dt-buttons {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 15px;
 }
+
+.dt-buttons .btn {
+    margin: 0 !important;
+}
+
+div.dataTables_wrapper div.dataTables_filter {
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    margin-top: 10px;
+}
+
+div.dataTables_wrapper div.dataTables_filter label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 0;
+}
+
+div.dataTables_wrapper div.dataTables_filter input {
+    width: auto !important;
+    margin-left: 0 !important;
+}
+
 
 
 /* ============ 8. MODO OSCURO (OPTIMIZADO) ============ */
