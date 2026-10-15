@@ -1,0 +1,208 @@
+$(document).ready(function () {
+    const modalBien = new bootstrap.Modal(document.getElementById('agregarBien'));
+    const table = $('#dtBien').DataTable({
+        language: {
+            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
+        },
+        paging: true,
+        searching: true,
+        ordering: true,
+        responsive: true,
+        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
+        buttons: ['copy', 'excel', 'pdf'],
+        columns: [
+            { data: 'idBien' },
+            { data: 'sala', render: function (data) { return data ? data.nombre : '—'; } },
+            { data: 'grupo', render: function (data) { return data ? data.nombre : '—'; } },
+            { data: 'tipo', render: function (data) { return data ? data.nombre : '—'; } },
+            { data: 'estado', render: function (data) { return data ? data.nombre : '—'; } },
+            { data: 'cbi', render: function (data) { return data || '—'; } },
+            { data: 'descripcion', render: function (data) { return data || '—'; } },
+            { data: 'st_registro', render: function (data) {
+                return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
+            } },
+            { data: 'idBien', orderable: false, render: function (id) {
+                return `
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
+                    </div>`;
+            } }
+        ]
+    });
+
+    function poblarSelect(selector, data, valueField, labelField, placeholder) {
+        const select = $(selector);
+        select.empty().append(`<option value="">${placeholder}</option>`);
+        (data || []).forEach(function (item) {
+            select.append(`<option value="${item[valueField]}">${item[labelField]}</option>`);
+        });
+    }
+
+    function llenarSelectSalas() {
+        return $.get(window.urlListarSalas, function (response) {
+            poblarSelect('#idSalaBien', response.listar || [], 'idSala', 'nombre', 'Seleccione una sala');
+        });
+    }
+
+    function llenarSelectGrupos() {
+        return $.get(window.urlListarGrupos, function (response) {
+            poblarSelect('#idGrupoBien', response.listar || [], 'idGrupo', 'nombre', 'Seleccione un grupo');
+        });
+    }
+
+    function llenarSelectTipos() {
+        return $.get(window.urlListarTipos, function (response) {
+            poblarSelect('#idTipoBien', response.listar || [], 'idTipo', 'nombre', 'Seleccione un tipo');
+        });
+    }
+
+    function llenarSelectEstados() {
+        return $.get(window.urlListarEstados, function (response) {
+            poblarSelect('#idEstadoBien', response.listar || [], 'idEstado', 'nombre', 'Seleccione un estado');
+        });
+    }
+
+    function llenarSelectMarcas() {
+        return $.get(window.urlListarMarcas, function (response) {
+            poblarSelect('#idMarcaBien', response.listar || [], 'idMarca', 'nombre', 'Seleccione una marca');
+        });
+    }
+
+    function llenarSelectModelos() {
+        return $.get(window.urlListarModelos, function (response) {
+            poblarSelect('#idModeloBien', response.listar || [], 'idModelo', 'nombre', 'Seleccione un modelo');
+        });
+    }
+
+    function listarBienes() {
+        $.get(window.urlListar, function (response) {
+            table.clear().rows.add(response.listar || []).draw();
+        });
+    }
+
+    function limpiarFormulario() {
+        $('#idBien').val('');
+        $('#idSalaBien').val('');
+        $('#idGrupoBien').val('');
+        $('#idTipoBien').val('');
+        $('#idEstadoBien').val('');
+        $('#idMarcaBien').val('');
+        $('#idModeloBien').val('');
+        $('#cbiBien').val('');
+        $('#descripcionBien').val('');
+        $('#serieMedidaBien').val('');
+        $('#otrasEspecificacionesBien').val('');
+        $('#btnGuardarBien').text('Guardar');
+    }
+
+    $('#frmBien').on('submit', function (e) {
+        e.preventDefault();
+        const id = $('#idBien').val();
+        const idSala = $('#idSalaBien').val() || null;
+        const idGrupo = $('#idGrupoBien').val() || null;
+        const idTipo = $('#idTipoBien').val();
+        const idEstado = $('#idEstadoBien').val();
+        const idMarca = $('#idMarcaBien').val() || null;
+        const idModelo = $('#idModeloBien').val() || null;
+        const cbi = $('#cbiBien').val().trim();
+        const descripcion = $('#descripcionBien').val().trim();
+        const serieMedida = $('#serieMedidaBien').val().trim();
+        const otrasEspecificaciones = $('#otrasEspecificacionesBien').val().trim();
+
+        if (!idTipo) {
+            mostrarNotyf('warning', 'Debe seleccionar un tipo.');
+            return;
+        }
+
+        if (!idEstado) {
+            mostrarNotyf('warning', 'Debe seleccionar un estado.');
+            return;
+        }
+
+        if (!descripcion) {
+            mostrarNotyf('warning', 'La descripción del bien es obligatoria.');
+            return;
+        }
+
+        const payload = {
+            idSala,
+            idGrupo,
+            idTipo,
+            idEstado,
+            idMarca,
+            idModelo,
+            cbi: cbi || null,
+            descripcion,
+            serieMedida: serieMedida || null,
+            otrasEspecificaciones: otrasEspecificaciones || null
+        };
+
+        const url = id ? window.urlEditar : window.urlAgregar;
+        if (id) payload.id = id;
+
+        $.ajax({
+            type: 'POST',
+            url,
+            data: payload,
+            success: function (response) {
+                mostrarNotyf('success', response.men || 'Operación exitosa.');
+                modalBien.hide();
+                limpiarFormulario();
+                listarBienes();
+            },
+            error: function (xhr) {
+                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el bien.');
+                mostrarNotyf('error', mensaje);
+            }
+        });
+    });
+
+    $('#dtBien tbody').on('click', '.btnEditar', function () {
+        const id = $(this).data('id');
+        $.get(window.urlObtenerId, { id_bien: id }, function (response) {
+            const bien = response.bien;
+            $('#idBien').val(bien.idBien);
+            $('#idSalaBien').val(bien.idSala || '');
+            $('#idGrupoBien').val(bien.idGrupo || '');
+            $('#idTipoBien').val(bien.idTipo || '');
+            $('#idEstadoBien').val(bien.idEstado || '');
+            $('#idMarcaBien').val(bien.idMarca || '');
+            $('#idModeloBien').val(bien.idModelo || '');
+            $('#cbiBien').val(bien.cbi || '');
+            $('#descripcionBien').val(bien.descripcion || '');
+            $('#serieMedidaBien').val(bien.serieMedida || '');
+            $('#otrasEspecificacionesBien').val(bien.otrasEspecificaciones || '');
+            $('#btnGuardarBien').text('Actualizar');
+            modalBien.show();
+        });
+    });
+
+    $('#dtBien tbody').on('click', '.btnEliminar', function () {
+        const id = $(this).data('id');
+        Mconfirmar('Eliminar bien', '¿Deseas desactivar este bien?', function () {
+            $.ajax({
+                type: 'POST',
+                url: window.urlEliminar,
+                data: { id_bien: id },
+                success: function (response) {
+                    mostrarNotyf('success', response.men || 'Bien desactivado.');
+                    listarBienes();
+                },
+                error: function (xhr) {
+                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
+                }
+            });
+        });
+    });
+
+    $('#agregarBien').on('hidden.bs.modal', limpiarFormulario);
+    $.when(
+        llenarSelectSalas(),
+        llenarSelectGrupos(),
+        llenarSelectTipos(),
+        llenarSelectEstados(),
+        llenarSelectMarcas(),
+        llenarSelectModelos()
+    ).then(listarBienes);
+});

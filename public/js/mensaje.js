@@ -1,44 +1,54 @@
-// UTILERÍAS DE MENSAJES Y ALERTAS
+window.notyf = new Notyf({
+    duration: 2500,
+    position: {
+        x: 'right',
+        y: 'top'
+    },
+    types: [
+        { type: 'success', className: 'notyf-success', background: '#1f9d61', icon: false },
+        { type: 'error', className: 'notyf-error', background: '#d94a45', icon: false },
+        { type: 'warning', className: 'notyf-warning', background: '#d39b1d', icon: false },
+        { type: 'info', className: 'notyf-info', background: '#3d6ae8', icon: false }
+    ]
+});
 
-let alertaActiva = null; // Control para Notify
+function mostrarNotyf(tipo, mensaje) {
+    const tipoNormalizado = String(tipo || 'info').toLowerCase();
+    const map = {
+        exito: 'success',
+        success: 'success',
+        ok: 'success',
+        error: 'error',
+        danger: 'error',
+        warning: 'warning',
+        info: 'info'
+    };
+
+    const valor = map[tipoNormalizado] || 'info';
+    window.notyf.open({ type: valor, message: mensaje });
+}
 
 function Mensaje(titulo, mensaje, icono) {
     Swal.fire({
         title: titulo,
         text: mensaje,
-        icon: icono
+        icon: icono,
+        confirmButtonColor: '#2563eb'
     });
 }
+
 function Mvalidar(titulo, mensaje, icono) {
     Swal.fire({
         title: titulo,
         text: mensaje,
         icon: icono,
-        confirmButtonColor: '#2563eb',
-        customClass: { popup: 'mi-alerta-borde' },
-        showClass: { popup: 'animate__animated animate__backInDown animate__faster' },
-        hideClass: { popup: 'animate__animated animate__backOutDown animate__faster' }
+        confirmButtonColor: '#2563eb'
     });
 }
 
 function notifi(titulo, mensaje, estado) {
-    if (alertaActiva !== null) {
-        alertaActiva.close();
-        if (alertaActiva.wrapper) alertaActiva.wrapper.remove();
-    }
-    alertaActiva = new Notify({
-        title: titulo,
-        text: mensaje,
-        status: estado, // 'success', 'error', 'warning', 'info'
-        effect: 'fade',
-        speed: 300,
-        showIcon: true,
-        showCloseButton: true,
-        autoclose: true,
-        autotimeout: 2500, 
-        position: 'right bottom',
-        type: 'outlined', // 'filled', 'outlined'
-    });
+    const tipo = (estado || 'info').toLowerCase();
+    mostrarNotyf(tipo, mensaje || titulo);
 }
 
 function Mconfirmar(titulo, mensaje, callback) {
@@ -49,11 +59,12 @@ function Mconfirmar(titulo, mensaje, callback) {
         showCancelButton: true,
         confirmButtonColor: '#2563eb',
         cancelButtonColor: '#6b7280',
-        confirmButtonText: '<i class="fa-solid fa-check me-1"></i> Sí, continuar',
-        cancelButtonText: '<i class="fa-solid fa-xmark me-1"></i> Cancelar',
-        customClass: { popup: 'mi-alerta-borde' }
+        confirmButtonText: 'Sí, continuar',
+        cancelButtonText: 'Cancelar'
     }).then((result) => {
-        if (result.isConfirmed && callback) callback();
+        if (result.isConfirmed && typeof callback === 'function') {
+            callback();
+        }
     });
 }
 
@@ -73,26 +84,14 @@ function McerrarCargando() {
     Swal.close();
 }
 
-// ============ UTILERÍAS DE FORMATO ============
-
-function formatMoney(valor) {
-    const simbolo = (window.AppConfig && window.AppConfig.moneda) ? window.AppConfig.moneda : 'S/';
-    const numero = parseFloat(valor || 0);
-    return `${simbolo} ${numero.toFixed(2)}`;
-}
-
 function badgeEstado(esPositivo, textoPositivo = 'Activo', textoNegativo = 'Inactivo') {
-    const clase = esPositivo ? 'badge-suave-verde' : 'badge-suave-rojo';
+    const clase = esPositivo ? 'status-pill status-pill--success' : 'status-pill status-pill--danger';
     const texto = esPositivo ? textoPositivo : textoNegativo;
-    return `<span class="badge ${clase}">${texto}</span>`;
+    return `<span class="${clase}">${texto}</span>`;
 }
 
-function obtenerSimboloMoneda() {
-    return (window.AppConfig && window.AppConfig.moneda) ? window.AppConfig.moneda : 'S/';
-}
-
-function filaMensajeTabla(colspan, mensaje, icono = 'fa-circle-info', clase = 'text-danger') {
+function filaMensajeTabla(colspan, mensaje, icono = 'bi bi-info-circle', clase = 'text-danger') {
     return `<tr><td colspan="${colspan}" class="text-center ${clase} py-4">
-                <i class="fa-solid ${icono} fa-2x mb-2"></i><br>${mensaje}
+                <i class="${icono} fs-3 d-block mb-2"></i>${mensaje}
             </td></tr>`;
 }

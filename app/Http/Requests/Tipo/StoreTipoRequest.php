@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Http\Requests\Tipo;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreTipoRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'nombre' => ['required', 'string', 'max:60', 'unique:tipos,nombre'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'nombre.required' => 'El nombre del tipo es obligatorio.',
+            'nombre.string' => 'El nombre del tipo debe ser texto.',
+            'nombre.max' => 'El nombre del tipo no puede superar 60 caracteres.',
+            'nombre.unique' => 'Ese tipo ya existe.',
+        ];
+    }
+}

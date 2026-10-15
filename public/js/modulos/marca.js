@@ -1,0 +1,102 @@
+$(document).ready(function () {
+    const modalMarca = new bootstrap.Modal(document.getElementById('agregarMarca'));
+    const table = $('#dtMarca').DataTable({
+        language: {
+            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
+        },
+        paging: true,
+        searching: true,
+        ordering: true,
+        responsive: true,
+        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
+        buttons: ['copy', 'excel', 'pdf'],
+        columns: [
+            { data: 'idMarca' },
+            { data: 'nombre' },
+            { data: 'st_registro', render: function (data) {
+                return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
+            } },
+            { data: 'idMarca', orderable: false, render: function (id) {
+                return `
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
+                    </div>`;
+            } }
+        ]
+    });
+
+    function listarMarcas() {
+        $.get(window.urlListar, function (response) {
+            table.clear().rows.add(response.listar || []).draw();
+        });
+    }
+
+    function limpiarFormulario() {
+        $('#idMarca').val('');
+        $('#nombreMarca').val('');
+        $('#btnGuardarMarca').text('Guardar');
+    }
+
+    $('#frmMarca').on('submit', function (e) {
+        e.preventDefault();
+        const id = $('#idMarca').val();
+        const nombre = $('#nombreMarca').val().trim();
+
+        if (!nombre) {
+            mostrarNotyf('warning', 'El nombre de la marca es obligatorio.');
+            return;
+        }
+
+        const payload = { nombre };
+        const url = id ? window.urlEditar : window.urlAgregar;
+        if (id) payload.id = id;
+
+        $.ajax({
+            type: 'POST',
+            url,
+            data: payload,
+            success: function (response) {
+                mostrarNotyf('success', response.men || 'Operación exitosa.');
+                modalMarca.hide();
+                limpiarFormulario();
+                listarMarcas();
+            },
+            error: function (xhr) {
+                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar la marca.');
+                mostrarNotyf('error', mensaje);
+            }
+        });
+    });
+
+    $('#dtMarca tbody').on('click', '.btnEditar', function () {
+        const id = $(this).data('id');
+        $.get(window.urlObtenerId, { id_marca: id }, function (response) {
+            $('#idMarca').val(response.marca.idMarca);
+            $('#nombreMarca').val(response.marca.nombre);
+            $('#btnGuardarMarca').text('Actualizar');
+            modalMarca.show();
+        });
+    });
+
+    $('#dtMarca tbody').on('click', '.btnEliminar', function () {
+        const id = $(this).data('id');
+        Mconfirmar('Eliminar marca', '¿Deseas desactivar esta marca?', function () {
+            $.ajax({
+                type: 'POST',
+                url: window.urlEliminar,
+                data: { id_marca: id },
+                success: function (response) {
+                    mostrarNotyf('success', response.men || 'Marca desactivada.');
+                    listarMarcas();
+                },
+                error: function (xhr) {
+                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
+                }
+            });
+        });
+    });
+
+    $('#agregarMarca').on('hidden.bs.modal', limpiarFormulario);
+    listarMarcas();
+});

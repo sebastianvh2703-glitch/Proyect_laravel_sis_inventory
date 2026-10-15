@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Requests\Usuario;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class UpdateUsuarioRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'nickname' => ['required', 'string', 'max:20', Rule::unique('usuarios', 'nickname')->ignore($this->id)],
+            'password' => ['nullable', 'string', 'min:6'],
+            'idPersonal' => ['required', 'integer', 'exists:personales,idPersonal', Rule::unique('usuarios', 'idPersonal')->ignore($this->id)],
+            'idRol' => ['required', 'integer', 'exists:roles,idRol'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'nickname.required' => 'El nombre de usuario es obligatorio.',
+            'nickname.string' => 'El nombre de usuario debe ser texto.',
+            'nickname.max' => 'El nombre de usuario no puede superar 20 caracteres.',
+            'nickname.unique' => 'Ese nombre de usuario ya existe.',
+            'password.string' => 'La contraseña debe ser texto.',
+            'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
+            'idPersonal.required' => 'Debe seleccionar un personal.',
+            'idPersonal.integer' => 'El personal seleccionado es inválido.',
+            'idPersonal.exists' => 'El personal seleccionado no existe.',
+            'idPersonal.unique' => 'Ese personal ya tiene un usuario asignado.',
+            'idRol.required' => 'Debe seleccionar un rol.',
+            'idRol.integer' => 'El rol seleccionado es inválido.',
+            'idRol.exists' => 'El rol seleccionado no existe.',
+        ];
+    }
+}

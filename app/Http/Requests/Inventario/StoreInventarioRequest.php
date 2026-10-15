@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Requests\Inventario;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreInventarioRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'idProgramaEstudio' => ['required', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
+            'idSala' => ['required', 'integer', 'exists:salas,idSala'],
+            'serie' => ['required', 'string', 'size:4', 'regex:/^[0-9]{4}$/'],
+            'numero' => ['required', 'string', 'max:8', 'regex:/^[0-9A-Za-z-]+$/'],
+            'inventarioDRELM' => ['nullable', 'boolean'],
+            'idCoordinadorArea' => ['required', 'integer', 'exists:personales,idPersonal'],
+            'idAsistenteAreaT1' => ['required', 'integer', 'exists:personales,idPersonal'],
+            'idAsistenteAreaT2' => ['nullable', 'integer', 'exists:personales,idPersonal'],
+            'fechaEntrega' => ['nullable', 'date'],
+            'observacion' => ['nullable', 'string', 'max:500'],
+            'st_inventario' => ['required', 'string', 'in:ABIERTO,CERRADO,ANULADO'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'idProgramaEstudio.required' => 'Debe seleccionar un programa de estudio.',
+            'idProgramaEstudio.exists' => 'El programa seleccionado no existe.',
+            'idSala.required' => 'Debe seleccionar una sala.',
+            'idSala.exists' => 'La sala seleccionada no existe.',
+            'serie.required' => 'La serie es obligatoria.',
+            'serie.size' => 'La serie debe tener exactamente 4 dígitos.',
+            'serie.regex' => 'La serie debe estar compuesta solo por 4 dígitos.',
+            'numero.required' => 'El número del inventario es obligatorio.',
+            'numero.max' => 'El número no puede superar 8 caracteres.',
+            'numero.regex' => 'El número solo puede contener letras, números y guion.',
+            'inventarioDRELM.boolean' => 'El valor de DRELM no es válido.',
+            'idCoordinadorArea.required' => 'Debe seleccionar un coordinador de área.',
+            'idCoordinadorArea.exists' => 'El coordinador seleccionado no existe.',
+            'idAsistenteAreaT1.required' => 'Debe seleccionar un asistente de área T1.',
+            'idAsistenteAreaT1.exists' => 'El asistente T1 seleccionado no existe.',
+            'idAsistenteAreaT2.exists' => 'El asistente T2 seleccionado no existe.',
+            'fechaEntrega.date' => 'La fecha de entrega debe ser válida.',
+            'observacion.string' => 'La observación debe ser texto.',
+            'observacion.max' => 'La observación no puede superar 500 caracteres.',
+            'st_inventario.required' => 'El estado del inventario es obligatorio.',
+            'st_inventario.in' => 'El estado del inventario debe ser ABIERTO, CERRADO o ANULADO.',
+        ];
+    }
+}

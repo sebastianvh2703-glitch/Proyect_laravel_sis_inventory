@@ -1,0 +1,278 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Bien;
+use App\Models\Estado;
+use App\Models\Grupo;
+use App\Models\Institucion;
+use App\Models\Inventario;
+use App\Models\Marca;
+use App\Models\Modelo;
+use App\Models\Personal;
+use App\Models\Programa_Estudio;
+use App\Models\Rol;
+use App\Models\Sala;
+use App\Models\Tipo;
+use App\Models\Usuario;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class DetalleInventarioFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_no_se_puede_cerrar_un_inventario_sin_detalles(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678901',
+            'nombre' => 'Institución prueba',
+            'direccion' => 'Av. Principal 123',
+            'telefono' => '987654321',
+            'email' => 'info@test.com',
+        ]);
+
+        $coordinador = Personal::create([
+            'apellido' => 'Ramirez',
+            'nombre' => 'Ana',
+            'dni' => '12345678',
+            'email' => 'ana@test.com',
+            'telefono' => '999111222',
+            'direccion' => 'Jr. Prueba 1',
+        ]);
+
+        $asistente = Personal::create([
+            'apellido' => 'Pérez',
+            'nombre' => 'Luis',
+            'dni' => '87654321',
+            'email' => 'luis@test.com',
+            'telefono' => '999333444',
+            'direccion' => 'Jr. Prueba 2',
+        ]);
+
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Ingeniería de Sistemas',
+            'descripcion' => 'Programa de prueba',
+            'observacion' => 'Ejemplo',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+        ]);
+
+        $sala = Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Laboratorio 01',
+            'ubicacion' => 'Piso 2',
+            'observacion' => 'Sala de prueba',
+        ]);
+
+        $inventario = Inventario::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idSala' => $sala->idSala,
+            'serie' => '2026',
+            'numero' => '00000002',
+            'inventarioDRELM' => false,
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+            'fechaEntrega' => '2026-10-15',
+            'observacion' => 'Inventario sin detalle',
+            'st_inventario' => 'ABIERTO',
+        ]);
+
+        $this->withSession(['usuario' => 'admin'])
+            ->postJson('/inventario/estado', [
+                'id_inventario' => $inventario->idInventario,
+                'st_inventario' => 'CERRADO',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'No se puede cerrar un inventario sin bienes registrados.');
+    }
+
+    public function test_se_puede_asignar_programas_a_un_usuario(): void
+    {
+        $rol = Rol::create([
+            'nombreRol' => 'Administrador',
+            'descripcion' => 'Acceso total',
+            'st_registro' => true,
+        ]);
+
+        $personal = Personal::create([
+            'apellido' => 'Santos',
+            'nombre' => 'María',
+            'dni' => '44556677',
+            'email' => 'maria@test.com',
+            'telefono' => '999555666',
+            'direccion' => 'Jr. Prueba 9',
+        ]);
+
+        $usuario = Usuario::create([
+            'nickname' => 'maria',
+            'password' => Hash::make('123456'),
+            'idPersonal' => $personal->idPersonal,
+            'idRol' => $rol->idRol,
+            'st_registro' => true,
+        ]);
+
+        $institucion = Institucion::create([
+            'ruc' => '12345678902',
+            'nombre' => 'Institución prueba 2',
+            'direccion' => 'Av. Secundaria 456',
+            'telefono' => '987654322',
+            'email' => 'info2@test.com',
+        ]);
+
+        $programa1 = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Ingeniería Industrial',
+            'descripcion' => 'Programa 1',
+            'observacion' => 'Ejemplo 1',
+            'idCoordinadorArea' => $personal->idPersonal,
+            'idAsistenteAreaT1' => $personal->idPersonal,
+        ]);
+
+        $programa2 = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Contabilidad',
+            'descripcion' => 'Programa 2',
+            'observacion' => 'Ejemplo 2',
+            'idCoordinadorArea' => $personal->idPersonal,
+            'idAsistenteAreaT1' => $personal->idPersonal,
+        ]);
+
+        $this->withSession(['usuario' => 'admin'])
+            ->postJson('/usuario-programa/asignar', [
+                'id_usuario' => $usuario->idUsuario,
+                'programas' => [
+                    ['id_programa_estudio' => $programa1->idProgramaEstudio, 'acceso' => true],
+                    ['id_programa_estudio' => $programa2->idProgramaEstudio, 'acceso' => false],
+                ],
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('men', 'Programas actualizados con éxito.');
+
+        $this->assertDatabaseHas('usuario_programaestudios', [
+            'idUsuario' => $usuario->idUsuario,
+            'idProgramaEstudio' => $programa1->idProgramaEstudio,
+            'acceso' => true,
+        ]);
+
+        $this->assertDatabaseHas('usuario_programaestudios', [
+            'idUsuario' => $usuario->idUsuario,
+            'idProgramaEstudio' => $programa2->idProgramaEstudio,
+            'acceso' => false,
+        ]);
+    }
+
+    public function test_se_puede_agregar_un_detalle_de_inventario(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678901',
+            'nombre' => 'Institución prueba',
+            'direccion' => 'Av. Principal 123',
+            'telefono' => '987654321',
+            'email' => 'info@test.com',
+        ]);
+
+        $coordinador = Personal::create([
+            'apellido' => 'Ramirez',
+            'nombre' => 'Ana',
+            'dni' => '12345678',
+            'email' => 'ana@test.com',
+            'telefono' => '999111222',
+            'direccion' => 'Jr. Prueba 1',
+        ]);
+
+        $asistente = Personal::create([
+            'apellido' => 'Pérez',
+            'nombre' => 'Luis',
+            'dni' => '87654321',
+            'email' => 'luis@test.com',
+            'telefono' => '999333444',
+            'direccion' => 'Jr. Prueba 2',
+        ]);
+
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Ingeniería de Sistemas',
+            'descripcion' => 'Programa de prueba',
+            'observacion' => 'Ejemplo',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+        ]);
+
+        $sala = Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Laboratorio 01',
+            'ubicacion' => 'Piso 2',
+            'observacion' => 'Sala de prueba',
+        ]);
+
+        $tipo = Tipo::create([
+            'nombre' => 'Computo',
+        ]);
+
+        $estado = Estado::create([
+            'nombre' => 'Bueno',
+        ]);
+
+        $marca = Marca::create([
+            'nombre' => 'Dell',
+        ]);
+
+        $modelo = Modelo::create([
+            'idMarca' => $marca->idMarca,
+            'nombre' => 'Latitude 3420',
+        ]);
+
+        $grupo = Grupo::create([
+            'idSala' => $sala->idSala,
+            'nombre' => 'Computadoras',
+            'observacion' => 'Grupo de prueba',
+        ]);
+
+        $bien = Bien::create([
+            'idSala' => $sala->idSala,
+            'idGrupo' => $grupo->idGrupo,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'idMarca' => $marca->idMarca,
+            'idModelo' => $modelo->idModelo,
+            'cbi' => 'CBI-001',
+            'descripcion' => 'Laptop de prueba',
+            'serieMedida' => 'SN-123',
+            'otrasEspecificaciones' => '16GB RAM',
+        ]);
+
+        $inventario = Inventario::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idSala' => $sala->idSala,
+            'serie' => '2026',
+            'numero' => '00000001',
+            'inventarioDRELM' => false,
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+            'fechaEntrega' => '2026-10-14',
+            'observacion' => 'Inventario de prueba',
+            'st_inventario' => 'ABIERTO',
+        ]);
+
+        $response = $this->withSession(['usuario' => 'admin'])
+            ->postJson('/detalleinventario/agregar', [
+                'idInventario' => $inventario->idInventario,
+                'idBien' => $bien->idBien,
+                'otrasEspecificaciones' => 'Detalle de prueba',
+            ]);
+
+        $response
+            ->assertStatus(200)
+            ->assertJsonPath('men', 'Detalle de inventario registrado con éxito.');
+
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'idBien' => $bien->idBien,
+            'descripcion' => 'Laptop de prueba',
+            'nombreTipo' => 'Computo',
+        ]);
+    }
+}

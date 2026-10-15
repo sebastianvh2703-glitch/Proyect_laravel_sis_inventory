@@ -1,0 +1,167 @@
+$(document).ready(function () {
+    const modalProgramaEstudio = new bootstrap.Modal(document.getElementById('agregarProgramaEstudio'));
+    const table = $('#dtProgramaEstudio').DataTable({
+        language: {
+            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
+        },
+        paging: true,
+        searching: true,
+        ordering: true,
+        responsive: true,
+        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
+        buttons: ['copy', 'excel', 'pdf'],
+        columns: [
+            { data: 'idProgramaEstudio' },
+            { data: 'institucion.nombre', render: function (data) { return data || '—'; } },
+            { data: 'nombre' },
+            { data: 'coordinadorArea', render: function (data) {
+                if (!data) return '—';
+                return `${data.apellido || ''} ${data.nombre || ''}`.trim();
+            } },
+            { data: 'st_registro', render: function (data) {
+                return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
+            } },
+            { data: 'idProgramaEstudio', orderable: false, render: function (id) {
+                return `
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
+                    </div>`;
+            } }
+        ]
+    });
+
+    function llenarSelectInstituciones() {
+        return $.get(window.urlListarInstituciones, function (response) {
+            const select = $('#idInstitucionProgramaEstudio');
+            select.empty().append('<option value="">Seleccione una institución</option>');
+            (response.listar || []).forEach(function (institucion) {
+                select.append(`<option value="${institucion.idInstitucion}">${institucion.nombre}</option>`);
+            });
+        });
+    }
+
+    function llenarSelectPersonales() {
+        return $.get(window.urlListarPersonales, function (response) {
+            const personales = response.listar || [];
+            const selects = ['#idCoordinadorArea', '#idAsistenteAreaT1', '#idAsistenteAreaT2'];
+
+            selects.forEach(function (selector) {
+                const select = $(selector);
+                select.empty().append('<option value="">Seleccione</option>');
+                personales.forEach(function (persona) {
+                    const nombreCompleto = `${persona.apellido || ''} ${persona.nombre || ''}`.trim();
+                    select.append(`<option value="${persona.idPersonal}">${nombreCompleto || 'Sin nombre'}</option>`);
+                });
+            });
+        });
+    }
+
+    function listarProgramasEstudio() {
+        $.get(window.urlListar, function (response) {
+            table.clear().rows.add(response.listar || []).draw();
+        });
+    }
+
+    function limpiarFormulario() {
+        $('#idProgramaEstudio').val('');
+        $('#idInstitucionProgramaEstudio').val('');
+        $('#nombreProgramaEstudio').val('');
+        $('#descripcionProgramaEstudio').val('');
+        $('#observacionProgramaEstudio').val('');
+        $('#idCoordinadorArea').val('');
+        $('#idAsistenteAreaT1').val('');
+        $('#idAsistenteAreaT2').val('');
+        $('#btnGuardarProgramaEstudio').text('Guardar');
+    }
+
+    $('#frmProgramaEstudio').on('submit', function (e) {
+        e.preventDefault();
+        const id = $('#idProgramaEstudio').val();
+        const idInstitucion = $('#idInstitucionProgramaEstudio').val();
+        const nombre = $('#nombreProgramaEstudio').val().trim();
+        const descripcion = $('#descripcionProgramaEstudio').val().trim();
+        const observacion = $('#observacionProgramaEstudio').val().trim();
+        const idCoordinadorArea = $('#idCoordinadorArea').val() || null;
+        const idAsistenteAreaT1 = $('#idAsistenteAreaT1').val() || null;
+        const idAsistenteAreaT2 = $('#idAsistenteAreaT2').val() || null;
+
+        if (!idInstitucion) {
+            mostrarNotyf('warning', 'Debe seleccionar una institución.');
+            return;
+        }
+
+        if (!nombre) {
+            mostrarNotyf('warning', 'El nombre del programa es obligatorio.');
+            return;
+        }
+
+        const payload = {
+            idInstitucion,
+            nombre,
+            descripcion,
+            observacion,
+            idCoordinadorArea,
+            idAsistenteAreaT1,
+            idAsistenteAreaT2
+        };
+
+        const url = id ? window.urlEditar : window.urlAgregar;
+        if (id) payload.id = id;
+
+        $.ajax({
+            type: 'POST',
+            url,
+            data: payload,
+            success: function (response) {
+                mostrarNotyf('success', response.men || 'Operación exitosa.');
+                modalProgramaEstudio.hide();
+                limpiarFormulario();
+                listarProgramasEstudio();
+            },
+            error: function (xhr) {
+                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el programa.');
+                mostrarNotyf('error', mensaje);
+            }
+        });
+    });
+
+    $('#dtProgramaEstudio tbody').on('click', '.btnEditar', function () {
+        const id = $(this).data('id');
+        $.get(window.urlObtenerId, { id_programa_estudio: id }, function (response) {
+            const programa = response.programa;
+            $('#idProgramaEstudio').val(programa.idProgramaEstudio);
+            $('#idInstitucionProgramaEstudio').val(programa.idInstitucion);
+            $('#nombreProgramaEstudio').val(programa.nombre);
+            $('#descripcionProgramaEstudio').val(programa.descripcion || '');
+            $('#observacionProgramaEstudio').val(programa.observacion || '');
+            $('#idCoordinadorArea').val(programa.idCoordinadorArea || '');
+            $('#idAsistenteAreaT1').val(programa.idAsistenteAreaT1 || '');
+            $('#idAsistenteAreaT2').val(programa.idAsistenteAreaT2 || '');
+            $('#btnGuardarProgramaEstudio').text('Actualizar');
+            modalProgramaEstudio.show();
+        });
+    });
+
+    $('#dtProgramaEstudio tbody').on('click', '.btnEliminar', function () {
+        const id = $(this).data('id');
+        Mconfirmar('Eliminar programa', '¿Deseas desactivar este programa de estudio?', function () {
+            $.ajax({
+                type: 'POST',
+                url: window.urlEliminar,
+                data: { id_programa_estudio: id },
+                success: function (response) {
+                    mostrarNotyf('success', response.men || 'Programa desactivado.');
+                    listarProgramasEstudio();
+                },
+                error: function (xhr) {
+                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
+                }
+            });
+        });
+    });
+
+    $('#agregarProgramaEstudio').on('hidden.bs.modal', limpiarFormulario);
+
+    $.when(llenarSelectInstituciones(), llenarSelectPersonales()).then(listarProgramasEstudio);
+});

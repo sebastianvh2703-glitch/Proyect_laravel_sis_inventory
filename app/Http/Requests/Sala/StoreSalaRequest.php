@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Requests\Sala;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreSalaRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'idProgramaEstudio' => ['nullable', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
+            'nombre' => ['required', 'string', 'max:60'],
+            'ubicacion' => ['nullable', 'string', 'max:150'],
+            'observacion' => ['nullable', 'string', 'max:200'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'idProgramaEstudio.integer' => 'El programa es inválido.',
+            'idProgramaEstudio.exists' => 'El programa seleccionado no existe.',
+            'nombre.required' => 'El nombre de la sala es obligatorio.',
+            'nombre.string' => 'El nombre de la sala debe ser texto.',
+            'nombre.max' => 'El nombre de la sala no puede superar 60 caracteres.',
+            'ubicacion.string' => 'La ubicación debe ser texto.',
+            'ubicacion.max' => 'La ubicación no puede superar 150 caracteres.',
+            'observacion.string' => 'La observación debe ser texto.',
+            'observacion.max' => 'La observación no puede superar 200 caracteres.',
+        ];
+    }
+}

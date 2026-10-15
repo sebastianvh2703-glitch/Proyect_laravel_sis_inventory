@@ -1,0 +1,53 @@
+.surface-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.96));
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(10px);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.surface-card:hover {
+    border-color: rgba(148, 163, 184, 0.28);
+    box-shadow: 0 16px 30px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html.dark .surface-card {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.82), rgba(15, 23, 42, 0.94));
+    border-color: rgba(148, 163, 184, 0.16);
+    box-shadow: 0 12px 28px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(148, 163, 184, 0.08);
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.status-pill--success {
+    background: rgba(55, 164, 111, 0.12);
+    color: var(--success);
+}
+
+.status-pill--warning {
+    background: rgba(245, 158, 11, 0.12);
+    color: var(--warning);
+}
+
+.status-pill--danger {
+    background: rgba(227, 73, 35, 0.12);
+    color: var(--danger);
+}
+
+.empty-state {
+    padding: 2.5rem 1rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    text-align: center;
+    color: var(--muted-foreground);
+    background: rgba(255, 255, 255, 0.02);
+}

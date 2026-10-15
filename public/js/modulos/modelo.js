@@ -1,0 +1,124 @@
+$(document).ready(function () {
+    const modalModelo = new bootstrap.Modal(document.getElementById('agregarModelo'));
+    const table = $('#dtModelo').DataTable({
+        language: {
+            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
+        },
+        paging: true,
+        searching: true,
+        ordering: true,
+        responsive: true,
+        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
+        buttons: ['copy', 'excel', 'pdf'],
+        columns: [
+            { data: 'idModelo' },
+            { data: 'marca.nombre', render: function (data) {
+                return data || '—';
+            } },
+            { data: 'nombre' },
+            { data: 'st_registro', render: function (data) {
+                return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
+            } },
+            { data: 'idModelo', orderable: false, render: function (id) {
+                return `
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
+                    </div>`;
+            } }
+        ]
+    });
+
+    function cargarMarcas() {
+        return $.get(window.urlListarMarcas, function (response) {
+            const select = $('#idMarcaModelo');
+            select.empty().append('<option value="">Seleccione una marca</option>');
+            (response.listar || []).forEach(function (marca) {
+                select.append(`<option value="${marca.idMarca}">${marca.nombre}</option>`);
+            });
+        });
+    }
+
+    function listarModelos() {
+        $.get(window.urlListar, function (response) {
+            table.clear().rows.add(response.listar || []).draw();
+        });
+    }
+
+    function limpiarFormulario() {
+        $('#idModelo').val('');
+        $('#idMarcaModelo').val('');
+        $('#nombreModelo').val('');
+        $('#btnGuardarModelo').text('Guardar');
+    }
+
+    $('#frmModelo').on('submit', function (e) {
+        e.preventDefault();
+        const id = $('#idModelo').val();
+        const idMarca = $('#idMarcaModelo').val();
+        const nombre = $('#nombreModelo').val().trim();
+
+        if (!idMarca) {
+            mostrarNotyf('warning', 'Debe seleccionar una marca.');
+            return;
+        }
+
+        if (!nombre) {
+            mostrarNotyf('warning', 'El nombre del modelo es obligatorio.');
+            return;
+        }
+
+        const payload = { idMarca, nombre };
+        const url = id ? window.urlEditar : window.urlAgregar;
+        if (id) payload.id = id;
+
+        $.ajax({
+            type: 'POST',
+            url,
+            data: payload,
+            success: function (response) {
+                mostrarNotyf('success', response.men || 'Operación exitosa.');
+                modalModelo.hide();
+                limpiarFormulario();
+                listarModelos();
+            },
+            error: function (xhr) {
+                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el modelo.');
+                mostrarNotyf('error', mensaje);
+            }
+        });
+    });
+
+    $('#dtModelo tbody').on('click', '.btnEditar', function () {
+        const id = $(this).data('id');
+        $.get(window.urlObtenerId, { id_modelo: id }, function (response) {
+            const modelo = response.modelo;
+            $('#idModelo').val(modelo.idModelo);
+            $('#idMarcaModelo').val(modelo.idMarca);
+            $('#nombreModelo').val(modelo.nombre);
+            $('#btnGuardarModelo').text('Actualizar');
+            modalModelo.show();
+        });
+    });
+
+    $('#dtModelo tbody').on('click', '.btnEliminar', function () {
+        const id = $(this).data('id');
+        Mconfirmar('Eliminar modelo', '¿Deseas desactivar este modelo?', function () {
+            $.ajax({
+                type: 'POST',
+                url: window.urlEliminar,
+                data: { id_modelo: id },
+                success: function (response) {
+                    mostrarNotyf('success', response.men || 'Modelo desactivado.');
+                    listarModelos();
+                },
+                error: function (xhr) {
+                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
+                }
+            });
+        });
+    });
+
+    $('#agregarModelo').on('hidden.bs.modal', limpiarFormulario);
+    cargarMarcas().then(listarModelos);
+});
