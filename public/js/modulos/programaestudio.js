@@ -1,9 +1,6 @@
 $(document).ready(function () {
     const modalProgramaEstudio = new bootstrap.Modal(document.getElementById('agregarProgramaEstudio'));
     const table = $('#dtProgramaEstudio').DataTable({
-        language: {
-            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
-        },
         paging: true,
         searching: true,
         ordering: true,

@@ -35,8 +35,9 @@
                             <input type="password" id="passwordUsuario" name="password" class="form-control" minlength="6" placeholder="Requerida al crear">
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Programas de estudio</label>
-                            <div id="programasUsuario" class="d-flex flex-wrap gap-2"></div>
+                            <label for="programasUsuario" class="form-label">Programas de estudio</label>
+                            <select id="programasUsuario" name="programas[]" class="form-select" multiple size="5" aria-describedby="ayudaProgramasUsuario"></select>
+                            <div id="ayudaProgramasUsuario" class="form-text">Puedes seleccionar uno o varios programas de estudio.</div>
                         </div>
                     </div>
                 </div>

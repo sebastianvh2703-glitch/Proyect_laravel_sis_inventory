@@ -1,9 +1,6 @@
 $(document).ready(function () {
     const modalSala = new bootstrap.Modal(document.getElementById('agregarSala'));
     const table = $('#dtSala').DataTable({
-        language: {
-            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
-        },
         paging: true,
         searching: true,
         ordering: true,

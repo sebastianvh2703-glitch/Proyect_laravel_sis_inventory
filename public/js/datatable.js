@@ -1,5 +1,32 @@
 // ----------------------- Configuración Global de DataTables -----------------------
 
+$.extend(true, $.fn.dataTable.defaults, {
+    language: {
+        decimal: ',',
+        emptyTable: 'No hay datos disponibles en la tabla',
+        info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
+        infoEmpty: 'Mostrando 0 a 0 de 0 registros',
+        infoFiltered: '(filtrado de _MAX_ registros en total)',
+        infoPostFix: '',
+        thousands: '.',
+        lengthMenu: 'Mostrar _MENU_ registros',
+        loadingRecords: 'Cargando...',
+        processing: 'Procesando...',
+        search: 'Buscar:',
+        zeroRecords: 'No se encontraron resultados',
+        paginate: {
+            first: 'Primero',
+            last: 'Último',
+            next: 'Siguiente',
+            previous: 'Anterior'
+        },
+        aria: {
+            sortAscending: ': activar para ordenar la columna de manera ascendente',
+            sortDescending: ': activar para ordenar la columna de manera descendente'
+        }
+    }
+});
+
 /**
  * Configura un DataTable con opciones predeterminadas y exportación de datos.
  * @param {string} selector - ID o clase de la tabla.
@@ -50,8 +77,6 @@ function configurarDataTable(selector, url, parametrosAccion, columnas, esPopup 
             }
         },
         columns: columnas,
-        language: { url: "https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json" },
-        
         // Estructura con Flexbox de Bootstrap y 'table-responsive'
         dom: esPopup
             ? "<'row mb-3'<'col-sm-12 text-center text-md-end'f>>" +

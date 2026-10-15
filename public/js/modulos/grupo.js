@@ -1,9 +1,6 @@
 $(document).ready(function () {
     const modalGrupo = new bootstrap.Modal(document.getElementById('agregarGrupo'));
     const table = $('#dtGrupo').DataTable({
-        language: {
-            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
-        },
         paging: true,
         searching: true,
         ordering: true,

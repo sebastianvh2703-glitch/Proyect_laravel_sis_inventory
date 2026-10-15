@@ -29,7 +29,7 @@ class Usuario_ProgramaestudioController extends Controller
     {
         $request->validate([
             'id_usuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],
-            'programas' => ['required', 'array'],
+            'programas' => ['present', 'array'],
             'programas.*.id_programa_estudio' => ['required', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
             'programas.*.acceso' => ['required', 'boolean'],
         ]);
@@ -40,15 +40,19 @@ class Usuario_ProgramaestudioController extends Controller
         foreach ($request->programas as $programa) {
             $idsRecibidos[] = (int) $programa['id_programa_estudio'];
 
-            Usuario_Programaestudio::updateOrCreate(
+            $asignacion = Usuario_Programaestudio::withTrashed()->firstOrNew(
                 [
                     'idUsuario' => $usuario->idUsuario,
                     'idProgramaEstudio' => (int) $programa['id_programa_estudio'],
-                ],
-                [
-                    'acceso' => (bool) $programa['acceso'],
                 ]
             );
+            $asignacion->acceso = (bool) $programa['acceso'];
+
+            if ($asignacion->exists && $asignacion->trashed()) {
+                $asignacion->restore();
+            } else {
+                $asignacion->save();
+            }
         }
 
         Usuario_Programaestudio::where('idUsuario', $usuario->idUsuario)

@@ -1,9 +1,6 @@
 $(document).ready(function () {
     const modalUsuario = new bootstrap.Modal(document.getElementById('agregarUsuario'));
     const table = $('#dtUsuario').DataTable({
-        language: {
-            url: 'https://cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
-        },
         paging: true,
         searching: true,
         ordering: true,
@@ -66,7 +63,7 @@ $(document).ready(function () {
         $('#passwordUsuario').val('');
         $('#passwordUsuario').prop('required', true);
         $('#btnGuardarUsuario').text('Guardar');
-        $('.programa-usuario-checkbox').prop('checked', false);
+        $('#programasUsuario').val([]);
     }
 
     function llenarProgramasUsuario() {
@@ -76,34 +73,40 @@ $(document).ready(function () {
             const programas = response.listar || [];
             window.programasUsuario = programas;
 
+            if (!programas.length) {
+                container.append('<option value="" disabled>No hay programas de estudio disponibles</option>');
+                container.prop('disabled', true);
+                return;
+            }
+
+            container.prop('disabled', false);
             programas.forEach(function (programa) {
-                const item = $(
-                    `<label class="form-check form-check-inline mb-2 me-3">
-                        <input type="checkbox" class="form-check-input programa-usuario-checkbox" value="${programa.idProgramaEstudio}">
-                        <span class="form-check-label">${programa.nombre || 'Programa'}</span>
-                    </label>`
-                );
-                container.append(item);
+                container.append(new Option(programa.nombre || 'Programa', programa.idProgramaEstudio));
             });
+        }).fail(function (xhr) {
+            const container = $('#programasUsuario');
+            const detalle = xhr.responseJSON?.message || 'No se pudieron cargar los programas de estudio.';
+            window.programasUsuario = [];
+            container.empty()
+                .append('<option value="" disabled>Error al cargar los programas</option>')
+                .prop('disabled', true);
+            mostrarNotyf('error', detalle);
         });
     }
 
     function sincronizarProgramasUsuario(usuarioProgramas) {
-        const idsAsignados = new Set((usuarioProgramas || []).map(function (item) {
-            return Number(item.idProgramaEstudio);
-        }));
-
-        $('.programa-usuario-checkbox').each(function () {
-            const id = Number($(this).val());
-            $(this).prop('checked', idsAsignados.has(id));
-        });
+        const idsAsignados = (usuarioProgramas || [])
+            .filter(function (item) { return item.acceso; })
+            .map(function (item) { return String(item.idProgramaEstudio); });
+        $('#programasUsuario').val(idsAsignados);
     }
 
     function guardarProgramasUsuario(idUsuario) {
+        const idsSeleccionados = new Set(($('#programasUsuario').val() || []).map(Number));
         const programas = (window.programasUsuario || []).map(function (programa) {
             return {
                 id_programa_estudio: Number(programa.idProgramaEstudio),
-                acceso: $('.programa-usuario-checkbox[value="' + programa.idProgramaEstudio + '"]').is(':checked')
+                acceso: idsSeleccionados.has(Number(programa.idProgramaEstudio))
             };
         });
 
@@ -158,10 +161,23 @@ $(document).ready(function () {
             success: function (response) {
                 const idUsuario = id || response.usuario?.idUsuario || response.idUsuario;
 
-                guardarProgramasUsuario(idUsuario).always(function () {
+                guardarProgramasUsuario(idUsuario).done(function () {
                     mostrarNotyf('success', response.men || 'Operación exitosa.');
                     modalUsuario.hide();
                     limpiarFormulario();
+                    listarUsuarios();
+                }).fail(function (xhr) {
+                    const detalle = xhr.responseJSON?.errors
+                        ? Object.values(xhr.responseJSON.errors).flat().join(' ')
+                        : (xhr.responseJSON?.men || xhr.responseJSON?.message || 'Error desconocido.');
+
+                    if (!id && idUsuario) {
+                        $('#idUsuario').val(idUsuario);
+                        $('#passwordUsuario').val('').prop('required', false);
+                        $('#btnGuardarUsuario').text('Actualizar');
+                    }
+
+                    mostrarNotyf('error', `El usuario se guardó, pero no se pudieron guardar sus programas: ${detalle}`);
                     listarUsuarios();
                 });
             },

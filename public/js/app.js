@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const isDesktop = () => window.innerWidth >= 992;
     const SIDEBAR_COLLAPSE_KEY = 'inventra-sidebar-collapsed';
     let sidebarToggleLock = false;
+    let wasDesktop = isDesktop();
 
     const syncSidebarTooltips = () => {
         if (!sidebar) return;
@@ -103,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (sidebar) {
-        const savedCollapsed = localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true';
+        const savedCollapsed = isDesktop() && localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true';
         applySidebarState(savedCollapsed);
         requestAnimationFrame(activateSidebarTransitions);
     }
@@ -157,9 +158,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     window.addEventListener('resize', () => {
-        if (isDesktop()) {
+        const desktop = isDesktop();
+
+        if (desktop !== wasDesktop) {
+            wasDesktop = desktop;
             cerrarSidebarMovil();
+            applySidebarState(false);
         }
+
         syncSidebarTooltips();
     });
 
