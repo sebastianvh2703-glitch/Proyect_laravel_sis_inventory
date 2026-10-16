@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('idProgramaEstudio')->constrained('programa_estudios', 'idProgramaEstudio')->onDelete('restrict');
             $table->foreignId('idSala')->constrained('salas', 'idSala')->onDelete('restrict');
             //identificacion del documento correlativo
-            $table->char('serie', 4); // "2026")
+            $table->string('serie', 10); // "2026-I" o "2026-II"
             $table->string('numero', 8); // "00000001"
             $table->boolean('inventarioDRELM')->default(false);
             //responsables asignados

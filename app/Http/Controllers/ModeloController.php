@@ -10,13 +10,13 @@ use Illuminate\Http\Request;
 
 class ModeloController extends Controller
 {
-    public function listar_modelos(Request $request)
+    public function listarModelos(Request $request)
     {
         $modelos = Modelo::with('marca')->orderBy('nombre')->get();
         return response()->json(['listar' => $modelos]);
     }
 
-    public function agregar_modelos(StoreModeloRequest $request)
+    public function guardarModelo(StoreModeloRequest $request)
     {
         Modelo::create([
             'idMarca' => $request->idMarca,
@@ -27,15 +27,17 @@ class ModeloController extends Controller
         return response()->json(['men' => 'Modelo registrado con éxito.']);
     }
 
-    public function obtener_modelo_por_id(Request $request)
+    public function obtenerModeloPorId(Request $request)
     {
-        $modelo = Modelo::findOrFail($request->id_modelo);
+        $id = $request->input('idModelo', $request->input('id_modelo', $request->input('id')));
+        $modelo = Modelo::findOrFail($id);
         return response()->json(['modelo' => $modelo]);
     }
 
-    public function editar_modelos(UpdateModeloRequest $request)
+    public function actualizarModelo(UpdateModeloRequest $request)
     {
-        $modelo = Modelo::findOrFail($request->id);
+        $id = $request->input('idModelo', $request->input('id_modelo', $request->input('id')));
+        $modelo = Modelo::findOrFail($id);
         $modelo->update([
             'idMarca' => $request->idMarca,
             'nombre' => trim($request->nombre),
@@ -44,10 +46,11 @@ class ModeloController extends Controller
         return response()->json(['men' => 'Modelo actualizado con éxito.']);
     }
 
-    public function eliminar_modelos(Request $request)
+    public function eliminarModelo(Request $request)
     {
         try {
-            $modelo = Modelo::findOrFail($request->id_modelo);
+            $id = $request->input('idModelo', $request->input('id_modelo', $request->input('id')));
+            $modelo = Modelo::findOrFail($id);
             $modelo->update(['st_registro' => false]);
             return response()->json(['men' => 'Modelo desactivado con éxito.']);
         } catch (QueryException $e) {

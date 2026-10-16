@@ -1,5 +1,17 @@
 <script src="{{ asset('js/jquery-4.0.0.min.js') }}"></script>
 <script>
+    window.cerrarModalConFoco = function (modal) {
+        const elementoActivo = document.activeElement;
+
+        if (elementoActivo && typeof elementoActivo.blur === 'function') {
+            elementoActivo.blur();
+        }
+
+        if (modal && typeof modal.hide === 'function') {
+            modal.hide();
+        }
+    };
+
     $.ajaxSetup({
         beforeSend: function (xhr, settings) {
             const url = new URL(settings.url, window.location.href);

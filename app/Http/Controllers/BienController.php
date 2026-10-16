@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 
 class BienController extends Controller
 {
-    public function listar_bienes(Request $request)
+    public function listarBienes(Request $request)
     {
         $bienes = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo'])
             ->orderBy('descripcion')
@@ -18,7 +18,7 @@ class BienController extends Controller
         return response()->json(['listar' => $bienes]);
     }
 
-    public function agregar_bienes(StoreBienRequest $request)
+    public function guardarBien(StoreBienRequest $request)
     {
         Bien::create([
             'idSala' => $request->idSala ?: null,
@@ -37,13 +37,13 @@ class BienController extends Controller
         return response()->json(['men' => 'Bien registrado con éxito.']);
     }
 
-    public function obtener_bien_por_id(Request $request)
+    public function obtenerBienPorId(Request $request)
     {
         $bien = Bien::findOrFail($request->id_bien);
         return response()->json(['bien' => $bien]);
     }
 
-    public function editar_bienes(UpdateBienRequest $request)
+    public function actualizarBien(UpdateBienRequest $request)
     {
         $bien = Bien::findOrFail($request->id);
         $bien->update([
@@ -62,7 +62,7 @@ class BienController extends Controller
         return response()->json(['men' => 'Bien actualizado con éxito.']);
     }
 
-    public function eliminar_bienes(Request $request)
+    public function eliminarBien(Request $request)
     {
         $bien = Bien::findOrFail($request->id_bien);
         $bien->update(['st_registro' => false]);

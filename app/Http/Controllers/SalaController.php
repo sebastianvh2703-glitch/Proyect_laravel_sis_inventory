@@ -5,18 +5,33 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Sala\StoreSalaRequest;
 use App\Http\Requests\Sala\UpdateSalaRequest;
 use App\Models\Sala;
+use App\Models\Usuario;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class SalaController extends Controller
 {
-    public function listar_salas(Request $request)
+    public function listarSalas(Request $request)
     {
-        $salas = Sala::with('programaEstudio')->orderBy('nombre')->get();
+        $query = Sala::with('programaEstudio')->orderBy('nombre');
+
+        $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
+        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion();
+        $rolActual = mb_strtoupper((string) session('nomRol', ''));
+
+        if (!in_array($rolActual, ['ADMINISTRADOR', 'COORDINADOR DE AREA'], true)) {
+            $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+        }
+
+        if ($idPrograma !== null && $idPrograma !== '') {
+            $query->where('idProgramaEstudio', $idPrograma);
+        }
+
+        $salas = $query->get();
         return response()->json(['listar' => $salas]);
     }
 
-    public function agregar_salas(StoreSalaRequest $request)
+    public function guardarSala(StoreSalaRequest $request)
     {
         Sala::create([
             'idProgramaEstudio' => $request->idProgramaEstudio ?: null,
@@ -29,13 +44,13 @@ class SalaController extends Controller
         return response()->json(['men' => 'Sala registrada con éxito.']);
     }
 
-    public function obtener_sala_por_id(Request $request)
+    public function obtenerSalaPorId(Request $request)
     {
         $sala = Sala::findOrFail($request->id_sala);
         return response()->json(['sala' => $sala]);
     }
 
-    public function editar_salas(UpdateSalaRequest $request)
+    public function actualizarSala(UpdateSalaRequest $request)
     {
         $sala = Sala::findOrFail($request->id);
         $sala->update([
@@ -48,7 +63,7 @@ class SalaController extends Controller
         return response()->json(['men' => 'Sala actualizada con éxito.']);
     }
 
-    public function eliminar_salas(Request $request)
+    public function eliminarSala(Request $request)
     {
         try {
             $sala = Sala::findOrFail($request->id_sala);

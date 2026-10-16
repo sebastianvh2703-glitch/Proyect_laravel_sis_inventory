@@ -13,8 +13,10 @@ class UpdateRolRequest extends FormRequest
 
     public function rules(): array
     {
+        $id = $this->input('idRol', $this->input('id_rol', $this->input('id')));
+
         return [
-            'nombreRol' => ['required', 'string', 'max:30', 'unique:roles,nombreRol,' . $this->id],
+            'nombreRol' => ['required', 'string', 'max:30', 'unique:roles,nombreRol,' . $id . ',idRol'],
             'descripcion' => ['nullable', 'string', 'max:100'],
         ];
     }

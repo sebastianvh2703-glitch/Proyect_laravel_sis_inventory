@@ -28,7 +28,7 @@
                         </div>
                         <div class="col-md-2">
                             <label for="serieInventario" class="form-label">Serie</label>
-                            <input type="text" id="serieInventario" name="serie" class="form-control" maxlength="4" required>
+                            <input type="text" id="serieInventario" name="serie" class="form-control" maxlength="8" placeholder="2026-II" required>
                         </div>
                         <div class="col-md-2">
                             <label for="numeroInventario" class="form-label">Número</label>

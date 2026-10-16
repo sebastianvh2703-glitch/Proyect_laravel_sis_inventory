@@ -15,7 +15,7 @@ class UpdateProgramaEstudioRequest extends FormRequest
     {
         return [
             'idInstitucion' => ['required', 'integer', 'exists:instituciones,idInstitucion'],
-            'nombre' => ['required', 'string', 'max:150', 'unique:programa_estudios,nombre,' . $this->id],
+            'nombre' => ['required', 'string', 'max:150', 'unique:programa_estudios,nombre,' . $this->id . ',idProgramaEstudio'],
             'descripcion' => ['nullable', 'string', 'max:250'],
             'observacion' => ['nullable', 'string', 'max:250'],
             'idCoordinadorArea' => ['nullable', 'integer', 'exists:personales,idPersonal'],

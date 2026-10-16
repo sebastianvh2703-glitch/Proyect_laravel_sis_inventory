@@ -1,0 +1,134 @@
+.surface-card {
+    background: #fff;
+    border: 1px solid #eef1f5;
+    border-radius: 0.9rem;
+    box-shadow: 0 0.25rem 1rem rgba(15, 23, 42, 0.06);
+    padding: 1.5rem;
+}
+
+#dtInventario td,
+#dtInventario th {
+    vertical-align: middle;
+    border-color: #e5e7eb;
+}
+
+#dtInventario thead th {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #1f2937;
+    text-transform: none;
+    letter-spacing: 0;
+    background: #f9fafb;
+}
+
+#dtInventario tbody td {
+    color: #111827;
+    font-size: 0.98rem;
+    padding-top: 0.9rem;
+    padding-bottom: 0.9rem;
+}
+
+#dtInventario .badge {
+    font-size: 0.75rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+#dtInventario_filter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+#dtInventario_filter label {
+    margin: 0;
+    font-size: 0.95rem;
+    color: #475569;
+}
+
+#dtInventario_filter input {
+    width: 220px;
+    height: 2.5rem;
+    border: 1px solid #dbe3ee;
+    border-radius: 0.6rem;
+    padding: 0.5rem 0.75rem;
+}
+
+#dtInventario_wrapper .dt-buttons .btn {
+    border-radius: 0.6rem;
+    border: 1px solid #dbe3ee;
+    margin-left: 0.4rem;
+}
+
+#detalleInventario .modal-content {
+    background: #f7f9fc;
+    border: 1px solid #e5e7eb;
+    border-radius: 1rem;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12);
+}
+
+#detalleInventario .modal-header {
+    padding: 1.1rem 1.25rem 0.9rem;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+#detalleInventario .modal-body {
+    padding: 1.3rem 1.25rem 1.2rem;
+}
+
+#detalleInventario .detail-header-title {
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    font-weight: 800;
+    color: #111827;
+    margin: 0;
+}
+
+#detalleInventario .detail-subtitle {
+    font-size: 1.15rem;
+    color: #374151;
+    margin: 0.25rem 0 0;
+}
+
+#detalleInventario .detail-metric {
+    margin-bottom: 0.85rem;
+}
+
+#detalleInventario .detail-metric-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #6b7280;
+    margin-bottom: 0.2rem;
+}
+
+#detalleInventario .detail-metric-value {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #111827;
+}
+
+#detalleInventario .detail-status-badge .badge {
+    font-size: 0.78rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+#detalleInventario .table thead th {
+    background: #edf3ff;
+    color: #1f2937;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: none;
+}
+
+#detalleInventario .table tbody td {
+    padding: 0.8rem 0.75rem;
+    background: rgba(255, 255, 255, 0.4);
+}
+
+#detalleInventario .btn-close {
+    font-size: 1.2rem;
+}

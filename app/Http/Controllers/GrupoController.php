@@ -10,13 +10,13 @@ use Illuminate\Http\Request;
 
 class GrupoController extends Controller
 {
-    public function listar_grupos(Request $request)
+    public function listarGrupos(Request $request)
     {
         $grupos = Grupo::with('sala')->orderBy('nombre')->get();
         return response()->json(['listar' => $grupos]);
     }
 
-    public function agregar_grupos(StoreGrupoRequest $request)
+    public function guardarGrupo(StoreGrupoRequest $request)
     {
         Grupo::create([
             'idSala' => $request->idSala ?: null,
@@ -28,13 +28,13 @@ class GrupoController extends Controller
         return response()->json(['men' => 'Grupo registrado con éxito.']);
     }
 
-    public function obtener_grupo_por_id(Request $request)
+    public function obtenerGrupoPorId(Request $request)
     {
         $grupo = Grupo::findOrFail($request->id_grupo);
         return response()->json(['grupo' => $grupo]);
     }
 
-    public function editar_grupos(UpdateGrupoRequest $request)
+    public function actualizarGrupo(UpdateGrupoRequest $request)
     {
         $grupo = Grupo::findOrFail($request->id);
         $grupo->update([
@@ -46,7 +46,7 @@ class GrupoController extends Controller
         return response()->json(['men' => 'Grupo actualizado con éxito.']);
     }
 
-    public function eliminar_grupos(Request $request)
+    public function eliminarGrupo(Request $request)
     {
         try {
             $grupo = Grupo::findOrFail($request->id_grupo);

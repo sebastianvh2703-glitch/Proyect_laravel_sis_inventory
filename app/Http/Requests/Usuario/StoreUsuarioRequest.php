@@ -18,6 +18,8 @@ class StoreUsuarioRequest extends FormRequest
             'password' => ['required', 'string', 'min:6'],
             'idPersonal' => ['required', 'integer', 'exists:personales,idPersonal', 'unique:usuarios,idPersonal'],
             'idRol' => ['required', 'integer', 'exists:roles,idRol'],
+            'programas' => ['required', 'array', 'min:1'],
+            'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio'],
         ];
     }
 
@@ -38,6 +40,11 @@ class StoreUsuarioRequest extends FormRequest
             'idRol.required' => 'Debe seleccionar un rol.',
             'idRol.integer' => 'El rol seleccionado es inválido.',
             'idRol.exists' => 'El rol seleccionado no existe.',
+            'programas.required' => 'Debe seleccionar al menos un programa de estudio.',
+            'programas.array' => 'La selección de programas es inválida.',
+            'programas.min' => 'Debe seleccionar al menos un programa de estudio.',
+            'programas.*.integer' => 'Uno de los programas seleccionados es inválido.',
+            'programas.*.exists' => 'Uno de los programas seleccionados no existe.',
         ];
     }
 }

@@ -52,7 +52,7 @@ $(document).ready(function () {
 
         const payload = { nombreRol, descripcion };
         const url = id ? window.urlEditar : window.urlAgregar;
-        if (id) payload.id = id;
+        if (id) payload.idRol = id;
 
         $.ajax({
             type: 'POST',
@@ -60,7 +60,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalRol.hide();
+                cerrarModalConFoco(modalRol);
                 limpiarFormulario();
                 listarRoles();
             },

@@ -14,8 +14,10 @@ class UpdateMarcaRequest extends FormRequest
 
     public function rules(): array
     {
+        $id = $this->input('idMarca', $this->input('id_marca', $this->input('id')));
+
         return [
-            'nombre' => ['required', 'string', 'max:60', Rule::unique('marcas', 'nombre')->ignore($this->id)],
+            'nombre' => ['required', 'string', 'max:60', Rule::unique('marcas', 'nombre')->ignore($id, 'idMarca')],
         ];
     }
 

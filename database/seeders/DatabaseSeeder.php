@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             RolSeeder::class,
             PersonalSeeder::class,
             UsuarioSeeder::class,
+            CatalogosSeeder::class,
         ]);
     }
 }

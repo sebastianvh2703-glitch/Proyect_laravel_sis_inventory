@@ -88,7 +88,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalPersonal.hide();
+                cerrarModalConFoco(modalPersonal);
                 limpiarFormulario();
                 listarPersonales();
             },

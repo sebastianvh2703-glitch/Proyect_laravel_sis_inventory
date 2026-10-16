@@ -1,0 +1,82 @@
+@extends('plantillas.app')
+
+@section('titulo', 'Reportes')
+@section('titulo_modulo', 'Reportes')
+@section('seccion', 'Reportes')
+
+@section('content')
+    <div id="reportePrintArea" class="surface-card p-3 p-md-4">
+        <div class="border rounded p-3 mb-3 bg-light-subtle print-header">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                <div>
+                    <div class="small text-uppercase text-muted mb-1">Sistema de Inventarios</div>
+                    <h4 class="mb-1">Reporte institucional</h4>
+                    <small id="reporteSubtitulo" class="text-muted">Todos los programas · Todas las salas</small>
+                </div>
+                <div class="text-end">
+                    <div class="small text-muted">Fecha de emisión</div>
+                    <strong>{{ now()->format('d/m/Y') }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h5 class="mb-0">Reporte de inventarios por sala</h5>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-success" id="btnExportarExcel">
+                    <i class="bi bi-file-earmark-excel"></i> Exportar Excel
+                </button>
+                <button type="button" class="btn btn-outline-primary" id="btnImprimirReporte">
+                    <i class="bi bi-printer"></i> Imprimir
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3 align-items-end">
+            <div class="col-md-6">
+                <label for="programaReporte" class="form-label">Programa de estudios</label>
+                <select id="programaReporte" class="form-select">
+                    <option value="">Seleccione un programa</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label for="salaReporte" class="form-label">Sala</label>
+                <select id="salaReporte" class="form-select">
+                    <option value="">Seleccione una sala</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="dtReporteInventario" class="table table-striped table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Programa</th>
+                        <th>Sala</th>
+                        <th>Correlativo</th>
+                        <th>Fecha entrega</th>
+                        <th>Estado</th>
+                        <th>Coordinador</th>
+                    </tr>
+                </thead>
+                <tbody id="datosReporteInventario"></tbody>
+            </table>
+        </div>
+    </div>
+
+@endsection
+
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/reporte.css') }}">
+@endpush
+
+@push('scripts')
+    <script>
+        window.urlListarProgramas = "{{ route('reporte.programas') }}";
+        window.urlListarSalas = "{{ route('reporte.salas') }}";
+        window.urlListarInventarios = "{{ route('reporte.inventarios') }}";
+        window.urlExportarExcel = "{{ route('reporte.excel') }}";
+    </script>
+    <script src="{{ asset('js/modulos/reporte.js') }}"></script>
+@endpush

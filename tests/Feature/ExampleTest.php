@@ -16,4 +16,14 @@ class ExampleTest extends TestCase
 
         $response->assertStatus(200);
     }
+
+    public function test_store_usuario_requires_at_least_one_programa(): void
+    {
+        $rules = (new \App\Http\Requests\Usuario\StoreUsuarioRequest())->rules();
+
+        $this->assertArrayHasKey('programas', $rules);
+        $this->assertContains('required', $rules['programas']);
+        $this->assertContains('array', $rules['programas']);
+        $this->assertContains('min:1', $rules['programas']);
+    }
 }

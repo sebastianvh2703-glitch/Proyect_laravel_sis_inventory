@@ -9,13 +9,13 @@ use Illuminate\Http\Request;
 
 class PersonalController extends Controller
 {
-    public function listar_personales(Request $request)
+    public function listarPersonales(Request $request)
     {
         $personales = Personal::orderBy('apellido')->orderBy('nombre')->get();
         return response()->json(['listar' => $personales]);
     }
 
-    public function agregar_personales(StorePersonalRequest $request)
+    public function guardarPersonal(StorePersonalRequest $request)
     {
         Personal::create([
             'apellido' => trim($request->apellido),
@@ -30,13 +30,13 @@ class PersonalController extends Controller
         return response()->json(['men' => 'Personal registrado con éxito.']);
     }
 
-    public function obtener_personal_por_id(Request $request)
+    public function obtenerPersonalPorId(Request $request)
     {
         $personal = Personal::findOrFail($request->id_personal);
         return response()->json(['personal' => $personal]);
     }
 
-    public function editar_personales(UpdatePersonalRequest $request)
+    public function actualizarPersonal(UpdatePersonalRequest $request)
     {
         $personal = Personal::findOrFail($request->id);
         $personal->update([
@@ -51,7 +51,7 @@ class PersonalController extends Controller
         return response()->json(['men' => 'Personal actualizado con éxito.']);
     }
 
-    public function eliminar_personales(Request $request)
+    public function eliminarPersonal(Request $request)
     {
         $personal = Personal::findOrFail($request->id_personal);
         $personal->update(['st_registro' => false]);

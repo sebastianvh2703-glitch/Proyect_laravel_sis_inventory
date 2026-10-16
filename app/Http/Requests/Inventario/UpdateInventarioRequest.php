@@ -14,11 +14,13 @@ class UpdateInventarioRequest extends FormRequest
 
     public function rules(): array
     {
+        $id = $this->input('idInventario', $this->input('id_inventario', $this->input('id')));
+
         return [
             'idProgramaEstudio' => ['required', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
             'idSala' => ['required', 'integer', 'exists:salas,idSala'],
-            'serie' => ['required', 'string', 'size:4', 'regex:/^[0-9]{4}$/'],
-            'numero' => ['required', 'string', 'max:8', 'regex:/^[0-9A-Za-z-]+$/', Rule::unique('inventarios', 'numero')->ignore($this->id)->where(fn ($query) => $query->where('serie', strtoupper(trim($this->serie))))],
+            'serie' => ['required', 'string', 'regex:/^\d{4}-(I|II)$/'],
+            'numero' => ['required', 'string', 'size:8', 'regex:/^[0-9]+$/', Rule::unique('inventarios', 'numero')->ignore($id, 'idInventario')->where(fn ($query) => $query->where('serie', strtoupper(trim($this->serie))))],
             'inventarioDRELM' => ['nullable', 'boolean'],
             'idCoordinadorArea' => ['required', 'integer', 'exists:personales,idPersonal'],
             'idAsistenteAreaT1' => ['required', 'integer', 'exists:personales,idPersonal'],
@@ -37,11 +39,10 @@ class UpdateInventarioRequest extends FormRequest
             'idSala.required' => 'Debe seleccionar una sala.',
             'idSala.exists' => 'La sala seleccionada no existe.',
             'serie.required' => 'La serie es obligatoria.',
-            'serie.size' => 'La serie debe tener exactamente 4 dígitos.',
-            'serie.regex' => 'La serie debe estar compuesta solo por 4 dígitos.',
+            'serie.regex' => 'La serie debe tener el formato YYYY-I o YYYY-II.',
             'numero.required' => 'El número del inventario es obligatorio.',
-            'numero.max' => 'El número no puede superar 8 caracteres.',
-            'numero.regex' => 'El número solo puede contener letras, números y guion.',
+            'numero.size' => 'El número del inventario debe tener exactamente 8 dígitos.',
+            'numero.regex' => 'El número del inventario debe contener solo dígitos.',
             'numero.unique' => 'Ya existe un inventario con la misma serie y número.',
             'inventarioDRELM.boolean' => 'El valor de DRELM no es válido.',
             'idCoordinadorArea.required' => 'Debe seleccionar un coordinador de área.',

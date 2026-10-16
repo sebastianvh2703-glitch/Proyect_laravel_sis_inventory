@@ -50,6 +50,10 @@
     @include('modales.modalDetalleInventario')
 @endsection
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/inventario.css') }}">
+@endpush
+
 @push('scripts')
     <script>
         window.urlListar = "{{ route('inventario.lista') }}";
@@ -60,6 +64,7 @@
         window.urlCambiarEstado = "{{ route('inventario.estado') }}";
         window.urlListarProgramas = "{{ route('programaestudio.lista') }}";
         window.urlListarSalas = "{{ route('sala.lista') }}";
+        window.urlCorrelativoInventario = "{{ route('inventario.correlativo') }}";
         window.urlListarPersonales = "{{ route('personal.lista') }}";
         window.urlListarBienes = "{{ route('bien.lista') }}";
         window.urlListarDetallesInventario = "{{ route('detalleinventario.lista') }}";

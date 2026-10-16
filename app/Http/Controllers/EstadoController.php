@@ -10,35 +10,38 @@ use Illuminate\Http\Request;
 
 class EstadoController extends Controller
 {
-    public function listar_estados(Request $request)
+    public function listarEstados(Request $request)
     {
         $estados = Estado::orderBy('nombre')->get();
         return response()->json(['listar' => $estados]);
     }
 
-    public function agregar_estados(StoreEstadoRequest $request)
+    public function guardarEstado(StoreEstadoRequest $request)
     {
         Estado::create(['nombre' => trim($request->nombre), 'st_registro' => true]);
         return response()->json(['men' => 'Estado registrado con éxito.']);
     }
 
-    public function obtener_estado_por_id(Request $request)
+    public function obtenerEstadoPorId(Request $request)
     {
-        $estado = Estado::findOrFail($request->id_estado);
+        $id = $request->input('idEstado', $request->input('id_estado', $request->input('id')));
+        $estado = Estado::findOrFail($id);
         return response()->json(['estado' => $estado]);
     }
 
-    public function editar_estados(UpdateEstadoRequest $request)
+    public function actualizarEstado(UpdateEstadoRequest $request)
     {
-        $estado = Estado::findOrFail($request->id);
+        $id = $request->input('idEstado', $request->input('id_estado', $request->input('id')));
+        $estado = Estado::findOrFail($id);
         $estado->update(['nombre' => trim($request->nombre)]);
         return response()->json(['men' => 'Estado actualizado con éxito.']);
     }
 
-    public function eliminar_estados(Request $request)
+    public function eliminarEstado(Request $request)
     {
         try {
-            $estado = Estado::findOrFail($request->id_estado);
+            $id = $request->input('idEstado', $request->input('id_estado', $request->input('id')));
+            $estado = Estado::findOrFail($id);
             $estado->update(['st_registro' => false]);
             return response()->json(['men' => 'Estado desactivado con éxito.']);
         } catch (QueryException $e) {

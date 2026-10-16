@@ -10,50 +10,42 @@
             </div>
 
             <div class="modal-body">
-                <form id="frmDetalleInventario">
-                    <input type="hidden" id="idInventarioDetalleCabecera" name="idInventario">
+                <div class="mb-4">
+                    <h5 id="detalleInventarioTitulo" class="mb-1">Acta</h5>
+                    <div id="detalleInventarioSala" class="fs-6 text-secondary">Sala</div>
+                </div>
 
-                    <div class="row g-3 align-items-end">
-                        <div class="col-md-5">
-                            <label for="idBienDetalleInventario" class="form-label">Bien</label>
-                            <select id="idBienDetalleInventario" name="idBien" class="form-select" required>
-                                <option value="">Seleccione un bien</option>
-                            </select>
-                        </div>
-
-                        <div class="col-md-3">
-                            <label for="nroDRELMDetalleInventario" class="form-label">N° DRELM</label>
-                            <input type="text" id="nroDRELMDetalleInventario" name="nroDRELM" class="form-control" maxlength="20">
-                        </div>
-
-                        <div class="col-md-4">
-                            <label for="otrasEspecificacionesDetalleInventario" class="form-label">Especificaciones</label>
-                            <input type="text" id="otrasEspecificacionesDetalleInventario" name="otrasEspecificaciones" class="form-control" maxlength="250">
-                        </div>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="text-muted small">Coordinador</div>
+                        <div id="detalleInventarioCoordinador" class="fw-semibold">—</div>
                     </div>
-
-                    <div class="d-flex justify-content-end mt-3">
-                        <button type="submit" class="btn btn-primary" id="btnGuardarDetalleInventario">Agregar al inventario</button>
+                    <div class="col-md-6">
+                        <div class="text-muted small">Asistentes</div>
+                        <div id="detalleInventarioAsistentes" class="fw-semibold">—</div>
                     </div>
-                </form>
-
-                <hr class="my-4">
+                    <div class="col-md-6">
+                        <div class="text-muted small">Fecha de entrega</div>
+                        <div id="detalleInventarioFechaEntrega" class="fw-semibold">—</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted small">Estado</div>
+                        <div id="detalleInventarioEstado" class="fw-semibold">—</div>
+                    </div>
+                </div>
 
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h6 class="mb-0">Bienes asignados</h6>
+                    <h6 class="mb-0">Bienes de la sala</h6>
                 </div>
 
                 <div class="table-responsive">
                     <table class="table table-striped table-hover align-middle">
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Descripción</th>
-                                <th>Tipo</th>
                                 <th>CBI</th>
+                                <th>Bien</th>
+                                <th>Marca / Modelo</th>
                                 <th>Estado</th>
-                                <th>N° DRELM</th>
-                                <th class="text-center">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tablaDetalleInventario"></tbody>

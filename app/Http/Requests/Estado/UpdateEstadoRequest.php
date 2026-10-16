@@ -13,8 +13,10 @@ class UpdateEstadoRequest extends FormRequest
 
     public function rules(): array
     {
+        $id = $this->input('idEstado', $this->input('id_estado', $this->input('id')));
+
         return [
-            'nombre' => ['required', 'string', 'max:60', 'unique:estados,nombre,' . $this->id],
+            'nombre' => ['required', 'string', 'max:60', 'unique:estados,nombre,' . $id . ',idEstado'],
         ];
     }
 

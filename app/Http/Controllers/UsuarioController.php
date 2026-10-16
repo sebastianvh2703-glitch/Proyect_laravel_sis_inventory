@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\Hash;
 
 class UsuarioController extends Controller
 {
-    public function index()
+    public function mostrarVistaAcceso()
     {
         return view('paginas.index');
     }
 
-    public function login_usurio(Request $request)
+    public function iniciarSesion(Request $request)
     {
         $usuario = DB::table('usuarios')
             ->join('roles', 'usuarios.idRol', 'roles.idRol')
@@ -36,7 +36,7 @@ class UsuarioController extends Controller
         }
     }
 
-    public function listar_usuarios(Request $request)
+    public function listarUsuarios(Request $request)
     {
         $usuarios = Usuario::with(['personal', 'rol'])
             ->orderBy('nickname')
@@ -45,7 +45,7 @@ class UsuarioController extends Controller
         return response()->json(['listar' => $usuarios]);
     }
 
-    public function agregar_usuarios(StoreUsuarioRequest $request)
+    public function guardarUsuario(StoreUsuarioRequest $request)
     {
         $usuario = Usuario::create([
             'nickname' => trim($request->nickname),
@@ -61,13 +61,13 @@ class UsuarioController extends Controller
         ]);
     }
 
-    public function obtener_usuario_por_id(Request $request)
+    public function obtenerUsuarioPorId(Request $request)
     {
         $usuario = Usuario::with(['usuarioProgramaEstudios.programaEstudio'])->findOrFail($request->id_usuario);
         return response()->json(['usuario' => $usuario]);
     }
 
-    public function editar_usuarios(UpdateUsuarioRequest $request)
+    public function actualizarUsuario(UpdateUsuarioRequest $request)
     {
         $usuario = Usuario::findOrFail($request->id);
 
@@ -86,7 +86,7 @@ class UsuarioController extends Controller
         return response()->json(['men' => 'Usuario actualizado con éxito.']);
     }
 
-    public function eliminar_usuarios(Request $request)
+    public function eliminarUsuario(Request $request)
     {
         $usuario = Usuario::findOrFail($request->id_usuario);
         $usuario->update(['st_registro' => false]);

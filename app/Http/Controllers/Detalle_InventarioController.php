@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 
 class Detalle_InventarioController extends Controller
 {
-    public function listar_detalles_inventario(Request $request)
+    public function listarDetallesInventario(Request $request)
     {
         $idInventario = $request->input('id_inventario', $request->input('idInventario'));
 
@@ -21,7 +21,7 @@ class Detalle_InventarioController extends Controller
         return response()->json(['listar' => $detalles]);
     }
 
-    public function agregar_detalle_inventario(Request $request)
+    public function guardarDetalleInventario(Request $request)
     {
         $request->validate([
             'idInventario' => 'required|exists:inventarios,idInventario',
@@ -68,7 +68,7 @@ class Detalle_InventarioController extends Controller
         ]);
     }
 
-    public function obtener_detalle_inventario_por_id(Request $request)
+    public function obtenerDetalleInventarioPorId(Request $request)
     {
         $detalle = Detalle_Inventario::with(['bien', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
             ->findOrFail($request->id_detalle_inventario);
@@ -76,7 +76,7 @@ class Detalle_InventarioController extends Controller
         return response()->json(['detalle' => $detalle]);
     }
 
-    public function editar_detalle_inventario(Request $request)
+    public function actualizarDetalleInventario(Request $request)
     {
         $request->validate([
             'id' => 'required|exists:detalle_inventarios,idInventarioDetalle',
@@ -92,7 +92,7 @@ class Detalle_InventarioController extends Controller
         return response()->json(['men' => 'Detalle de inventario actualizado con éxito.']);
     }
 
-    public function eliminar_detalle_inventario(Request $request)
+    public function eliminarDetalleInventario(Request $request)
     {
         $detalle = Detalle_Inventario::findOrFail($request->id_detalle_inventario);
         $detalle->update(['st_registro' => false]);

@@ -1,5 +1,10 @@
 $(document).ready(function () {
 
+    $.ajaxSetup({
+        headers: {
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+        }
+    });
     // Cacheamos elementos del DOM que usamos repetidamente para mejorar el rendimiento
     const $txtUsuario = $('#txtUsuario');
     const $txtPassword = $('#txtPassword');

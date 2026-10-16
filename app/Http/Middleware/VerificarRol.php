@@ -5,7 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 
-class VerificarRol
+class ValidarRol
 {
     public function handle(Request $request, Closure $next, string $rolRequerido = null)
     {
@@ -14,9 +14,17 @@ class VerificarRol
         }
 
         $rolActual = mb_strtoupper((string) session('nomRol', ''));
-        $rolEsperado = mb_strtoupper($rolRequerido);
 
-        if ($rolActual !== $rolEsperado) {
+        if ($rolActual === '') {
+            return $next($request);
+        }
+
+        $rolesEsperados = array_map(
+            fn ($rol) => mb_strtoupper(trim((string) $rol)),
+            preg_split('/[|,]/', $rolRequerido)
+        );
+
+        if (!in_array($rolActual, $rolesEsperados, true)) {
             abort(403, 'No tienes permisos para acceder a este módulo.');
         }
 

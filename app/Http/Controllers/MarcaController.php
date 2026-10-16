@@ -10,35 +10,38 @@ use Illuminate\Http\Request;
 
 class MarcaController extends Controller
 {
-    public function listar_marcas(Request $request)
+    public function listarMarcas(Request $request)
     {
         $marcas = Marca::orderBy('nombre')->get();
         return response()->json(['listar' => $marcas]);
     }
 
-    public function agregar_marcas(StoreMarcaRequest $request)
+    public function guardarMarca(StoreMarcaRequest $request)
     {
         Marca::create(['nombre' => trim($request->nombre), 'st_registro' => true]);
         return response()->json(['men' => 'Marca registrada con éxito.']);
     }
 
-    public function obtener_marca_por_id(Request $request)
+    public function obtenerMarcaPorId(Request $request)
     {
-        $marca = Marca::findOrFail($request->id_marca);
+        $id = $request->input('idMarca', $request->input('id_marca', $request->input('id')));
+        $marca = Marca::findOrFail($id);
         return response()->json(['marca' => $marca]);
     }
 
-    public function editar_marcas(UpdateMarcaRequest $request)
+    public function actualizarMarca(UpdateMarcaRequest $request)
     {
-        $marca = Marca::findOrFail($request->id);
+        $id = $request->input('idMarca', $request->input('id_marca', $request->input('id')));
+        $marca = Marca::findOrFail($id);
         $marca->update(['nombre' => trim($request->nombre)]);
         return response()->json(['men' => 'Marca actualizada con éxito.']);
     }
 
-    public function eliminar_marcas(Request $request)
+    public function eliminarMarca(Request $request)
     {
         try {
-            $marca = Marca::findOrFail($request->id_marca);
+            $id = $request->input('idMarca', $request->input('id_marca', $request->input('id')));
+            $marca = Marca::findOrFail($id);
             $marca->update(['st_registro' => false]);
             return response()->json(['men' => 'Marca desactivada con éxito.']);
         } catch (QueryException $e) {

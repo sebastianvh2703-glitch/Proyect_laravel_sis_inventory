@@ -5,24 +5,25 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProgramaEstudio\StoreProgramaEstudioRequest;
 use App\Http\Requests\ProgramaEstudio\UpdateProgramaEstudioRequest;
 use App\Models\Programa_Estudio;
+use App\Models\Usuario;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class ProgramaEstudioController extends Controller
 {
-    public function listar_programas_estudio(Request $request)
+    public function listarProgramasEstudio(Request $request)
     {
-        $programas = Programa_Estudio::with([
+        $programas = Usuario::queryProgramasPermitidos()->with([
             'institucion',
             'coordinadorArea',
             'asistenteAreaT1',
             'asistenteAreaT2',
-        ])->orderBy('nombre')->get();
+        ])->get();
 
         return response()->json(['listar' => $programas]);
     }
 
-    public function agregar_programas_estudio(StoreProgramaEstudioRequest $request)
+    public function guardarProgramaEstudio(StoreProgramaEstudioRequest $request)
     {
         Programa_Estudio::create([
             'idInstitucion' => $request->idInstitucion,
@@ -38,7 +39,7 @@ class ProgramaEstudioController extends Controller
         return response()->json(['men' => 'Programa de estudio registrado con éxito.']);
     }
 
-    public function obtener_programa_estudio_por_id(Request $request)
+    public function obtenerProgramaEstudioPorId(Request $request)
     {
         $programa = Programa_Estudio::with([
             'institucion',
@@ -50,7 +51,7 @@ class ProgramaEstudioController extends Controller
         return response()->json(['programa' => $programa]);
     }
 
-    public function editar_programas_estudio(UpdateProgramaEstudioRequest $request)
+    public function actualizarProgramaEstudio(UpdateProgramaEstudioRequest $request)
     {
         $programa = Programa_Estudio::findOrFail($request->id);
         $programa->update([
@@ -66,7 +67,7 @@ class ProgramaEstudioController extends Controller
         return response()->json(['men' => 'Programa de estudio actualizado con éxito.']);
     }
 
-    public function eliminar_programas_estudio(Request $request)
+    public function eliminarProgramaEstudio(Request $request)
     {
         try {
             $programa = Programa_Estudio::findOrFail($request->id_programa_estudio);

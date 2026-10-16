@@ -70,7 +70,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalGrupo.hide();
+                cerrarModalConFoco(modalGrupo);
                 limpiarFormulario();
                 listarGrupos();
             },

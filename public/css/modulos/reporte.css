@@ -1,0 +1,59 @@
+.print-header {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 0.75rem;
+}
+
+#reporteSubtitulo {
+    display: block;
+    font-size: 0.82rem;
+    color: #6c757d;
+}
+
+@media print {
+    body {
+        background: #fff;
+    }
+
+    body * {
+        visibility: hidden;
+    }
+
+    #reportePrintArea,
+    #reportePrintArea * {
+        visibility: visible;
+    }
+
+    .app-sidebar,
+    .app-main > .topbar,
+    .breadcrumb,
+    .sidebar-overlay,
+    #btnExportarExcel,
+    #btnImprimirReporte,
+    .row.g-3.mb-3.align-items-end,
+    .table-responsive .dataTables_filter,
+    .table-responsive .dataTables_length,
+    .table-responsive .dataTables_paginate,
+    .table-responsive .dataTables_info {
+        display: none !important;
+    }
+
+    #reportePrintArea {
+        position: static;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        border: 0;
+        visibility: visible;
+    }
+
+    table {
+        width: 100% !important;
+        font-size: 11px;
+    }
+
+    .dataTables_wrapper {
+        overflow: visible !important;
+    }
+}

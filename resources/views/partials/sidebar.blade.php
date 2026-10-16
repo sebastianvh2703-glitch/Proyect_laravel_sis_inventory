@@ -1,5 +1,12 @@
 @php
     $navItemClass = fn (...$routes) => request()->routeIs($routes) ? 'nav-item active' : 'nav-item';
+    $rolActual = mb_strtoupper((string) session('nomRol', ''));
+    $esAdmin = in_array($rolActual, ['ADMINISTRADOR'], true);
+    $esCoordinador = in_array($rolActual, ['COORDINADOR DE AREA'], true);
+    $esAsistente = in_array($rolActual, ['ASISTENTE DE SALA'], true);
+    $esConsulta = in_array($rolActual, ['CONSULTA'], true);
+    $mostrarAdministracion = ! $esConsulta;
+    $soloCatalogos = $esAsistente && ! $esAdmin && ! $esCoordinador;
 @endphp
 
 <aside class="app-sidebar" id="appSidebar">
@@ -28,6 +35,10 @@
                 <i class="fa-solid fa-clipboard-list"></i>
                 <span>Inventarios</span>
             </a>
+            <a href="{{ route('reporte.index') }}" class="{{ $navItemClass('reporte.index') }}" title="Reportes">
+                <i class="fa-solid fa-file-excel"></i>
+                <span>Reportes</span>
+            </a>
         </div>
 
         <div class="nav-section">
@@ -46,29 +57,39 @@
             </a>
         </div>
 
-        <div class="nav-section">
-            <span class="nav-section__label">Administración</span>
-            <a href="{{ route('tipo.index') }}" class="{{ $navItemClass('tipo.index') }}" title="Catálogos">
-                <i class="fa-solid fa-tags"></i>
-                <span>Catálogos</span>
-            </a>
-            <a href="{{ route('personal.index') }}" class="{{ $navItemClass('personal.index') }}" title="Personal">
-                <i class="fa-solid fa-user-tie"></i>
-                <span>Personal</span>
-            </a>
-            <a href="{{ route('usuario.index') }}" class="{{ $navItemClass('usuario.index') }}" title="Usuarios y roles">
-                <i class="fa-solid fa-user-shield"></i>
-                <span>Usuarios y roles</span>
-            </a>
-            <a href="{{ route('institucion.index') }}" class="{{ $navItemClass('institucion.index') }}" title="Institución">
-                <i class="fa-solid fa-building-columns"></i>
-                <span>Institución</span>
-            </a>
-            <a href="#" class="nav-item" title="Configuración">
-                <i class="fa-solid fa-gear"></i>
-                <span>Configuración</span>
-            </a>
-        </div>
+        @if ($mostrarAdministracion)
+            <div class="nav-section">
+                <span class="nav-section__label">Administración</span>
+
+                @if ($soloCatalogos)
+                    <a href="{{ route('catalogo.index') }}" class="{{ $navItemClass('catalogo.index') }}" title="Catálogos">
+                        <i class="fa-solid fa-tags"></i>
+                        <span>Catálogos</span>
+                    </a>
+                @else
+                    <a href="{{ route('catalogo.index') }}" class="{{ $navItemClass('catalogo.index') }}" title="Catálogos">
+                        <i class="fa-solid fa-tags"></i>
+                        <span>Catálogos</span>
+                    </a>
+                    <a href="{{ route('personal.index') }}" class="{{ $navItemClass('personal.index') }}" title="Personal">
+                        <i class="fa-solid fa-user-tie"></i>
+                        <span>Personal</span>
+                    </a>
+                    <a href="{{ route('usuario.index') }}" class="{{ $navItemClass('usuario.index') }}" title="Usuarios y roles">
+                        <i class="fa-solid fa-user-shield"></i>
+                        <span>Usuarios y roles</span>
+                    </a>
+                    <a href="{{ route('institucion.index') }}" class="{{ $navItemClass('institucion.index') }}" title="Institución">
+                        <i class="fa-solid fa-building-columns"></i>
+                        <span>Institución</span>
+                    </a>
+                    <a href="#" class="nav-item" title="Configuración">
+                        <i class="fa-solid fa-gear"></i>
+                        <span>Configuración</span>
+                    </a>
+                @endif
+            </div>
+        @endif
     </nav>
 
     <div class="sidebar-footer">

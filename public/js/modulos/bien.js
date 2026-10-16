@@ -144,7 +144,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalBien.hide();
+                cerrarModalConFoco(modalBien);
                 limpiarFormulario();
                 listarBienes();
             },

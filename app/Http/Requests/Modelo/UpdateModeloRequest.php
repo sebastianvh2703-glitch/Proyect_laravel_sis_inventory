@@ -14,13 +14,15 @@ class UpdateModeloRequest extends FormRequest
 
     public function rules(): array
     {
+        $id = $this->input('idModelo', $this->input('id_modelo', $this->input('id')));
+
         return [
             'idMarca' => ['required', 'integer', 'exists:marcas,idMarca'],
             'nombre' => [
                 'required',
                 'string',
                 'max:60',
-                Rule::unique('modelos', 'nombre')->where(fn ($query) => $query->where('idMarca', $this->idMarca))->ignore($this->id),
+                Rule::unique('modelos', 'nombre')->where(fn ($query) => $query->where('idMarca', $this->idMarca))->ignore($id, 'idModelo'),
             ],
         ];
     }

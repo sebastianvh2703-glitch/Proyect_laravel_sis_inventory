@@ -12,8 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'sesion' => App\Http\Middleware\VerificarSesion::class,
-            'rol' => App\Http\Middleware\VerificarRol::class,
+            'sesion' => App\Http\Middleware\ValidarSesion::class,
+            'rol' => App\Http\Middleware\ValidarRol::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

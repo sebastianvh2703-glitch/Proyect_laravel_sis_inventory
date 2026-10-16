@@ -14,8 +14,10 @@ class UpdateTipoRequest extends FormRequest
 
     public function rules(): array
     {
+        $id = $this->input('idTipo', $this->input('id_tipo', $this->input('id')));
+
         return [
-            'nombre' => ['required', 'string', 'max:60', Rule::unique('tipos', 'nombre')->ignore($this->id)],
+            'nombre' => ['required', 'string', 'max:60', Rule::unique('tipos', 'nombre')->ignore($id, 'idTipo')],
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 // use Illuminate\Database\Eloquent\Model;
@@ -75,28 +76,82 @@ class Usuario extends Authenticatable
         )->withPivot('acceso')->withTimestamps(false);
     }
 
-    public function tieneRol(string $nombreRol): bool
+    public function poseeRol(string $nombreRol): bool
     {
         return $this->rol?->nombreRol === $nombreRol;
     }
 
+    public static function idsProgramasPermitidosParaSesion(?int $idUsuario = null): array
+    {
+        $idUsuario = $idUsuario ?? (int) session('idUsuario');
+
+        if ($idUsuario <= 0) {
+            return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+        }
+
+        $usuario = static::with('rol')->find($idUsuario);
+
+        if (!$usuario) {
+            return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+        }
+
+        $rol = mb_strtoupper((string) ($usuario->rol?->nombreRol ?? session('nomRol', '')));
+
+        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR DE AREA'], true)) {
+            return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return Usuario_Programaestudio::query()
+            ->where('idUsuario', $idUsuario)
+            ->where('acceso', true)
+            ->pluck('idProgramaEstudio')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    public static function queryProgramasPermitidos(): Builder
+    {
+        $ids = static::idsProgramasPermitidosParaSesion();
+        $query = Programa_Estudio::query()->orderBy('nombre');
+
+        if (session()->has('idUsuario') && !empty($ids)) {
+            return $query->whereIn('idProgramaEstudio', $ids);
+        }
+
+        return $query;
+    }
+
+    public function tieneAccesoPrograma(int $idPrograma): bool
+    {
+        $rol = mb_strtoupper((string) ($this->rol?->nombreRol ?? session('nomRol', '')));
+
+        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR DE AREA'], true)) {
+            return true;
+        }
+
+        return $this->programaEstudios()
+            ->where('programa_estudios.idProgramaEstudio', $idPrograma)
+            ->wherePivot('acceso', true)
+            ->exists();
+    }
+
     public function esAdministrador(): bool
     {
-        return $this->tieneRol('Administrador');
+        return $this->poseeRol('Administrador');
     }
 
-    public function esCoordinador(): bool
+    public function esCoordinadorArea(): bool
     {
-        return $this->tieneRol('Coordinador de Area');
+        return $this->poseeRol('Coordinador de Area');
     }
 
-    public function esAsistente(): bool
+    public function esAsistenteSala(): bool
     {
-        return $this->tieneRol('Asistente de Sala');
+        return $this->poseeRol('Asistente de Sala');
     }
 
     public function esConsulta(): bool
     {
-        return $this->tieneRol('Consulta');
+        return $this->poseeRol('Consulta');
     }
 }

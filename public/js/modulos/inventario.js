@@ -14,6 +14,56 @@ $(document).ready(function () {
         return `<span class="badge ${map[value] || 'bg-secondary-subtle text-secondary'}">${value}</span>`;
     }
 
+    function parsearFecha(fecha) {
+        if (!fecha) {
+            return null;
+        }
+
+        const valor = typeof fecha === 'string' ? fecha.trim() : fecha;
+        if (!valor) {
+            return null;
+        }
+
+        let fechaBase = valor;
+
+        if (/^\d{4}-\d{2}-\d{2}(T|\s)/.test(valor)) {
+            fechaBase = valor.slice(0, 10);
+        }
+
+        if (/^\d{4}-\d{2}-\d{2}$/.test(fechaBase)) {
+            const [anio, mes, dia] = fechaBase.split('-').map(Number);
+            return new Date(anio, mes - 1, dia, 12, 0, 0);
+        }
+
+        const fechaDate = new Date(valor);
+        return Number.isNaN(fechaDate.getTime()) ? null : fechaDate;
+    }
+
+    function formatoLocalFecha(date) {
+        const anio = date.getFullYear();
+        const mes = String(date.getMonth() + 1).padStart(2, '0');
+        const dia = String(date.getDate()).padStart(2, '0');
+        return `${anio}-${mes}-${dia}`;
+    }
+
+    function formatearFechaInput(fecha) {
+        const valor = parsearFecha(fecha);
+        if (!valor) {
+            return formatoLocalFecha(new Date());
+        }
+
+        return formatoLocalFecha(valor);
+    }
+
+    function formatearFechaLista(fecha) {
+        const valor = parsearFecha(fecha);
+        if (!valor) {
+            return '—';
+        }
+
+        return valor.toLocaleDateString('es-PE');
+    }
+
     const table = $('#dtInventario').DataTable({
         paging: true,
         searching: true,
@@ -23,11 +73,11 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idInventario' },
-            { data: 'programaEstudio.nombre', render: function (data) { return data || '—'; } },
+            { data: 'programa_estudio.nombre', render: function (data) { return data || '—'; } },
             { data: 'sala.nombre', render: function (data) { return data || '—'; } },
             { data: 'serie', render: function (data, type, row) { return `${data || ''}-${row.numero || ''}`; } },
-            { data: 'coordinadorArea', render: function (data) { return data ? `${data.nombre} ${data.apellido}`.trim() : '—'; } },
-            { data: 'fechaEntrega', render: function (data) { return data ? new Date(data).toLocaleDateString('es-PE') : '—'; } },
+            { data: 'coordinador_area', render: function (data) { return data ? `${data.nombre} ${data.apellido}`.trim() : '—'; } },
+            { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
             { data: 'st_inventario', render: function (data) { return estadoBadge(data); } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
                 const btnEstado = row.st_inventario === 'CERRADO'
@@ -62,6 +112,44 @@ $(document).ready(function () {
     function llenarSelectProgramas() {
         return $.get(window.urlListarProgramas, function (response) {
             poblarSelect('#idProgramaEstudioInventario', response.listar || [], 'idProgramaEstudio', 'nombre', 'Seleccione un programa');
+        });
+    }
+
+    function llenarSelectSalasPorPrograma(idProgramaEstudio) {
+        const select = $('#idSalaInventario');
+        select.empty().append('<option value="">Seleccione una sala</option>');
+
+        if (!idProgramaEstudio) {
+            return;
+        }
+
+        return $.get(window.urlListarSalas, { id_programa_estudio: idProgramaEstudio }, function (response) {
+            const salas = response.listar || [];
+            salas.forEach(function (sala) {
+                select.append(`<option value="${sala.idSala}">${sala.nombre}</option>`);
+            });
+        });
+    }
+
+    function cargarCorrelativoInventario() {
+        const idProgramaEstudio = $('#idProgramaEstudioInventario').val();
+        const idSala = $('#idSalaInventario').val();
+
+        if (!idProgramaEstudio || !idSala) {
+            return;
+        }
+
+        $.ajax({
+            type: 'POST',
+            url: window.urlCorrelativoInventario,
+            data: {
+                idProgramaEstudio: idProgramaEstudio,
+                idSala: idSala
+            },
+            success: function (response) {
+                $('#serieInventario').val(response.serie || '');
+                $('#numeroInventario').val(response.numero || '');
+            }
         });
     }
 
@@ -125,28 +213,52 @@ $(document).ready(function () {
         const tbody = $('#tablaDetalleInventario');
         tbody.empty();
 
-        $.get(window.urlListarDetallesInventario, { id_inventario: idInventario }, function (response) {
-            const detalles = response.listar || [];
-            if (!detalles.length) {
-                tbody.html('<tr><td colspan="7" class="text-center text-muted py-4">No hay bienes registrados en este inventario.</td></tr>');
-                return;
-            }
+        $.get(window.urlObtenerId, { id_inventario: idInventario }, function (inventarioResponse) {
+            const inventario = inventarioResponse.inventario || {};
+            const idSala = inventario.idSala;
 
-            detalles.forEach(function (detalle) {
-                const fila = `
-                    <tr>
-                        <td>${detalle.idInventarioDetalle || '—'}</td>
-                        <td>${detalle.descripcion || detalle.bien?.descripcion || '—'}</td>
-                        <td>${detalle.nombreTipo || detalle.tipo?.nombre || '—'}</td>
-                        <td>${detalle.cbi || '—'}</td>
-                        <td>${detalle.nombreEstado || detalle.estado?.nombre || '—'}</td>
-                        <td>${detalle.nroDRELM || '—'}</td>
-                        <td class="text-center">
-                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarDetalle" data-id="${detalle.idInventarioDetalle}"><i class="bi bi-trash"></i></button>
-                        </td>
-                    </tr>
-                `;
-                tbody.append(fila);
+            const correlativo = [inventario.serie, inventario.numero].filter(Boolean).join('-') || 'Sin correlativo';
+            $('#detalleInventarioTitulo').text('Acta ' + correlativo);
+            $('#detalleInventarioSala').text(inventario.sala?.nombre || '—');
+            $('#detalleInventarioCoordinador').text(inventario.coordinador_area ? `${inventario.coordinador_area.nombre || ''} ${inventario.coordinador_area.apellido || ''}`.trim() : '—');
+
+            const asistentes = [
+                inventario.asistente_area_t1 ? `${inventario.asistente_area_t1.nombre || ''} ${inventario.asistente_area_t1.apellido || ''}`.trim() : '',
+                inventario.asistente_area_t2 ? `${inventario.asistente_area_t2.nombre || ''} ${inventario.asistente_area_t2.apellido || ''}`.trim() : ''
+            ].filter(Boolean);
+            $('#detalleInventarioAsistentes').text(asistentes.join(' / ') || '—');
+            $('#detalleInventarioFechaEntrega').text(formatearFechaLista(inventario.fechaEntrega));
+            $('#detalleInventarioEstado').html(estadoBadge(inventario.st_inventario || 'ABIERTO'));
+
+            $.get(window.urlListarBienes, function (response) {
+                const bienes = (response.listar || []).filter(function (bien) {
+                    return String(bien.idSala) === String(idSala);
+                });
+
+                if (!bienes.length) {
+                    tbody.html('<tr><td colspan="4" class="text-center text-muted py-4">No hay bienes registrados en esta sala.</td></tr>');
+                    return;
+                }
+
+                bienes.forEach(function (bien) {
+                    const marcaModelo = [bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || '—';
+                    const estado = bien.estado?.nombre || '—';
+                    const estadoBadgeHtml = estado === 'Bueno'
+                        ? '<span class="badge bg-success-subtle text-success">Bueno</span>'
+                        : estado === 'Malo'
+                            ? '<span class="badge bg-danger-subtle text-danger">Malo</span>'
+                            : '<span class="badge bg-secondary-subtle text-secondary">' + estado + '</span>';
+
+                    const fila = `
+                        <tr>
+                            <td>${bien.cbi || '—'}</td>
+                            <td>${bien.descripcion || '—'}</td>
+                            <td>${marcaModelo}</td>
+                            <td>${estadoBadgeHtml}</td>
+                        </tr>
+                    `;
+                    tbody.append(fila);
+                });
             });
         });
     }
@@ -161,13 +273,28 @@ $(document).ready(function () {
         $('#idCoordinadorAreaInventario').val('');
         $('#idAsistenteAreaT1Inventario').val('');
         $('#idAsistenteAreaT2Inventario').val('');
-        $('#fechaEntregaInventario').val('');
+        $('#fechaEntregaInventario').val(formatearFechaInput());
         $('#stInventario').val('ABIERTO');
         $('#observacionInventario').val('');
         $('#btnGuardarInventario').text('Guardar');
     }
 
+    $('#agregarInventario').on('show.bs.modal', function () {
+        if (!$('#idInventario').val()) {
+            $('#fechaEntregaInventario').val(formatearFechaInput());
+        }
+    });
+
     filterEstado.on('change', listarInventarios);
+
+    $('#idProgramaEstudioInventario').on('change', function () {
+        const idProgramaEstudio = $(this).val();
+        llenarSelectSalasPorPrograma(idProgramaEstudio);
+    });
+
+    $('#idSalaInventario').on('change', function () {
+        cargarCorrelativoInventario();
+    });
 
     $('#frmInventario').on('submit', function (e) {
         e.preventDefault();
@@ -196,13 +323,13 @@ $(document).ready(function () {
             return;
         }
 
-        if (!payload.serie || payload.serie.length !== 4) {
-            mostrarNotyf('warning', 'La serie debe tener 4 dígitos.');
+        if (!payload.serie || !/^\d{4}-(I|II)$/.test(payload.serie)) {
+            mostrarNotyf('warning', 'La serie debe tener el formato YYYY-I o YYYY-II.');
             return;
         }
 
-        if (!payload.numero) {
-            mostrarNotyf('warning', 'El número del inventario es obligatorio.');
+        if (!payload.numero || !/^\d{8}$/.test(payload.numero)) {
+            mostrarNotyf('warning', 'El número del inventario es obligatorio y debe tener 8 dígitos.');
             return;
         }
 
@@ -217,7 +344,7 @@ $(document).ready(function () {
         }
 
         const url = id ? window.urlEditar : window.urlAgregar;
-        if (id) payload.id = id;
+        if (id) payload.idInventario = id;
 
         $.ajax({
             type: 'POST',
@@ -225,12 +352,16 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalInventario.hide();
+                cerrarModalConFoco(modalInventario);
                 limpiarFormulario();
                 listarInventarios();
             },
             error: function (xhr) {
-                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el inventario.');
+                const mensaje = xhr.responseJSON?.errors
+                    ? Object.values(xhr.responseJSON.errors).flat().join(' ')
+                    : (xhr.responseJSON?.message || xhr.responseJSON?.men || 'No se pudo guardar el inventario.');
+
+                console.error('Inventario save failed:', xhr.responseJSON ?? xhr.responseText ?? xhr.statusText);
                 mostrarNotyf('error', mensaje);
             }
         });
@@ -249,7 +380,7 @@ $(document).ready(function () {
             $('#idCoordinadorAreaInventario').val(inventario.idCoordinadorArea || '');
             $('#idAsistenteAreaT1Inventario').val(inventario.idAsistenteAreaT1 || '');
             $('#idAsistenteAreaT2Inventario').val(inventario.idAsistenteAreaT2 || '');
-            $('#fechaEntregaInventario').val(inventario.fechaEntrega || '');
+            $('#fechaEntregaInventario').val(formatearFechaInput(inventario.fechaEntrega));
             $('#stInventario').val(inventario.st_inventario || 'ABIERTO');
             $('#observacionInventario').val(inventario.observacion || '');
             $('#btnGuardarInventario').text('Actualizar');
@@ -259,11 +390,8 @@ $(document).ready(function () {
 
     $('#dtInventario tbody').on('click', '.btnDetalle', function () {
         const id = $(this).data('id');
-        $('#idInventarioDetalleCabecera').val(id);
-        llenarSelectBienesDetalle().then(function () {
-            listarDetallesInventario(id);
-            modalDetalleInventario.show();
-        });
+        listarDetallesInventario(id);
+        modalDetalleInventario.show();
     });
 
     $('#dtInventario tbody').on('click', '.btnCerrar', function () {
@@ -299,76 +427,14 @@ $(document).ready(function () {
         });
     });
 
-    $('#frmDetalleInventario').on('submit', function (e) {
-        e.preventDefault();
-
-        const idInventario = $('#idInventarioDetalleCabecera').val();
-        const idBien = $('#idBienDetalleInventario').val();
-        const nroDRELM = $('#nroDRELMDetalleInventario').val().trim();
-        const otrasEspecificaciones = $('#otrasEspecificacionesDetalleInventario').val().trim();
-
-        if (!idInventario) {
-            mostrarNotyf('warning', 'Primero selecciona un inventario.');
-            return;
-        }
-
-        if (!idBien) {
-            mostrarNotyf('warning', 'Debe seleccionar un bien para asignarlo al inventario.');
-            return;
-        }
-
-        $.ajax({
-            type: 'POST',
-            url: window.urlAgregarDetalleInventario,
-            data: {
-                idInventario,
-                idBien,
-                nroDRELM: nroDRELM || null,
-                otrasEspecificaciones: otrasEspecificaciones || null,
-            },
-            success: function (response) {
-                mostrarNotyf('success', response.men || 'Bien agregado al inventario.');
-                $('#frmDetalleInventario')[0].reset();
-                listarDetallesInventario(idInventario);
-            },
-            error: function (xhr) {
-                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el detalle del inventario.');
-                mostrarNotyf('error', mensaje);
-            }
-        });
-    });
-
-    $('#tablaDetalleInventario').on('click', '.btnEliminarDetalle', function () {
-        const id = $(this).data('id');
-        const inventarioId = $('#idInventarioDetalleCabecera').val();
-
-        Mconfirmar('Eliminar detalle', '¿Deseas quitar este bien del inventario?', function () {
-            $.ajax({
-                type: 'POST',
-                url: window.urlEliminarDetalleInventario,
-                data: { id_detalle_inventario: id },
-                success: function (response) {
-                    mostrarNotyf('success', response.men || 'Detalle eliminado.');
-                    listarDetallesInventario(inventarioId);
-                },
-                error: function (xhr) {
-                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
-                }
-            });
-        });
-    });
-
     $('#agregarInventario').on('hidden.bs.modal', limpiarFormulario);
     $('#detalleInventario').on('hidden.bs.modal', function () {
-        $('#frmDetalleInventario')[0].reset();
-        $('#idInventarioDetalleCabecera').val('');
         $('#tablaDetalleInventario').empty();
     });
 
     $.when(
         llenarSelectProgramas(),
         llenarSelectSalas(),
-        llenarSelectPersonales(),
-        llenarSelectBienesDetalle()
+        llenarSelectPersonales()
     ).then(listarInventarios);
 });

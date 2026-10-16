@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 
 class Usuario_ProgramaestudioController extends Controller
 {
-    public function listar_programas_usuario(Request $request)
+    public function listarProgramasUsuario(Request $request)
     {
         $request->validate([
             'id_usuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],
@@ -25,7 +25,7 @@ class Usuario_ProgramaestudioController extends Controller
         ]);
     }
 
-    public function guardar_programas_usuario(Request $request)
+    public function guardarProgramasUsuario(Request $request)
     {
         $request->validate([
             'id_usuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],

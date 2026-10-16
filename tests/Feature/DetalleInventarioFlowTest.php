@@ -164,6 +164,76 @@ class DetalleInventarioFlowTest extends TestCase
         ]);
     }
 
+    public function test_se_asigna_la_fecha_de_entrega_hoy_cuando_no_se_envia(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678905',
+            'nombre' => 'Institución fecha por defecto',
+            'direccion' => 'Av. Fecha 123',
+            'telefono' => '987654325',
+            'email' => 'fecha@test.com',
+        ]);
+
+        $coordinador = Personal::create([
+            'apellido' => 'Fecha',
+            'nombre' => 'Coordinador',
+            'dni' => '12345679',
+            'email' => 'coordfecha@test.com',
+            'telefono' => '999111223',
+            'direccion' => 'Jr. Fecha 1',
+        ]);
+
+        $asistente = Personal::create([
+            'apellido' => 'Fecha',
+            'nombre' => 'Asistente',
+            'dni' => '87654322',
+            'email' => 'asistfecha@test.com',
+            'telefono' => '999333445',
+            'direccion' => 'Jr. Fecha 2',
+        ]);
+
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa fecha por defecto',
+            'descripcion' => 'Programa de prueba',
+            'observacion' => 'Ejemplo',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+        ]);
+
+        $sala = Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala fecha por defecto',
+            'ubicacion' => 'Piso 3',
+            'observacion' => 'Sala de prueba',
+        ]);
+
+        $response = $this->withSession(['usuario' => 'admin'])
+            ->postJson('/inventario/agregar', [
+                'idProgramaEstudio' => $programa->idProgramaEstudio,
+                'idSala' => $sala->idSala,
+                'serie' => '2026-II',
+                'numero' => '00000009',
+                'inventarioDRELM' => false,
+                'idCoordinadorArea' => $coordinador->idPersonal,
+                'idAsistenteAreaT1' => $asistente->idPersonal,
+                'st_inventario' => 'ABIERTO',
+                'observacion' => 'Inventario sin fecha explícita',
+            ]);
+
+        $response
+            ->assertStatus(200)
+            ->assertJsonPath('men', 'Inventario registrado con éxito.');
+
+        $this->assertDatabaseHas('inventarios', [
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idSala' => $sala->idSala,
+            'serie' => '2026-II',
+            'numero' => '00000009',
+            'fechaEntrega' => now()->startOfDay()->toDateTimeString(),
+        ]);
+    }
+
     public function test_se_puede_agregar_un_detalle_de_inventario(): void
     {
         $institucion = Institucion::create([

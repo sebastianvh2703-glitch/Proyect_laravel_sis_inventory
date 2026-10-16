@@ -67,7 +67,7 @@ $(document).ready(function () {
 
         const payload = { idMarca, nombre };
         const url = id ? window.urlEditar : window.urlAgregar;
-        if (id) payload.id = id;
+        if (id) payload.idModelo = id;
 
         $.ajax({
             type: 'POST',
@@ -75,7 +75,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalModelo.hide();
+                cerrarModalConFoco(modalModelo);
                 limpiarFormulario();
                 listarModelos();
             },

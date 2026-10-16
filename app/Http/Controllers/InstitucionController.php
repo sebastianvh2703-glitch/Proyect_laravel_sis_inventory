@@ -9,13 +9,13 @@ use Illuminate\Http\Request;
 
 class InstitucionController extends Controller
 {
-    public function listar_instituciones(Request $request)
+    public function listarInstituciones(Request $request)
     {
         $instituciones = Institucion::orderBy('nombre')->get();
         return response()->json(['listar' => $instituciones]);
     }
 
-    public function agregar_instituciones(StoreInstitucionRequest $request)
+    public function guardarInstitucion(StoreInstitucionRequest $request)
     {
         Institucion::create([
             'ruc' => trim($request->ruc),
@@ -34,13 +34,13 @@ class InstitucionController extends Controller
         return response()->json(['men' => 'Institución registrada con éxito.']);
     }
 
-    public function obtener_institucion_por_id(Request $request)
+    public function obtenerInstitucionPorId(Request $request)
     {
         $institucion = Institucion::findOrFail($request->id_institucion);
         return response()->json(['institucion' => $institucion]);
     }
 
-    public function editar_instituciones(UpdateInstitucionRequest $request)
+    public function actualizarInstitucion(UpdateInstitucionRequest $request)
     {
         $institucion = Institucion::findOrFail($request->id);
         $institucion->update([
@@ -59,7 +59,7 @@ class InstitucionController extends Controller
         return response()->json(['men' => 'Institución actualizada con éxito.']);
     }
 
-    public function eliminar_instituciones(Request $request)
+    public function eliminarInstitucion(Request $request)
     {
         $institucion = Institucion::findOrFail($request->id_institucion);
         $institucion->update(['st_registro' => false]);

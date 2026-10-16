@@ -9,7 +9,10 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idSala' },
-            { data: 'programaEstudio.nombre', render: function (data) { return data || '—'; } },
+            { data: 'programaEstudio', render: function (data, type, row) {
+                const programa = data?.nombre || row?.programaEstudio?.nombre || row?.programa_estudio?.nombre || row?.programaEstudioNombre || '—';
+                return programa;
+            } },
             { data: 'nombre' },
             { data: 'ubicacion', render: function (data) { return data || '—'; } },
             { data: 'st_registro', render: function (data) {
@@ -73,7 +76,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalSala.hide();
+                cerrarModalConFoco(modalSala);
                 limpiarFormulario();
                 listarSalas();
             },

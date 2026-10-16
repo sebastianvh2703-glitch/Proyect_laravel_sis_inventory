@@ -10,13 +10,13 @@ use Illuminate\Http\Request;
 
 class RolController extends Controller
 {
-    public function listar_roles(Request $request)
+    public function listarRoles(Request $request)
     {
         $roles = Rol::orderBy('nombreRol')->get();
         return response()->json(['listar' => $roles]);
     }
 
-    public function agregar_roles(StoreRolRequest $request)
+    public function guardarRol(StoreRolRequest $request)
     {
         Rol::create([
             'nombreRol' => trim($request->nombreRol),
@@ -27,15 +27,17 @@ class RolController extends Controller
         return response()->json(['men' => 'Rol registrado con éxito.']);
     }
 
-    public function obtener_rol_por_id(Request $request)
+    public function obtenerRolPorId(Request $request)
     {
-        $rol = Rol::findOrFail($request->id_rol);
+        $id = $request->input('idRol', $request->input('id_rol', $request->input('id')));
+        $rol = Rol::findOrFail($id);
         return response()->json(['rol' => $rol]);
     }
 
-    public function editar_roles(UpdateRolRequest $request)
+    public function actualizarRol(UpdateRolRequest $request)
     {
-        $rol = Rol::findOrFail($request->id);
+        $id = $request->input('idRol', $request->input('id_rol', $request->input('id')));
+        $rol = Rol::findOrFail($id);
         $rol->update([
             'nombreRol' => trim($request->nombreRol),
             'descripcion' => trim($request->descripcion ?? ''),
@@ -44,10 +46,11 @@ class RolController extends Controller
         return response()->json(['men' => 'Rol actualizado con éxito.']);
     }
 
-    public function eliminar_roles(Request $request)
+    public function eliminarRol(Request $request)
     {
         try {
-            $rol = Rol::findOrFail($request->id_rol);
+            $id = $request->input('idRol', $request->input('id_rol', $request->input('id')));
+            $rol = Rol::findOrFail($id);
             $rol->update(['st_registro' => false]);
             return response()->json(['men' => 'Rol desactivado con éxito.']);
         } catch (QueryException $e) {

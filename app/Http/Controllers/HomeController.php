@@ -34,7 +34,7 @@ class HomeController extends Controller
         return view('paginas.home', compact('totales', 'inventariosRecientes'));
     }
 
-    public function salir_sistema(Request $request)
+    public function salirSistema(Request $request)
     {
         $request->session()->flush();
         return redirect()->route('acceso.index');

@@ -9,11 +9,14 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idProgramaEstudio' },
-            { data: 'institucion.nombre', render: function (data) { return data || '—'; } },
+            { data: 'institucion', render: function (data, type, row) {
+                return data?.nombre || row?.institucion?.nombre || row?.institucion_nombre || '—';
+            } },
             { data: 'nombre' },
-            { data: 'coordinadorArea', render: function (data) {
-                if (!data) return '—';
-                return `${data.apellido || ''} ${data.nombre || ''}`.trim();
+            { data: 'coordinadorArea', render: function (data, type, row) {
+                const persona = data || row?.coordinadorArea || row?.coordinador_area;
+                if (!persona) return '—';
+                return `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || '—';
             } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
@@ -112,7 +115,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalProgramaEstudio.hide();
+                cerrarModalConFoco(modalProgramaEstudio);
                 limpiarFormulario();
                 listarProgramasEstudio();
             },

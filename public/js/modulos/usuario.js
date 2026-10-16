@@ -63,7 +63,7 @@ $(document).ready(function () {
         $('#passwordUsuario').val('');
         $('#passwordUsuario').prop('required', true);
         $('#btnGuardarUsuario').text('Guardar');
-        $('#programasUsuario').val([]);
+        $('#programasUsuario input[type="checkbox"]').prop('checked', false);
     }
 
     function llenarProgramasUsuario() {
@@ -74,39 +74,53 @@ $(document).ready(function () {
             window.programasUsuario = programas;
 
             if (!programas.length) {
-                container.append('<option value="" disabled>No hay programas de estudio disponibles</option>');
-                container.prop('disabled', true);
+                container.append('<div class="text-muted small">No hay programas de estudio disponibles.</div>');
                 return;
             }
 
-            container.prop('disabled', false);
             programas.forEach(function (programa) {
-                container.append(new Option(programa.nombre || 'Programa', programa.idProgramaEstudio));
+                const id = String(programa.idProgramaEstudio);
+                const item = $(
+                    '<label class="programa-option d-flex align-items-center gap-2">' +
+                        '<input type="checkbox" class="form-check-input programa-check" value="' + id + '">' +
+                        '<span>' + (programa.nombre || 'Programa') + '</span>' +
+                    '</label>'
+                );
+                container.append(item);
             });
         }).fail(function (xhr) {
             const container = $('#programasUsuario');
             const detalle = xhr.responseJSON?.message || 'No se pudieron cargar los programas de estudio.';
             window.programasUsuario = [];
-            container.empty()
-                .append('<option value="" disabled>Error al cargar los programas</option>')
-                .prop('disabled', true);
+            container.html('<div class="text-danger small">Error al cargar los programas.</div>');
             mostrarNotyf('error', detalle);
         });
+    }
+
+    function obtenerProgramasSeleccionados() {
+        return $('#programasUsuario input.programa-check:checked').map(function () {
+            return Number(this.value);
+        }).get();
     }
 
     function sincronizarProgramasUsuario(usuarioProgramas) {
         const idsAsignados = (usuarioProgramas || [])
             .filter(function (item) { return item.acceso; })
             .map(function (item) { return String(item.idProgramaEstudio); });
-        $('#programasUsuario').val(idsAsignados);
+
+        $('#programasUsuario input.programa-check').prop('checked', false);
+        idsAsignados.forEach(function (id) {
+            $('#programasUsuario input.programa-check[value="' + id + '"]').prop('checked', true);
+        });
     }
 
     function guardarProgramasUsuario(idUsuario) {
-        const idsSeleccionados = new Set(($('#programasUsuario').val() || []).map(Number));
+        const idsSeleccionados = new Set(obtenerProgramasSeleccionados());
         const programas = (window.programasUsuario || []).map(function (programa) {
+            const programaId = Number(programa.idProgramaEstudio);
             return {
-                id_programa_estudio: Number(programa.idProgramaEstudio),
-                acceso: idsSeleccionados.has(Number(programa.idProgramaEstudio))
+                id_programa_estudio: programaId,
+                acceso: idsSeleccionados.has(programaId)
             };
         });
 
@@ -148,7 +162,13 @@ $(document).ready(function () {
             return;
         }
 
-        const payload = { nickname, idPersonal, idRol };
+        const programasSeleccionados = obtenerProgramasSeleccionados();
+        if (!programasSeleccionados.length) {
+            mostrarNotyf('warning', 'Debe seleccionar al menos un programa de estudio.');
+            return;
+        }
+
+        const payload = { nickname, idPersonal, idRol, programas: programasSeleccionados };
         if (password) payload.password = password;
         if (id) payload.id = id;
 
@@ -163,7 +183,7 @@ $(document).ready(function () {
 
                 guardarProgramasUsuario(idUsuario).done(function () {
                     mostrarNotyf('success', response.men || 'Operación exitosa.');
-                    modalUsuario.hide();
+                    cerrarModalConFoco(modalUsuario);
                     limpiarFormulario();
                     listarUsuarios();
                 }).fail(function (xhr) {

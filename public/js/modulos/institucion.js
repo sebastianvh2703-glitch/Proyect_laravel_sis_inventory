@@ -92,7 +92,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                modalInstitucion.hide();
+                cerrarModalConFoco(modalInstitucion);
                 limpiarFormulario();
                 listarInstituciones();
             },
