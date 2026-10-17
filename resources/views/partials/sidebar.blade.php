@@ -1,10 +1,12 @@
 @php
+    use App\Helpers\Permisos;
+
     $navItemClass = fn (...$routes) => request()->routeIs($routes) ? 'nav-item active' : 'nav-item';
-    $rolActual = mb_strtoupper((string) session('nomRol', ''));
-    $esAdmin = in_array($rolActual, ['ADMINISTRADOR'], true);
-    $esCoordinador = in_array($rolActual, ['COORDINADOR DE AREA'], true);
-    $esAsistente = in_array($rolActual, ['ASISTENTE DE SALA'], true);
-    $esConsulta = in_array($rolActual, ['CONSULTA'], true);
+    $rolActual = Permisos::rolActual();
+    $esAdmin = Permisos::esAdmin();
+    $esCoordinador = Permisos::esCoordinador();
+    $esAsistente = Permisos::esAsistente();
+    $esConsulta = Permisos::esConsulta();
     $mostrarAdministracion = ! $esConsulta;
     $soloCatalogos = $esAsistente && ! $esAdmin && ! $esCoordinador;
 @endphp

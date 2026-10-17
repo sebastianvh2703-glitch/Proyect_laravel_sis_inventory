@@ -2,17 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use Closure;
-use Illuminate\Http\Request;
-
-class ValidarSesion
+class ValidarSesion extends VerificarSesion
 {
-    public function handle(Request $request, Closure $next)
-    {
-        if (!session()->has('usuario')) {
-            return redirect()->route('acceso.index');
-        }
-
-        return $next($request);
-    }
 }

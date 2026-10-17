@@ -5,23 +5,23 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 
-class ValidarRol
+class VerificarRol
 {
-    public function handle(Request $request, Closure $next, string $rolRequerido = null)
+    public function handle(Request $request, Closure $next, ?string $rolesPermitidos = null)
     {
-        if ($rolRequerido === null) {
+        if ($rolesPermitidos === null || $rolesPermitidos === '') {
             return $next($request);
         }
 
-        $rolActual = mb_strtoupper((string) session('nomRol', ''));
+        $rolActual = mb_strtoupper(trim((string) session('rol', session('nomRol', ''))));
 
         if ($rolActual === '') {
             return $next($request);
         }
 
         $rolesEsperados = array_map(
-            fn ($rol) => mb_strtoupper(trim((string) $rol)),
-            preg_split('/[|,]/', $rolRequerido)
+            static fn ($rol) => mb_strtoupper(trim((string) $rol)),
+            preg_split('/[|,]/', $rolesPermitidos)
         );
 
         if (!in_array($rolActual, $rolesEsperados, true)) {

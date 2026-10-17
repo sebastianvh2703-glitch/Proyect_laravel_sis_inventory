@@ -25,11 +25,18 @@ class UsuarioController extends Controller
             ->select('*')->first();
 
         if ($usuario && Hash::check($request->password, $usuario->password)) {
-            session(['usuario' => $usuario->nombre]);
-            session(['idRol' => $usuario->idRol]);
-            session(['nomRol' => $usuario->nombreRol]);
-            session(['idUsuario' => $usuario->idUsuario]);
-            session(['idPersonal' => $usuario->idPersonal]);
+            $programasPermitidos = \App\Models\Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
+
+            session([
+                'usuario' => $usuario->nombre,
+                'idRol' => $usuario->idRol,
+                'rol' => $usuario->nombreRol,
+                'nomRol' => $usuario->nombreRol,
+                'idUsuario' => $usuario->idUsuario,
+                'idPersonal' => $usuario->idPersonal,
+                'programas' => $programasPermitidos,
+            ]);
+
             return response()->json(['success' => 'exito']);
         } else {
             return response()->json(['success' => 'Usuario no Encontrado']);
