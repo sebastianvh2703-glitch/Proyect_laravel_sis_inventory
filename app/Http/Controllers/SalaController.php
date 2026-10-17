@@ -17,9 +17,9 @@ class SalaController extends Controller
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
         $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion();
-        $rolActual = mb_strtoupper((string) session('nomRol', ''));
+        $rolActual = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
 
-        if (!in_array($rolActual, ['ADMINISTRADOR', 'COORDINADOR DE AREA'], true)) {
+        if (!in_array($rolActual, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
         }
 

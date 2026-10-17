@@ -76,9 +76,28 @@ class Usuario extends Authenticatable
         )->withPivot('acceso')->withTimestamps(false);
     }
 
+    public static function normalizarRol(?string $nombreRol): string
+    {
+        $rol = trim((string) ($nombreRol ?? ''));
+        $rol = mb_strtoupper($rol);
+        $rol = str_replace(['Á', 'É', 'Í', 'Ó', 'Ú', 'Ñ'], ['A', 'E', 'I', 'O', 'U', 'N'], $rol);
+        $rol = preg_replace('/\s+/', ' ', $rol);
+
+        $alias = [
+            'ADMINISTRADOR' => 'ADMINISTRADOR',
+            'COORDINADOR DE AREA' => 'COORDINADOR',
+            'COORDINADOR' => 'COORDINADOR',
+            'ASISTENTE DE SALA' => 'ASISTENTE',
+            'ASISTENTE' => 'ASISTENTE',
+            'CONSULTA' => 'CONSULTA',
+        ];
+
+        return $alias[$rol] ?? $rol;
+    }
+
     public function poseeRol(string $nombreRol): bool
     {
-        return $this->rol?->nombreRol === $nombreRol;
+        return self::normalizarRol($this->rol?->nombreRol ?? session('nomRol', '')) === self::normalizarRol($nombreRol);
     }
 
     public static function idsProgramasPermitidosParaSesion(?int $idUsuario = null): array
@@ -95,9 +114,9 @@ class Usuario extends Authenticatable
             return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
         }
 
-        $rol = mb_strtoupper((string) ($usuario->rol?->nombreRol ?? session('nomRol', '')));
+        $rol = self::normalizarRol((string) ($usuario->rol?->nombreRol ?? session('nomRol', '')));
 
-        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR DE AREA'], true)) {
+        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
         }
 
@@ -123,9 +142,9 @@ class Usuario extends Authenticatable
 
     public function tieneAccesoPrograma(int $idPrograma): bool
     {
-        $rol = mb_strtoupper((string) ($this->rol?->nombreRol ?? session('nomRol', '')));
+        $rol = self::normalizarRol((string) ($this->rol?->nombreRol ?? session('nomRol', '')));
 
-        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR DE AREA'], true)) {
+        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             return true;
         }
 

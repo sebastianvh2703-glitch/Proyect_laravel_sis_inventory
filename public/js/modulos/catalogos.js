@@ -1,4 +1,6 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
+
     const catalogDefinitions = {
         tipo: {
             title: 'Tipos de bien',
@@ -15,16 +17,20 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarTipo,
             headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
+                const acciones = puedeEditar
+                    ? `
+                        <div class="catalog-actions">
+                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="tipo" data-id="${item.idTipo}"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="tipo" data-id="${item.idTipo}"><i class="bi bi-trash"></i></button>
+                        </div>
+                    `
+                    : '<span class="text-muted small">Solo lectura</span>';
+
                 return `
                     <tr>
                         <td>${item.nombre || '—'}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>
-                            <div class="catalog-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="tipo" data-id="${item.idTipo}"><i class="bi bi-pencil"></i></button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="tipo" data-id="${item.idTipo}"><i class="bi bi-trash"></i></button>
-                            </div>
-                        </td>
+                        <td>${acciones}</td>
                     </tr>
                 `;
             },
@@ -57,16 +63,20 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarMarca,
             headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
+                const acciones = puedeEditar
+                    ? `
+                        <div class="catalog-actions">
+                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="marca" data-id="${item.idMarca}"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="marca" data-id="${item.idMarca}"><i class="bi bi-trash"></i></button>
+                        </div>
+                    `
+                    : '<span class="text-muted small">Solo lectura</span>';
+
                 return `
                     <tr>
                         <td>${item.nombre || '—'}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>
-                            <div class="catalog-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="marca" data-id="${item.idMarca}"><i class="bi bi-pencil"></i></button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="marca" data-id="${item.idMarca}"><i class="bi bi-trash"></i></button>
-                            </div>
-                        </td>
+                        <td>${acciones}</td>
                     </tr>
                 `;
             },
@@ -96,17 +106,21 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarModelo,
             headers: ['NOMBRE', 'MARCA', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
+                const acciones = puedeEditar
+                    ? `
+                        <div class="catalog-actions">
+                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="modelo" data-id="${item.idModelo}"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="modelo" data-id="${item.idModelo}"><i class="bi bi-trash"></i></button>
+                        </div>
+                    `
+                    : '<span class="text-muted small">Solo lectura</span>';
+
                 return `
                     <tr>
                         <td>${item.nombre || '—'}</td>
                         <td>${item.marca?.nombre || '—'}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>
-                            <div class="catalog-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="modelo" data-id="${item.idModelo}"><i class="bi bi-pencil"></i></button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="modelo" data-id="${item.idModelo}"><i class="bi bi-trash"></i></button>
-                            </div>
-                        </td>
+                        <td>${acciones}</td>
                     </tr>
                 `;
             },
@@ -152,16 +166,20 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarEstado,
             headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
+                const acciones = puedeEditar
+                    ? `
+                        <div class="catalog-actions">
+                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="estado" data-id="${item.idEstado}"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="estado" data-id="${item.idEstado}"><i class="bi bi-trash"></i></button>
+                        </div>
+                    `
+                    : '<span class="text-muted small">Solo lectura</span>';
+
                 return `
                     <tr>
                         <td>${item.nombre || '—'}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>
-                            <div class="catalog-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="estado" data-id="${item.idEstado}"><i class="bi bi-pencil"></i></button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="estado" data-id="${item.idEstado}"><i class="bi bi-trash"></i></button>
-                            </div>
-                        </td>
+                        <td>${acciones}</td>
                     </tr>
                 `;
             },
@@ -191,17 +209,21 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarRol,
             headers: ['NOMBRE', 'DESCRIPCIÓN', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
+                const acciones = puedeEditar
+                    ? `
+                        <div class="catalog-actions">
+                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="rol" data-id="${item.idRol}"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="rol" data-id="${item.idRol}"><i class="bi bi-trash"></i></button>
+                        </div>
+                    `
+                    : '<span class="text-muted small">Solo lectura</span>';
+
                 return `
                     <tr>
                         <td>${item.nombreRol || '—'}</td>
                         <td>${item.descripcion || '—'}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>
-                            <div class="catalog-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="rol" data-id="${item.idRol}"><i class="bi bi-pencil"></i></button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="rol" data-id="${item.idRol}"><i class="bi bi-trash"></i></button>
-                            </div>
-                        </td>
+                        <td>${acciones}</td>
                     </tr>
                 `;
             },
@@ -236,6 +258,7 @@ $(document).ready(function () {
         const config = catalogDefinitions[key];
         $('#catalogTitle').text(config.title);
         $('#catalogAddBtn').text('+ Añadir');
+        $('#catalogAddBtn').toggle(puedeEditar);
         renderHeader(config.headers);
         cargarCatalogo(key);
     }
@@ -297,6 +320,9 @@ $(document).ready(function () {
     }
 
     $('#catalogAddBtn').on('click', function () {
+        if (!puedeEditar) {
+            return;
+        }
         abrirModalCatalogo(activeCatalog);
     });
 
@@ -305,12 +331,18 @@ $(document).ready(function () {
     });
 
     $('#catalogTableBody').on('click', '.btnEditarCatalogo', function () {
+        if (!puedeEditar) {
+            return;
+        }
         const key = $(this).data('kind');
         const id = $(this).data('id');
         editarCatalogo(key, id);
     });
 
     $('#catalogTableBody').on('click', '.btnEliminarCatalogo', function () {
+        if (!puedeEditar) {
+            return;
+        }
         const key = $(this).data('kind');
         const id = $(this).data('id');
         eliminarCatalogo(key, id);

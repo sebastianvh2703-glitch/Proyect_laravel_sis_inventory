@@ -43,36 +43,42 @@
             </a>
         </div>
 
-        <div class="nav-section">
-            <span class="nav-section__label">Organización</span>
-            <a href="{{ route('programaestudio.index') }}" class="{{ $navItemClass('programaestudio.index') }}" title="Programas de estudio">
-                <i class="fa-solid fa-graduation-cap"></i>
-                <span>Programas de estudio</span>
-            </a>
-            <a href="{{ route('sala.index') }}" class="{{ $navItemClass('sala.index') }}" title="Salas y ambientes">
-                <i class="fa-solid fa-door-open"></i>
-                <span>Salas y ambientes</span>
-            </a>
-            <a href="{{ route('grupo.index') }}" class="{{ $navItemClass('grupo.index') }}" title="Grupos de bienes">
-                <i class="fa-solid fa-diagram-project"></i>
-                <span>Grupos de bienes</span>
-            </a>
-        </div>
+        @if (! $esAsistente)
+            <div class="nav-section">
+                <span class="nav-section__label">Organización</span>
+                <a href="{{ route('programaestudio.index') }}" class="{{ $navItemClass('programaestudio.index') }}" title="Programas de estudio">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                    <span>Programas de estudio</span>
+                </a>
+                <a href="{{ route('sala.index') }}" class="{{ $navItemClass('sala.index') }}" title="Salas y ambientes">
+                    <i class="fa-solid fa-door-open"></i>
+                    <span>Salas y ambientes</span>
+                </a>
+                <a href="{{ route('grupo.index') }}" class="{{ $navItemClass('grupo.index') }}" title="Grupos de bienes">
+                    <i class="fa-solid fa-diagram-project"></i>
+                    <span>Grupos de bienes</span>
+                </a>
+            </div>
+        @else
+            <div class="nav-section">
+                <span class="nav-section__label">Organización</span>
+                <a href="{{ route('grupo.index') }}" class="{{ $navItemClass('grupo.index') }}" title="Grupos de bienes">
+                    <i class="fa-solid fa-diagram-project"></i>
+                    <span>Grupos de bienes</span>
+                </a>
+            </div>
+        @endif
 
         @if ($mostrarAdministracion)
             <div class="nav-section">
                 <span class="nav-section__label">Administración</span>
 
-                @if ($soloCatalogos)
-                    <a href="{{ route('catalogo.index') }}" class="{{ $navItemClass('catalogo.index') }}" title="Catálogos">
-                        <i class="fa-solid fa-tags"></i>
-                        <span>Catálogos</span>
-                    </a>
-                @else
-                    <a href="{{ route('catalogo.index') }}" class="{{ $navItemClass('catalogo.index') }}" title="Catálogos">
-                        <i class="fa-solid fa-tags"></i>
-                        <span>Catálogos</span>
-                    </a>
+                <a href="{{ route('catalogo.index') }}" class="{{ $navItemClass('catalogo.index') }}" title="Catálogos">
+                    <i class="fa-solid fa-tags"></i>
+                    <span>Catálogos</span>
+                </a>
+
+                @if (! $esAsistente)
                     <a href="{{ route('personal.index') }}" class="{{ $navItemClass('personal.index') }}" title="Personal">
                         <i class="fa-solid fa-user-tie"></i>
                         <span>Personal</span>

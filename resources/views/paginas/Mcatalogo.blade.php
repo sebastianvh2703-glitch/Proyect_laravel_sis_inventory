@@ -210,6 +210,7 @@
 
 @push('scripts')
     <script>
+        window.puedeEditar = @json(\App\Helpers\Permisos::puedeEditar());
         window.urlListarTipos = "{{ route('tipo.lista') }}";
         window.urlAgregarTipo = "{{ route('tipo.agregar') }}";
         window.urlObtenerTipo = "{{ route('obtener.tipo') }}";

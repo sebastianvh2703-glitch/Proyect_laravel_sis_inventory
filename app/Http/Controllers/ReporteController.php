@@ -22,19 +22,32 @@ class ReporteController extends Controller
         return Usuario::with('rol')->find($idUsuario);
     }
 
+    protected function idsProgramasPermitidos(): array
+    {
+        $usuario = $this->usuarioAutorizado();
+        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+
+        if (!$usuario || in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            return [];
+        }
+
+        return Usuario_Programaestudio::query()
+            ->where('idUsuario', $usuario->idUsuario)
+            ->where('acceso', true)
+            ->pluck('idProgramaEstudio')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
     protected function queryProgramasPermitidos()
     {
         $usuario = $this->usuarioAutorizado();
-        $rol = mb_strtoupper((string) session('nomRol', ''));
+        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
         $query = Programa_Estudio::query()->orderBy('nombre');
 
-        if ($usuario && $rol === 'ASISTENTE DE SALA') {
-            $ids = Usuario_Programaestudio::query()
-                ->where('idUsuario', $usuario->idUsuario)
-                ->where('acceso', true)
-                ->pluck('idProgramaEstudio');
-
-            $query->whereIn('idProgramaEstudio', $ids);
+        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            $ids = $this->idsProgramasPermitidos();
+            $query->whereIn('idProgramaEstudio', $ids ?: [0]);
         }
 
         return $query;
@@ -52,6 +65,14 @@ class ReporteController extends Controller
         $query = Sala::query()->orderBy('nombre');
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
+        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+        $usuario = $this->usuarioAutorizado();
+
+        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            $idsPermitidos = $this->idsProgramasPermitidos();
+            $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+        }
+
         if ($idPrograma !== null && $idPrograma !== '') {
             $query->where('idProgramaEstudio', $idPrograma);
         }
@@ -83,15 +104,11 @@ class ReporteController extends Controller
         }
 
         $usuario = $this->usuarioAutorizado();
-        $rol = mb_strtoupper((string) session('nomRol', ''));
+        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
 
-        if ($usuario && $rol === 'ASISTENTE DE SALA') {
-            $idsPermitidos = Usuario_Programaestudio::query()
-                ->where('idUsuario', $usuario->idUsuario)
-                ->where('acceso', true)
-                ->pluck('idProgramaEstudio');
-
-            $query->whereIn('idProgramaEstudio', $idsPermitidos);
+        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            $idsPermitidos = $this->idsProgramasPermitidos();
+            $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
         }
 
         $inventarios = $query->orderByDesc('idInventario')->get();
