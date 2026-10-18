@@ -75,7 +75,7 @@ class ReporteController extends Controller
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
         $usuario = $this->usuarioAutorizado();
-        $rol = \\App\\Helpers\\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+        $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
         if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             $idsPermitidos = $this->idsProgramasPermitidos();
