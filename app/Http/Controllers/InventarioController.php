@@ -12,6 +12,7 @@ use App\Models\Personal;
 use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class InventarioController extends Controller
@@ -225,9 +226,13 @@ class InventarioController extends Controller
                 $mensaje = 'Ya existe este correlativo para el programa y la sala seleccionados.';
             }
 
+            Log::error('No se pudo guardar el inventario.', [
+                'exception' => $e,
+                'idUsuario' => session('idUsuario'),
+            ]);
+
             return response()->json([
                 'message' => $mensaje,
-                'error' => $texto,
             ], 422);
         }
     }
@@ -253,6 +258,8 @@ class InventarioController extends Controller
         $id = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::findOrFail($id);
         $this->asegurarAccesoInventario($inventario);
+        // Autorizar también el programa destino, no solo el inventario original.
+        $this->asegurarAccesoPrograma((int) $request->idProgramaEstudio);
         $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
 
         if (($request->st_inventario ?? $inventario->st_inventario) === 'ABIERTO') {
@@ -370,7 +377,7 @@ class InventarioController extends Controller
         $inventario = Inventario::findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
 
-        if ($request->st_inventario === 'CERRADO' && Detalle_Inventario::where('idInventario', $inventario->idInventario)->count() === 0) {
+        if ($request->st_inventario === 'CERRADO' && Detalle_Inventario::where('idInventario', $inventario->idInventario)->where('st_registro', true)->count() === 0) {
             return response()->json([
                 'message' => 'No se puede cerrar un inventario sin bienes registrados.',
             ], 422);
