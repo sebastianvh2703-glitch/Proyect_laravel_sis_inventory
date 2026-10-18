@@ -4,6 +4,7 @@ namespace App\Http\Requests\Bien;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rule;
 
 class UpdateBienRequest extends FormRequest
 {
@@ -15,12 +16,12 @@ class UpdateBienRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idSala' => ['nullable', 'integer', 'exists:salas,idSala'],
-            'idGrupo' => ['nullable', 'integer', 'exists:grupos,idGrupo'],
-            'idTipo' => ['required', 'integer', 'exists:tipos,idTipo'],
-            'idEstado' => ['required', 'integer', 'exists:estados,idEstado'],
-            'idMarca' => ['nullable', 'integer', 'exists:marcas,idMarca'],
-            'idModelo' => ['nullable', 'integer', 'exists:modelos,idModelo'],
+            'idSala' => ['nullable', 'integer', Rule::exists('salas', 'idSala')->where('st_registro', true)],
+            'idGrupo' => ['nullable', 'integer', Rule::exists('grupos', 'idGrupo')->where('st_registro', true)],
+            'idTipo' => ['required', 'integer', Rule::exists('tipos', 'idTipo')->where('st_registro', true)],
+            'idEstado' => ['required', 'integer', Rule::exists('estados', 'idEstado')->where('st_registro', true)],
+            'idMarca' => ['nullable', 'integer', Rule::exists('marcas', 'idMarca')->where('st_registro', true)],
+            'idModelo' => ['nullable', 'integer', Rule::exists('modelos', 'idModelo')->where('st_registro', true)],
             'cbi' => ['nullable', 'string', 'max:20', Rule::unique('bienes', 'cbi')->ignore($this->id)],
             'descripcion' => ['required', 'string', 'max:150'],
             'serieMedida' => ['nullable', 'string', 'max:100'],
