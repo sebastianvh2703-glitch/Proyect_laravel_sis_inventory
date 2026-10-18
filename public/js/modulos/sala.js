@@ -36,7 +36,7 @@ $(document).ready(function () {
                 const programa = data?.nombre || row?.programaEstudio?.nombre || row?.programa_estudio?.nombre || row?.programaEstudioNombre || 'No asignado';
                 return escaparHtml(programa);
             } },
-            { data: 'nombre', render: function (data) { return escaparHtml(data); } },
+            { data: 'nombre', render: function (data) { return escaparHtml(data || 'Sin nombre'); } },
             { data: 'ubicacion', render: function (data) { return escaparHtml(data || 'Sin ubicación'); } },
             { data: 'st_registro', render: function (data, type) {
                 const activo = data === true || data === 1 || data === '1';
