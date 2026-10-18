@@ -33,11 +33,11 @@ $(document).ready(function () {
         columns: [
             { data: 'idSala' },
             { data: 'programaEstudio', render: function (data, type, row) {
-                const programa = data?.nombre || row?.programaEstudio?.nombre || row?.programa_estudio?.nombre || row?.programaEstudioNombre || 'S/M';
+                const programa = data?.nombre || row?.programaEstudio?.nombre || row?.programa_estudio?.nombre || row?.programaEstudioNombre || 'No asignado';
                 return escaparHtml(programa);
             } },
             { data: 'nombre', render: function (data) { return escaparHtml(data); } },
-            { data: 'ubicacion', render: function (data) { return escaparHtml(data || 'S/M'); } },
+            { data: 'ubicacion', render: function (data) { return escaparHtml(data || 'Sin ubicación'); } },
             { data: 'st_registro', render: function (data, type) {
                 const activo = data === true || data === 1 || data === '1';
                 if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
@@ -136,10 +136,10 @@ $(document).ready(function () {
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_sala: id }, function (response) {
             const sala = response.sala || {};
-            $('#detalleSalaPrograma').text(sala.programa_estudio?.nombre || sala.programaEstudio?.nombre || 'S/M');
-            $('#detalleSalaNombre').text(sala.nombre || 'S/M');
-            $('#detalleSalaUbicacion').text(sala.ubicacion || 'S/M');
-            $('#detalleSalaObservacion').text(sala.observacion || 'S/M');
+            $('#detalleSalaPrograma').text(sala.programa_estudio?.nombre || sala.programaEstudio?.nombre || 'No asignado');
+            $('#detalleSalaNombre').text(sala.nombre || 'Sin nombre');
+            $('#detalleSalaUbicacion').text(sala.ubicacion || 'Sin ubicación');
+            $('#detalleSalaObservacion').text(sala.observacion || 'Sin observaciones');
             $('#detalleSalaEstado').text(sala.st_registro ? 'Activo' : 'Inactivo');
             modalDetalleSala.show();
         }).fail(function (xhr) {
