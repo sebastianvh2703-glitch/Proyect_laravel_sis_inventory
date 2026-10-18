@@ -5,7 +5,7 @@
 @section('seccion', 'Inventario')
 
 @section('content')
-    @php $puedeEditar = \App\Helpers\Permisos::puedeEditar(); @endphp
+    @php $puedeEditar = \App\Helpers\Permisos::puedeEditar() || \App\Helpers\Permisos::esAsistente(); @endphp
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h4 class="mb-0">Gestión de inventarios</h4>
