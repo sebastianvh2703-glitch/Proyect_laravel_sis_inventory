@@ -45,12 +45,12 @@ $(document).ready(function () {
                     return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
                 }
 
-                return `
-                    <div class="d-flex justify-content-center gap-2">
-                        ${verBtn}
-                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
-                    </div>`;
+                const botonEstado = row.st_registro
+                    ? '<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="' + id + '" title="Desactivar"><i class="bi bi-trash"></i></button>'
+                    : '<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="' + id + '" title="Activar"><i class="bi bi-check-lg"></i></button>';
+                const botonEditar = row.st_registro
+                    ? '<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="' + id + '" title="Editar"><i class="bi bi-pencil"></i></button>' : '';
+                return '<div class="d-flex justify-content-center gap-2">' + verBtn + botonEditar + botonEstado + '</div>';
             } }
         ]
     });
@@ -226,7 +226,9 @@ $(document).ready(function () {
     $('#dtBien tbody').on('click', '.btnEliminar', function () {
         if (!puedeEditar) return;
         const id = $(this).data('id');
-        Mconfirmar('Eliminar bien', '¿Deseas desactivar este bien?', function () {
+        const fila = table.row($(this).closest('tr')).data();
+        const activar = fila && !fila.st_registro;
+        Mconfirmar(activar ? 'Activar bien' : 'Desactivar bien', activar ? '¿Deseas volver a activar este bien?' : '¿Deseas desactivar este bien?', function () {
             $.ajax({
                 type: 'POST',
                 url: window.urlEliminar,
