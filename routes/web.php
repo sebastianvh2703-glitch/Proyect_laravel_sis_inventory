@@ -31,9 +31,9 @@ Route::middleware('sesion')->group(function () {
     });
 
     Route::controller(UsuarioController::class)->group(function () {
-        Route::get('usuario/listar', 'listarUsuarios')->name('usuario.lista');
+        Route::get('usuario/listar', 'listarUsuarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.lista');
         Route::post('usuario/agregar', 'guardarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.agregar');
-        Route::get('usuario/obtener', 'obtenerUsuarioPorId')->name('obtener.usuario');
+        Route::get('usuario/obtener', 'obtenerUsuarioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.usuario');
         Route::post('usuario/editar', 'actualizarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.editar');
         Route::post('usuario/eliminar', 'eliminarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.eliminar');
         Route::get('modulo/usuarios', function () {
@@ -42,7 +42,7 @@ Route::middleware('sesion')->group(function () {
     });
 
     Route::controller(Usuario_ProgramaestudioController::class)->group(function () {
-        Route::get('usuario-programa/listar', 'listarProgramasUsuario')->name('usuario.programa.lista');
+        Route::get('usuario-programa/listar', 'listarProgramasUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.programa.lista');
         Route::post('usuario-programa/asignar', 'guardarProgramasUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.programa.guardar');
     });
 
