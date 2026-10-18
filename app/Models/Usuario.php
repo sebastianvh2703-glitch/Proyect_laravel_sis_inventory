@@ -133,11 +133,11 @@ class Usuario extends Authenticatable
         $ids = static::idsProgramasPermitidosParaSesion();
         $query = Programa_Estudio::query()->orderBy('nombre');
 
-        if (session()->has('idUsuario') && !empty($ids)) {
-            return $query->whereIn('idProgramaEstudio', $ids);
+        if (!session()->has('idUsuario')) {
+            return $query->whereIn('idProgramaEstudio', [0]);
         }
 
-        return $query;
+        return $query->whereIn('idProgramaEstudio', $ids ?: [0]);
     }
 
     public function tieneAccesoPrograma(int $idPrograma): bool
