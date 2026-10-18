@@ -144,7 +144,7 @@ $(document).ready(function () {
         return $.get(window.urlListarSalas, { id_programa_estudio: idProgramaEstudio }, function (response) {
             const salas = response.listar || [];
             salas.forEach(function (sala) {
-                select.append(`<option value="${sala.idSala}">${sala.nombre}</option>`);
+                select.append($('<option>', { value: sala.idSala, text: sala.nombre || 'Sala' }));
             });
         });
     }
