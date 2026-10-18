@@ -4,13 +4,48 @@ namespace App\Http\Controllers;
 
 use App\Models\Bien;
 use App\Models\Detalle_Inventario;
+use App\Models\Inventario;
+use App\Models\Usuario;
+use App\Helpers\Permisos;
 use Illuminate\Http\Request;
 
 class Detalle_InventarioController extends Controller
 {
+
+    private function asegurarAccesoInventario(Inventario $inventario): void
+    {
+        $idUsuario = (int) session('idUsuario', 0);
+        $usuario = $idUsuario > 0 ? Usuario::with('rol')->find($idUsuario) : null;
+
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+            abort(403, 'La sesión no es válida.');
+        }
+
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            return;
+        }
+
+        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion($idUsuario);
+
+        if (!in_array((int) $inventario->idProgramaEstudio, $idsPermitidos, true)) {
+            abort(403, 'No tienes permisos para acceder a este inventario.');
+        }
+    }
+
+    private function obtenerInventarioAutorizado(int $idInventario): Inventario
+    {
+        $inventario = Inventario::query()->findOrFail($idInventario);
+        $this->asegurarAccesoInventario($inventario);
+
+        return $inventario;
+    }
+
     public function listarDetallesInventario(Request $request)
     {
         $idInventario = $request->input('id_inventario', $request->input('idInventario'));
+        $this->obtenerInventarioAutorizado((int) $idInventario);
 
         $detalles = Detalle_Inventario::with(['bien', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
             ->where('idInventario', $idInventario)
@@ -27,6 +62,11 @@ class Detalle_InventarioController extends Controller
             'idInventario' => 'required|exists:inventarios,idInventario',
             'idBien' => 'required|exists:bienes,idBien',
         ]);
+
+        $inventario = $this->obtenerInventarioAutorizado((int) $request->idInventario);
+        if ($inventario->st_inventario !== 'ABIERTO') {
+            return response()->json(['message' => 'Solo se pueden agregar bienes a inventarios abiertos.'], 422);
+        }
 
         $bien = Bien::with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])
             ->where('st_registro', true)
@@ -78,6 +118,7 @@ class Detalle_InventarioController extends Controller
     {
         $detalle = Detalle_Inventario::with(['bien', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
             ->findOrFail($request->id_detalle_inventario);
+        $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
 
         return response()->json(['detalle' => $detalle]);
     }
@@ -89,6 +130,10 @@ class Detalle_InventarioController extends Controller
         ]);
 
         $detalle = Detalle_Inventario::findOrFail($request->id);
+        $inventario = $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
+        if ($inventario->st_inventario !== 'ABIERTO') {
+            return response()->json(['message' => 'Solo se pueden modificar detalles de inventarios abiertos.'], 422);
+        }
 
         $detalle->update([
             'nroDRELM' => $request->nroDRELM ?: $detalle->nroDRELM,
@@ -101,6 +146,11 @@ class Detalle_InventarioController extends Controller
     public function eliminarDetalleInventario(Request $request)
     {
         $detalle = Detalle_Inventario::findOrFail($request->id_detalle_inventario);
+        $inventario = $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
+        if ($inventario->st_inventario !== 'ABIERTO') {
+            return response()->json(['message' => 'Solo se pueden eliminar detalles de inventarios abiertos.'], 422);
+        }
+
         $detalle->update(['st_registro' => false]);
 
         return response()->json(['men' => 'Detalle de inventario eliminado con éxito.']);
