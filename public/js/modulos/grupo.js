@@ -10,7 +10,7 @@ $(document).ready(function () {
     const btnNuevoGrupo = document.querySelector('[data-bs-target="#agregarGrupo"]');
 
     const formatearTexto = function (valor) {
-        return escaparHtml(valor === null || valor === undefined || valor === '' ? 'S/M' : valor);
+        return escaparHtml(valor === null || valor === undefined || valor === '' ? 'Sin dato' : valor);
     };
 
     if (btnNuevoGrupo) {
@@ -36,10 +36,10 @@ $(document).ready(function () {
         order: [[3, 'asc'], [0, 'desc']],
         columns: [
             { data: 'idGrupo', render: formatearTexto },
-            { data: 'sala.nombre', render: function (data) { return formatearTexto(data || 'S/M'); } },
+            { data: 'sala.nombre', render: function (data) { return formatearTexto(data, 'No asignada'); } },
             { data: 'nombre', render: formatearTexto },
             { data: 'st_registro', render: function (data, type) {
-                if (type === 'sort' || type === 'type') return data ? 0 : 1;
+                if (type !== 'display' && type !== 'filter') return data === true || data === 1 || data === '1' ? 0 : 1;
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idGrupo', orderable: false, render: function (id, type, row) {
@@ -131,24 +131,24 @@ $(document).ready(function () {
             const grupo = response.grupo || {};
             const bienes = Array.isArray(grupo.bienes) ? grupo.bienes : [];
 
-            $('#detalleGrupoSala').text(grupo.sala?.nombre || 'S/M');
-            $('#detalleGrupoNombre').text(grupo.nombre || 'S/M');
-            $('#detalleGrupoObservacion').text(grupo.observacion || 'S/M');
+            $('#detalleGrupoSala').text(grupo.sala?.nombre || 'No asignada');
+            $('#detalleGrupoNombre').text(grupo.nombre || 'Sin nombre');
+            $('#detalleGrupoObservacion').text(grupo.observacion || 'Sin observaciones');
             $('#detalleGrupoBienes').empty();
 
             if (!bienes.length) {
-                $('#detalleGrupoBienes').append('<tr><td colspan="5" class="text-muted text-center">S/M</td></tr>');
+                $('#detalleGrupoBienes').append('<tr><td colspan="5" class="text-muted text-center">Sin bienes registrados</td></tr>');
             } else {
                 bienes.forEach(function (bien) {
-                    const descripcion = bien.descripcion || 'S/M';
-                    const cbi = bien.cbi || 'S/M';
+                    const descripcion = bien.descripcion || 'Sin descripción';
+                    const cbi = bien.cbi || 'S/N';
                     const marca = bien.marca?.nombre || 'S/M';
                     const modelo = bien.modelo?.nombre || 'S/M';
-                    const estado = bien.estado?.nombre || 'S/M';
+                    const estado = bien.estado?.nombre || 'Sin estado';
 
                     $('#detalleGrupoBienes').append(`
                         <tr>
-                            <td>${escaparHtml(bien.idBien ?? 'S/M')}</td>
+                            <td>${escaparHtml(bien.idBien ?? 'Sin código')}</td>
                             <td>${escaparHtml(descripcion)}</td>
                             <td>${escaparHtml(cbi)}</td>
                             <td>${escaparHtml(marca)}</td>
