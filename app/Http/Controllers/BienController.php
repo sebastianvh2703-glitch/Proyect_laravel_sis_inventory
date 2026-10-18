@@ -1,14 +1,14 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Helpers\\Permisos;
-use App\\Http\\Requests\\Bien\\StoreBienRequest;
-use App\\Http\\Requests\\Bien\\UpdateBienRequest;
-use App\\Models\\Bien;
-use App\\Models\\Sala;
-use App\\Models\\Usuario;
-use Illuminate\\Http\\Request;
+use App\Helpers\Permisos;
+use App\Http\Requests\Bien\StoreBienRequest;
+use App\Http\Requests\Bien\UpdateBienRequest;
+use App\Models\Bien;
+use App\Models\Sala;
+use App\Models\Usuario;
+use Illuminate\Http\Request;
 
 class BienController extends Controller
 {
