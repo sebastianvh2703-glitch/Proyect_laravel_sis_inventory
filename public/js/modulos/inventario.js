@@ -275,8 +275,8 @@ $(document).ready(function () {
                             : '<span class="badge bg-secondary-subtle text-secondary">' + escaparHtml(estado) + '</span>';
 
                     const fila = $('<tr>');
-                    fila.append($('<td>').text(detalle.cbi || 'S/M'));
-                    fila.append($('<td>').text(detalle.descripcion || 'S/M'));
+                    fila.append($('<td>').text(detalle.cbi || 'S/N'));
+                    fila.append($('<td>').text(detalle.descripcion || 'Sin descripción'));
                     fila.append($('<td>').text(marcaModelo));
                     fila.append($('<td>').html(estadoBadgeHtml));
                     tbody.append(fila);
