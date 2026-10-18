@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Usuario\StoreUsuarioRequest;
 use App\Http\Requests\Usuario\UpdateUsuarioRequest;
 use App\Models\Usuario;
+use App\Models\Usuario_Programaestudio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -26,8 +27,8 @@ class UsuarioController extends Controller
             ->select('*')->first();
 
         if ($usuario && Hash::check($request->password, $usuario->password)) {
-            session()->regenerate();
-            $programasPermitidos = \App\Models\Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
+            $request->session()->regenerate();
+            $programasPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
             session([
                 'usuario' => $usuario->nombre,
@@ -43,9 +44,9 @@ class UsuarioController extends Controller
             ]);
 
             return response()->json(['success' => 'exito']);
-        } else {
-            return response()->json(['success' => 'Usuario no Encontrado']);
         }
+
+        return response()->json(['success' => 'Usuario no Encontrado']);
     }
 
     public function listarUsuarios(Request $request)
@@ -59,13 +60,19 @@ class UsuarioController extends Controller
 
     public function guardarUsuario(StoreUsuarioRequest $request)
     {
-        $usuario = Usuario::create([
-            'nickname' => trim($request->nickname),
-            'password' => Hash::make($request->password),
-            'idPersonal' => $request->idPersonal,
-            'idRol' => $request->idRol,
-            'st_registro' => true,
-        ]);
+        $usuario = DB::transaction(function () use ($request) {
+            $usuario = Usuario::create([
+                'nickname' => trim($request->nickname),
+                'password' => Hash::make($request->password),
+                'idPersonal' => $request->idPersonal,
+                'idRol' => $request->idRol,
+                'st_registro' => true,
+            ]);
+
+            $this->sincronizarProgramas($usuario, $request->input('programas', []));
+
+            return $usuario;
+        });
 
         return response()->json([
             'men' => 'Usuario registrado con éxito.',
@@ -76,26 +83,54 @@ class UsuarioController extends Controller
     public function obtenerUsuarioPorId(Request $request)
     {
         $usuario = Usuario::with(['usuarioProgramaEstudios.programaEstudio'])->findOrFail($request->id_usuario);
+
         return response()->json(['usuario' => $usuario]);
     }
 
     public function actualizarUsuario(UpdateUsuarioRequest $request)
     {
-        $usuario = Usuario::findOrFail($request->id);
+        DB::transaction(function () use ($request) {
+            $usuario = Usuario::findOrFail($request->id);
 
-        $data = [
-            'nickname' => trim($request->nickname),
-            'idPersonal' => $request->idPersonal,
-            'idRol' => $request->idRol,
-        ];
+            $data = [
+                'nickname' => trim($request->nickname),
+                'idPersonal' => $request->idPersonal,
+                'idRol' => $request->idRol,
+            ];
 
-        if ($request->filled('password')) {
-            $data['password'] = Hash::make($request->password);
-        }
+            if ($request->filled('password')) {
+                $data['password'] = Hash::make($request->password);
+            }
 
-        $usuario->update($data);
+            $usuario->update($data);
+            $this->sincronizarProgramas($usuario, $request->input('programas', []));
+        });
 
         return response()->json(['men' => 'Usuario actualizado con éxito.']);
+    }
+
+    private function sincronizarProgramas(Usuario $usuario, array $idsProgramas): void
+    {
+        $idsProgramas = array_values(array_unique(array_map('intval', $idsProgramas)));
+
+        foreach ($idsProgramas as $idPrograma) {
+            $asignacion = Usuario_Programaestudio::withTrashed()->firstOrNew([
+                'idUsuario' => $usuario->idUsuario,
+                'idProgramaEstudio' => $idPrograma,
+            ]);
+
+            $asignacion->acceso = true;
+
+            if ($asignacion->exists && $asignacion->trashed()) {
+                $asignacion->restore();
+            } else {
+                $asignacion->save();
+            }
+        }
+
+        Usuario_Programaestudio::where('idUsuario', $usuario->idUsuario)
+            ->whereNotIn('idProgramaEstudio', $idsProgramas)
+            ->delete();
     }
 
     public function eliminarUsuario(Request $request)
