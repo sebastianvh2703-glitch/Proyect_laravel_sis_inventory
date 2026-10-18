@@ -28,7 +28,13 @@ class Detalle_InventarioController extends Controller
             'idBien' => 'required|exists:bienes,idBien',
         ]);
 
-        $bien = Bien::with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])->findOrFail($request->idBien);
+        $bien = Bien::with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])
+            ->where('st_registro', true)
+            ->findOrFail($request->idBien);
+
+        if ((int) $bien->idSala !== (int) $inventario->idSala) {
+            return response()->json(['message' => 'El bien seleccionado no pertenece a la sala de este inventario.'], 422);
+        }
 
         $yaExiste = Detalle_Inventario::where('idInventario', $request->idInventario)
             ->where('idBien', $request->idBien)
