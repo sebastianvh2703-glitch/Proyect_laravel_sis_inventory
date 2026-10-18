@@ -110,7 +110,7 @@ class Usuario extends Authenticatable
 
         $usuario = static::with('rol')->find($idUsuario);
 
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol) {
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
             return [];
         }
 
