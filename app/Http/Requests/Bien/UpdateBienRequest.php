@@ -21,7 +21,7 @@ class UpdateBienRequest extends FormRequest
             'idEstado' => ['required', 'integer', Rule::exists('estados', 'idEstado')->where('st_registro', true)],
             'idMarca' => ['nullable', 'integer', Rule::exists('marcas', 'idMarca')->where('st_registro', true)],
             'idModelo' => ['nullable', 'integer', Rule::exists('modelos', 'idModelo')->where('st_registro', true)],
-            'cbi' => ['nullable', 'string', 'max:20', Rule::unique('bienes', 'cbi')->ignore($this->id)],
+            'cbi' => ['nullable', 'string', 'max:20', Rule::unique('bienes', 'cbi')->ignore($this->input('id'), 'idBien')],
             'descripcion' => ['required', 'string', 'max:150'],
             'serieMedida' => ['nullable', 'string', 'max:100'],
             'otrasEspecificaciones' => ['nullable', 'string', 'max:250'],
