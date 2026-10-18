@@ -23,7 +23,7 @@ class UsuarioController extends Controller
             ->join('roles', 'usuarios.idRol', 'roles.idRol')
             ->join('personales', 'usuarios.idPersonal', 'personales.idPersonal')
             ->where('usuarios.nickname', $request->nickname)
-            ->select('usuarios.*', 'roles.nombreRol', 'roles.st_registro as rolActivo', 'personales.st_registro as personalActivo')
+            ->select('usuarios.*', 'roles.nombreRol', 'roles.st_registro as rolActivo', 'personales.nombre as nombrePersonal', 'personales.st_registro as personalActivo')
             ->first();
 
         if ($usuarioBase && Hash::check($request->password, $usuarioBase->password)) {
@@ -39,7 +39,7 @@ class UsuarioController extends Controller
             $programasPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
             session([
-                'usuario' => $usuario->nombre,
+                'usuario' => $usuario->nombrePersonal,
                 'idRol' => $usuario->idRol,
                 'rol' => $usuario->nombreRol,
                 'nomRol' => $usuario->nombreRol,
