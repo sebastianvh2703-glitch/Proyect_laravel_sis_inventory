@@ -78,12 +78,13 @@ $(document).ready(function () {
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
+        order: [[0, 'desc']],
         columns: [
             { data: 'idInventario' },
-            { data: 'programaEstudio.nombre', render: function (data) { return escaparHtml(data || 'S/M'); } },
-            { data: 'sala.nombre', render: function (data) { return escaparHtml(data || 'S/M'); } },
-            { data: 'serie', render: function (data, type, row) { return escaparHtml(`${data || 'S/M'}-${row.numero || 'S/M'}`); } },
-            { data: 'coordinadorArea', render: function (data) { return escaparHtml(data ? `${data.nombre || ''} ${data.apellido || ''}`.trim() : 'S/M'); } },
+            { data: 'programaEstudio.nombre', render: function (data, type, row) { const nombre = data || row.programa_estudio?.nombre || row.programaEstudio?.nombre; return escaparHtml(nombre || 'No asignado'); } },
+            { data: 'sala.nombre', render: function (data, type, row) { const nombre = data || row.sala?.nombre; return escaparHtml(nombre || 'No asignada'); } },
+            { data: 'serie', render: function (data, type, row) { return escaparHtml(`${data || 'Sin serie'}-${row.numero || 'Sin número'}`); } },
+            { data: 'coordinadorArea', render: function (data, type, row) { const persona = data || row.coordinador_area || row.coordinadorArea; const nombre = persona ? `${persona.nombre || ''} ${persona.apellido || ''}`.trim() : ''; return escaparHtml(nombre || 'No asignado'); } },
             { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
             { data: 'st_inventario', render: function (data, type, row) { return row.st_registro ? estadoBadge(data) : '<span class="badge bg-secondary">Desactivado · ' + escaparHtml(data || 'S/M') + '</span>'; } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
