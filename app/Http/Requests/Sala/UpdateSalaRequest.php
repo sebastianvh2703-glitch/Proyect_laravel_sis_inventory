@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Sala;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateSalaRequest extends FormRequest
 {
@@ -14,7 +15,7 @@ class UpdateSalaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idProgramaEstudio' => ['nullable', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
+            'idProgramaEstudio' => ['nullable', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where('st_registro', true)],
             'nombre' => ['required', 'string', 'max:60'],
             'ubicacion' => ['nullable', 'string', 'max:150'],
             'observacion' => ['nullable', 'string', 'max:200'],
