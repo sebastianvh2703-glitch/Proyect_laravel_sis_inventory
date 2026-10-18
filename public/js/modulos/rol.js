@@ -28,7 +28,7 @@ $(document).ready(function () {
             { data: 'idRol' },
             { data: 'nombreRol' },
             { data: 'descripcion', render: function (data) {
-                return data || 'S/M';
+                return data || 'Sin descripción';
             } },
             { data: 'st_registro', render: function (data, type) {
                 const activo = data === true || data === 1 || data === '1';
