@@ -369,11 +369,11 @@ class InventarioController extends Controller
 
         $serieActual = $this->obtenerSerieActual();
 
-        $ultimoInventario = Inventario::where('idProgramaEstudio', $request->idProgramaEstudio)
-            ->where('idSala', $request->idSala)
-            ->where('st_registro', true)
+        // La BD exige unicidad de serie + número en todo el sistema,
+        // por eso el correlativo se calcula globalmente e incluye registros inactivos.
+        $ultimoInventario = Inventario::query()
             ->where('serie', $serieActual)
-            ->orderByDesc('idInventario')
+            ->orderByRaw('CAST(numero AS UNSIGNED) DESC')
             ->first();
 
         $numero = '00000001';
