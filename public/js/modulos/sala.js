@@ -6,6 +6,7 @@ $(document).ready(function () {
         });
     };
     const modalSala = new bootstrap.Modal(document.getElementById('agregarSala'));
+    const modalDetalleSala = new bootstrap.Modal(document.getElementById('detalleSala'));
     const btnNuevaSala = document.querySelector('[data-bs-target="#agregarSala"]');
 
     if (btnNuevaSala) {
@@ -40,12 +41,15 @@ $(document).ready(function () {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idSala', orderable: false, render: function (id) {
+                const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVerSala" data-id="${id}" title="Ver detalles"><i class="bi bi-eye"></i></button>`;
+
                 if (!puedeEditar) {
-                    return '<span class="text-muted small">Solo lectura</span>';
+                    return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
                 }
 
                 return `
                     <div class="d-flex justify-content-center gap-2">
+                        ${verBtn}
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
                         <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
                     </div>`;
@@ -114,6 +118,22 @@ $(document).ready(function () {
                 const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar la sala.');
                 mostrarNotyf('error', mensaje);
             }
+        });
+    });
+
+
+    $('#dtSala tbody').on('click', '.btnVerSala', function () {
+        const id = $(this).data('id');
+        $.get(window.urlObtenerId, { id_sala: id }, function (response) {
+            const sala = response.sala || {};
+            $('#detalleSalaPrograma').text(sala.programa_estudio?.nombre || sala.programaEstudio?.nombre || 'S/M');
+            $('#detalleSalaNombre').text(sala.nombre || 'S/M');
+            $('#detalleSalaUbicacion').text(sala.ubicacion || 'S/M');
+            $('#detalleSalaObservacion').text(sala.observacion || 'S/M');
+            $('#detalleSalaEstado').text(sala.st_registro ? 'Activo' : 'Inactivo');
+            modalDetalleSala.show();
+        }).fail(function (xhr) {
+            mostrarNotyf('error', xhr.responseJSON?.message || 'No se pudieron cargar los detalles de la sala.');
         });
     });
 
