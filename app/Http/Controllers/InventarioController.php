@@ -12,6 +12,7 @@ use App\Models\Personal;
 use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
@@ -195,21 +196,21 @@ class InventarioController extends Controller
         }
 
         try {
-            $inventario = \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
+            $inventario = DB::transaction(function () use ($request) {
                 $inventario = Inventario::create([
-                'idProgramaEstudio' => $request->idProgramaEstudio,
-                'idSala' => $request->idSala,
-                'serie' => strtoupper(trim($request->serie)),
-                'numero' => trim($request->numero),
-                'inventarioDRELM' => (bool) $request->boolean('inventarioDRELM'),
-                'idCoordinadorArea' => $request->idCoordinadorArea,
-                'idAsistenteAreaT1' => $request->idAsistenteAreaT1,
-                'idAsistenteAreaT2' => $request->idAsistenteAreaT2 ?: null,
-                'fechaEntrega' => $request->fechaEntrega ?: now()->toDateString(),
-                'observacion' => trim($request->observacion ?? ''),
-                'st_inventario' => $request->st_inventario ?? 'ABIERTO',
-                'st_registro' => true,
-            ]);
+                    'idProgramaEstudio' => $request->idProgramaEstudio,
+                    'idSala' => $request->idSala,
+                    'serie' => strtoupper(trim($request->serie)),
+                    'numero' => trim($request->numero),
+                    'inventarioDRELM' => (bool) $request->boolean('inventarioDRELM'),
+                    'idCoordinadorArea' => $request->idCoordinadorArea,
+                    'idAsistenteAreaT1' => $request->idAsistenteAreaT1,
+                    'idAsistenteAreaT2' => $request->idAsistenteAreaT2 ?: null,
+                    'fechaEntrega' => $request->fechaEntrega ?: now()->toDateString(),
+                    'observacion' => trim($request->observacion ?? ''),
+                    'st_inventario' => $request->st_inventario ?? 'ABIERTO',
+                    'st_registro' => true,
+                ]);
 
                 $this->copiarBienesDeSalaAlInventario($inventario);
 
