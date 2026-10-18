@@ -25,7 +25,7 @@ $(document).ready(function () {
         paging: true,
         searching: true,
         ordering: true,
-        order: [[7, 'asc'], [6, 'asc']],
+        order: [[7, 'asc'], [0, 'desc']],
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
@@ -37,7 +37,8 @@ $(document).ready(function () {
             { data: 'estado', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
             { data: 'cbi', render: formatearTexto },
             { data: 'descripcion', render: formatearTexto },
-            { data: 'st_registro', render: function (data) {
+            { data: 'st_registro', render: function (data, type) {
+                if (type !== 'display' && type !== 'filter') return data ? 0 : 1;
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idBien', orderable: false, render: function (id, type, row) {
