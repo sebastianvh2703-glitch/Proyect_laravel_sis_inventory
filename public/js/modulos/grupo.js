@@ -27,13 +27,13 @@ $(document).ready(function () {
         }
     }
     const table = $('#dtGrupo').DataTable({
-        order: [[3, 'asc'], [2, 'asc']],
         paging: true,
         searching: true,
         ordering: true,
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
+        order: [[3, 'asc'], [0, 'desc']],
         columns: [
             { data: 'idGrupo', render: formatearTexto },
             { data: 'sala.nombre', render: function (data) { return formatearTexto(data || 'S/M'); } },
