@@ -108,10 +108,10 @@ $(document).ready(function () {
 
     function poblarSelect(selector, data, valueField, labelField, placeholder) {
         const select = $(selector);
-        select.empty().append(`<option value="">${placeholder}</option>`);
+        select.empty().append($('<option>', { value: '', text: placeholder }));
         (data || []).forEach(function (item) {
             const label = `${item.nombre || ''} ${item.apellido || ''}`.trim() || item.nombre || item.descripcion || item.codigo || item.numero || 'Registro';
-            select.append(`<option value="${item[valueField]}">${label}</option>`);
+            select.append($('<option>', { value: item[valueField], text: label }));
         });
     }
 
@@ -186,7 +186,7 @@ $(document).ready(function () {
             select.empty().append('<option value="">Seleccione un bien</option>');
             bienes.forEach(function (bien) {
                 const label = `${bien.descripcion || 'Sin descripción'}${bien.cbi ? ' | ' + bien.cbi : ''}`;
-                select.append(`<option value="${bien.idBien}">${label}</option>`);
+                select.append($('<option>', { value: bien.idBien, text: label }));
             });
         });
     }
@@ -258,16 +258,13 @@ $(document).ready(function () {
                         ? '<span class="badge bg-success-subtle text-success">Bueno</span>'
                         : estado === 'Malo'
                             ? '<span class="badge bg-danger-subtle text-danger">Malo</span>'
-                            : '<span class="badge bg-secondary-subtle text-secondary">' + estado + '</span>';
+                            : '<span class="badge bg-secondary-subtle text-secondary">' + $('<div>').text(estado).html() + '</span>';
 
-                    const fila = `
-                        <tr>
-                            <td>${bien.cbi || 'S/M'}</td>
-                            <td>${bien.descripcion || 'S/M'}</td>
-                            <td>${marcaModelo}</td>
-                            <td>${estadoBadgeHtml}</td>
-                        </tr>
-                    `;
+                    const fila = $('<tr>');
+                    fila.append($('<td>').text(bien.cbi || 'S/M'));
+                    fila.append($('<td>').text(bien.descripcion || 'S/M'));
+                    fila.append($('<td>').text(marcaModelo));
+                    fila.append($('<td>').html(estadoBadgeHtml));
                     tbody.append(fila);
                 });
             });
