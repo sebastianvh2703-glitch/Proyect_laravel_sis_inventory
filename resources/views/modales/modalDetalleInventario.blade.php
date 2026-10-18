@@ -17,6 +17,10 @@
 
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
+                        <div class="text-muted small">Programa de estudios</div>
+                        <div id="detalleInventarioPrograma" class="fw-semibold">—</div>
+                    </div>
+                    <div class="col-md-6">
                         <div class="text-muted small">Coordinador</div>
                         <div id="detalleInventarioCoordinador" class="fw-semibold">—</div>
                     </div>
@@ -32,10 +36,14 @@
                         <div class="text-muted small">Estado</div>
                         <div id="detalleInventarioEstado" class="fw-semibold">—</div>
                     </div>
+                    <div class="col-12">
+                        <div class="text-muted small">Observación</div>
+                        <div id="detalleInventarioObservacion" class="fw-semibold">—</div>
+                    </div>
                 </div>
 
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h6 class="mb-0">Bienes de la sala</h6>
+                    <h6 class="mb-0">Bienes incluidos en este inventario</h6>
                 </div>
 
                 <div class="table-responsive">
