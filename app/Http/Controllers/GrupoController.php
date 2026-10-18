@@ -106,7 +106,7 @@ class GrupoController extends Controller
             'bienes.tipo',
             'bienes.marca',
             'bienes.modelo',
-        ])->findOrFail($request->id_grupo);
+        ])->where('grupos.st_registro', true)->findOrFail($request->id_grupo);
 
         $this->validarAccesoGrupo($grupo);
 
