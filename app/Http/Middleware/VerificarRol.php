@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Helpers\Permisos;
+use App\Models\Usuario;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -16,10 +17,11 @@ class VerificarRol
             return $next($request);
         }
 
-        $rolActual = Permisos::normalizarRol((string) session('rol', session('nomRol', '')));
+        $usuario = Usuario::with('rol')->find((int) session('idUsuario', 0));
+        $rolActual = Permisos::normalizarRol($usuario?->rol?->nombreRol);
 
-        if ($rolActual === '') {
-            return $next($request);
+        if (!$usuario || !$usuario->st_registro || $rolActual === '') {
+            abort(403, 'No tienes permisos para acceder a este módulo.');
         }
 
         $rolesEsperados = [];
