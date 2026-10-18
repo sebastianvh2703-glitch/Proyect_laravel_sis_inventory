@@ -1,25 +1,93 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use App\Http\Requests\Bien\StoreBienRequest;
-use App\Http\Requests\Bien\UpdateBienRequest;
-use App\Models\Bien;
-use Illuminate\Http\Request;
+use App\\Helpers\\Permisos;
+use App\\Http\\Requests\\Bien\\StoreBienRequest;
+use App\\Http\\Requests\\Bien\\UpdateBienRequest;
+use App\\Models\\Bien;
+use App\\Models\\Sala;
+use App\\Models\\Usuario;
+use Illuminate\\Http\\Request;
 
 class BienController extends Controller
 {
+    private function usuarioAutorizado(): ?Usuario
+    {
+        $idUsuario = (int) session('idUsuario', 0);
+        $usuario = $idUsuario > 0 ? Usuario::with('rol')->find($idUsuario) : null;
+
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+            abort(403, 'La sesión no es válida.');
+        }
+
+        return $usuario;
+    }
+
+    private function esAdministradorOCoordinador(Usuario $usuario): bool
+    {
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+        return in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
+    }
+
+    private function asegurarAccesoSala(?int $idSala): void
+    {
+        $usuario = $this->usuarioAutorizado();
+
+        // Los bienes sin sala solo pueden administrarlos los roles globales.
+        if (!$idSala) {
+            if (!$this->esAdministradorOCoordinador($usuario)) {
+                abort(403, 'Debes tener permisos globales para gestionar bienes sin sala.');
+            }
+
+            return;
+        }
+
+        $sala = Sala::query()->where('st_registro', true)->findOrFail($idSala);
+
+        if ($this->esAdministradorOCoordinador($usuario)) {
+            return;
+        }
+
+        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
+
+        if (!in_array((int) $sala->idProgramaEstudio, $idsPermitidos, true)) {
+            abort(403, 'No tienes permisos para acceder a los bienes de esta sala.');
+        }
+    }
+
+    private function obtenerBienAutorizado(int $idBien): Bien
+    {
+        $bien = Bien::query()->where('st_registro', true)->findOrFail($idBien);
+        $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null);
+
+        return $bien;
+    }
+
     public function listarBienes(Request $request)
     {
-        $bienes = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo'])
-            ->orderBy('descripcion')
-            ->get();
+        $usuario = $this->usuarioAutorizado();
+        $query = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo'])
+            ->where('bienes.st_registro', true);
+
+        if (!$this->esAdministradorOCoordinador($usuario)) {
+            $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
+            $query->whereHas('sala', function ($salaQuery) use ($idsPermitidos) {
+                $salaQuery->where('st_registro', true)
+                    ->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+            });
+        }
+
+        $bienes = $query->orderBy('descripcion')->get();
 
         return response()->json(['listar' => $bienes]);
     }
 
     public function guardarBien(StoreBienRequest $request)
     {
+        $this->asegurarAccesoSala($request->filled('idSala') ? (int) $request->idSala : null);
+
         Bien::create([
             'idSala' => $request->idSala ?: null,
             'idGrupo' => $request->idGrupo ?: null,
@@ -39,13 +107,17 @@ class BienController extends Controller
 
     public function obtenerBienPorId(Request $request)
     {
-        $bien = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo'])->findOrFail($request->id_bien);
+        $bien = $this->obtenerBienAutorizado((int) $request->id_bien);
+        $bien->load(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo']);
+
         return response()->json(['bien' => $bien]);
     }
 
     public function actualizarBien(UpdateBienRequest $request)
     {
-        $bien = Bien::findOrFail($request->id);
+        $bien = $this->obtenerBienAutorizado((int) $request->id);
+        $this->asegurarAccesoSala($request->filled('idSala') ? (int) $request->idSala : null);
+
         $bien->update([
             'idSala' => $request->idSala ?: null,
             'idGrupo' => $request->idGrupo ?: null,
@@ -64,7 +136,7 @@ class BienController extends Controller
 
     public function eliminarBien(Request $request)
     {
-        $bien = Bien::findOrFail($request->id_bien);
+        $bien = $this->obtenerBienAutorizado((int) $request->id_bien);
         $bien->update(['st_registro' => false]);
 
         return response()->json(['men' => 'Bien desactivado con éxito.']);
