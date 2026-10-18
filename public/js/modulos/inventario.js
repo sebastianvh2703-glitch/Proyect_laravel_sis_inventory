@@ -4,6 +4,12 @@ $(document).ready(function () {
     const filterEstado = $('#filtroEstadoInventario');
     const puedeEditar = !!window.puedeEditar;
 
+    function escaparHtml(valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter];
+        });
+    }
+
     function estadoBadge(estado) {
         const value = estado || 'ABIERTO';
         const map = {
@@ -12,7 +18,7 @@ $(document).ready(function () {
             ANULADO: 'bg-danger-subtle text-danger'
         };
 
-        return `<span class="badge ${map[value] || 'bg-secondary-subtle text-secondary'}">${value}</span>`;
+        return `<span class="badge ${map[value] || 'bg-secondary-subtle text-secondary'}">${escaparHtml(value)}</span>`;
     }
 
     function parsearFecha(fecha) {
@@ -74,10 +80,10 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idInventario' },
-            { data: 'programaEstudio.nombre', render: function (data) { return data || 'S/M'; } },
-            { data: 'sala.nombre', render: function (data) { return data || 'S/M'; } },
-            { data: 'serie', render: function (data, type, row) { return `${data || 'S/M'}-${row.numero || 'S/M'}`; } },
-            { data: 'coordinadorArea', render: function (data) { return data ? `${data.nombre} ${data.apellido}`.trim() : 'S/M'; } },
+            { data: 'programaEstudio.nombre', render: function (data) { return escaparHtml(data || 'S/M'); } },
+            { data: 'sala.nombre', render: function (data) { return escaparHtml(data || 'S/M'); } },
+            { data: 'serie', render: function (data, type, row) { return escaparHtml(`${data || 'S/M'}-${row.numero || 'S/M'}`); } },
+            { data: 'coordinadorArea', render: function (data) { return escaparHtml(data ? `${data.nombre || ''} ${data.apellido || ''}`.trim() : 'S/M'); } },
             { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
             { data: 'st_inventario', render: function (data) { return estadoBadge(data); } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
