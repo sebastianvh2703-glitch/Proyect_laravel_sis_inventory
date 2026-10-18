@@ -23,6 +23,7 @@ $(document).ready(function () {
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
+        order: [[4, 'asc'], [0, 'desc']],
         columns: [
             { data: 'idProgramaEstudio' },
             { data: 'institucion', render: function (data, type, row) {
@@ -34,8 +35,10 @@ $(document).ready(function () {
                 if (!persona) return 'S/M';
                 return `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'S/M';
             } },
-            { data: 'st_registro', render: function (data) {
-                return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
+            { data: 'st_registro', render: function (data, type) {
+                const activo = data === true || data === 1 || data === '1';
+                if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
+                return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idProgramaEstudio', orderable: false, render: function (id, type, row) {
                 if (!puedeEditar) {
