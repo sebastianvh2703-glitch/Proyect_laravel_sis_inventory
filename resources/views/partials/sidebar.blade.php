@@ -62,6 +62,10 @@
         @else
             <div class="nav-section">
                 <span class="nav-section__label">Organización</span>
+                <a href="{{ route('sala.index') }}" class="{{ $navItemClass('sala.index') }}" title="Salas y ambientes">
+                    <i class="fa-solid fa-door-open"></i>
+                    <span>Salas y ambientes</span>
+                </a>
                 <a href="{{ route('grupo.index') }}" class="{{ $navItemClass('grupo.index') }}" title="Grupos de bienes">
                     <i class="fa-solid fa-diagram-project"></i>
                     <span>Grupos de bienes</span>
