@@ -43,3 +43,34 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="detalleSala" tabindex="-1" aria-labelledby="detalleSalaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content modal-panel">
+            <div class="modal-header border-0 pb-2">
+                <div>
+                    <p class="modal-kicker">Consulta</p>
+                    <h5 class="modal-title" id="detalleSalaLabel">Detalles de la sala</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Programa</dt>
+                    <dd class="col-sm-8" id="detalleSalaPrograma">S/M</dd>
+                    <dt class="col-sm-4">Nombre</dt>
+                    <dd class="col-sm-8" id="detalleSalaNombre">S/M</dd>
+                    <dt class="col-sm-4">Ubicación</dt>
+                    <dd class="col-sm-8" id="detalleSalaUbicacion">S/M</dd>
+                    <dt class="col-sm-4">Observación</dt>
+                    <dd class="col-sm-8" id="detalleSalaObservacion">S/M</dd>
+                    <dt class="col-sm-4">Estado</dt>
+                    <dd class="col-sm-8" id="detalleSalaEstado">S/M</dd>
+                </dl>
+            </div>
+            <div class="modal-footer border-0 pt-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
