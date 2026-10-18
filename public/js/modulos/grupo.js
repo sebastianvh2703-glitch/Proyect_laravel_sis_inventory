@@ -1,11 +1,16 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
+    const escaparHtml = function (valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter];
+        });
+    };
     const modalGrupo = new bootstrap.Modal(document.getElementById('agregarGrupo'));
     const modalDetalleGrupo = new bootstrap.Modal(document.getElementById('detalleGrupo'));
     const btnNuevoGrupo = document.querySelector('[data-bs-target="#agregarGrupo"]');
 
     const formatearTexto = function (valor) {
-        return valor === null || valor === undefined || valor === '' ? 'S/M' : valor;
+        return escaparHtml(valor === null || valor === undefined || valor === '' ? 'S/M' : valor);
     };
 
     if (btnNuevoGrupo) {
@@ -57,7 +62,7 @@ $(document).ready(function () {
             const select = $('#idSalaGrupo');
             select.empty().append('<option value="">Seleccione una sala</option>');
             (response.listar || []).forEach(function (sala) {
-                select.append(`<option value="${sala.idSala}">${sala.nombre}</option>`);
+                select.append($('<option>', { value: sala.idSala, text: sala.nombre }));
             });
         });
     }
@@ -137,12 +142,12 @@ $(document).ready(function () {
 
                     $('#detalleGrupoBienes').append(`
                         <tr>
-                            <td>${bien.idBien ?? 'S/M'}</td>
-                            <td>${descripcion}</td>
-                            <td>${cbi}</td>
-                            <td>${marca}</td>
-                            <td>${modelo}</td>
-                            <td>${estado}</td>
+                            <td>${escaparHtml(bien.idBien ?? 'S/M')}</td>
+                            <td>${escaparHtml(descripcion)}</td>
+                            <td>${escaparHtml(cbi)}</td>
+                            <td>${escaparHtml(marca)}</td>
+                            <td>${escaparHtml(modelo)}</td>
+                            <td>${escaparHtml(estado)}</td>
                         </tr>
                     `);
                 });
