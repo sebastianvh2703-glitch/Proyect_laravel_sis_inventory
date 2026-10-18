@@ -140,7 +140,7 @@
             <table class="datos-principales">
                 <tr>
                     <th>Programa</th>
-                    <td>{{ $inventario['programaEstudio']['nombre'] ?? 'No asignado' }}</td>
+                    <td>{{ $inventario['programa_estudio']['nombre'] ?? $inventario['programaEstudio']['nombre'] ?? 'No asignado' }}</td>
                     <th>Correlativo</th>
                     <td>{{ (($inventario['serie'] ?? '') . '-' . ($inventario['numero'] ?? '')) ?: 'Sin correlativo' }}</td>
                 </tr>
@@ -152,9 +152,13 @@
                 </tr>
                 <tr>
                     <th>Coordinador</th>
-                    <td>{{ trim((($inventario['coordinadorArea']['nombre'] ?? '') . ' ' . ($inventario['coordinadorArea']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
-                    <th>Responsable</th>
-                    <td>{{ trim((($inventario['asistenteAreaT1']['nombre'] ?? '') . ' ' . ($inventario['asistenteAreaT1']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
+                    <td>{{ trim((($inventario['coordinador_area']['nombre'] ?? $inventario['coordinadorArea']['nombre'] ?? '') . ' ' . ($inventario['coordinador_area']['apellido'] ?? $inventario['coordinadorArea']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
+                    <th>Asistente T1</th>
+                    <td>{{ trim((($inventario['asistente_area_t1']['nombre'] ?? $inventario['asistenteAreaT1']['nombre'] ?? '') . ' ' . ($inventario['asistente_area_t1']['apellido'] ?? $inventario['asistenteAreaT1']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
+                </tr>
+                <tr>
+                    <th>Asistente T2</th>
+                    <td colspan="3">{{ trim((($inventario['asistente_area_t2']['nombre'] ?? $inventario['asistenteAreaT2']['nombre'] ?? '') . ' ' . ($inventario['asistente_area_t2']['apellido'] ?? $inventario['asistenteAreaT2']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
                 </tr>
                 <tr>
                     <th>Estado</th>
