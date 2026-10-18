@@ -1,8 +1,15 @@
 $(document).ready(function () {
     let inventarioSeleccionadoId = null;
 
-    function formatearTexto(valor) {
-        return valor === null || valor === undefined || valor === '' ? 'S/M' : valor;
+    function escaparHtml(valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter];
+        });
+    }
+
+    function formatearTexto(valor, fallback = 'Sin dato', type = 'display') {
+        const texto = valor === null || valor === undefined || valor === '' ? fallback : String(valor);
+        return type === 'display' ? escaparHtml(texto) : texto;
     }
 
     const table = $('#dtReporteInventario').DataTable({
@@ -28,12 +35,17 @@ $(document).ready(function () {
                 }
             },
             { data: 'idInventario' },
-            { data: 'programaEstudio.nombre', render: function (data) { return formatearTexto(data); } },
-            { data: 'sala.nombre', render: function (data) { return formatearTexto(data); } },
-            { data: 'serie', render: function (data, type, row) { return formatearTexto(`${data || ''}-${row.numero || ''}`); } },
-            { data: 'fechaEntrega', render: function (data) { return data ? new Date(data).toLocaleDateString('es-PE') : 'S/M'; } },
-            { data: 'st_inventario', render: function (data) { return formatearTexto(data); } },
-            { data: 'coordinadorArea', render: function (data) { return formatearTexto(data ? `${data.nombre} ${data.apellido}`.trim() : ''); } }
+            { data: 'programaEstudio.nombre', render: function (data, type) { return formatearTexto(data, 'No asignado', type); } },
+            { data: 'sala.nombre', render: function (data, type) { return formatearTexto(data, 'No asignada', type); } },
+            { data: 'serie', render: function (data, type, row) {
+                const serie = data || '';
+                const numero = row.numero || '';
+                const texto = !serie && !numero ? 'Sin correlativo' : `${serie || 'Sin serie'}-${numero || 'Sin número'}`;
+                return type === 'display' ? escaparHtml(texto) : texto;
+            } },
+            { data: 'fechaEntrega', render: function (data) { return data ? new Date(data).toLocaleDateString('es-PE') : 'Sin fecha'; } },
+            { data: 'st_inventario', render: function (data, type) { return formatearTexto(data, 'Sin estado', type); } },
+            { data: 'coordinadorArea', render: function (data, type) { return formatearTexto(data ? `${data.nombre || ''} ${data.apellido || ''}`.trim() : '', 'No asignado', type); } }
         ],
         language: {
             emptyTable: 'No hay inventarios para este filtro.',
@@ -48,7 +60,7 @@ $(document).ready(function () {
 
             const programas = response.listar || [];
             programas.forEach(function (programa) {
-                select.append(`<option value="${programa.idProgramaEstudio}">${programa.nombre}</option>`);
+                select.append($('<option>', { value: programa.idProgramaEstudio, text: programa.nombre || 'Programa sin nombre' }));
             });
 
             if (programas.length === 1) {
@@ -74,7 +86,7 @@ $(document).ready(function () {
 
         $.get(window.urlListarSalas, { id_programa_estudio: idPrograma }, function (response) {
             (response.listar || []).forEach(function (sala) {
-                select.append(`<option value="${sala.idSala}">${sala.nombre}</option>`);
+                select.append($('<option>', { value: sala.idSala, text: sala.nombre || 'Sala sin nombre' }));
             });
         });
     }
