@@ -11,8 +11,15 @@ class PersonalController extends Controller
 {
     public function listarPersonales(Request $request)
     {
-        $personales = Personal::orderBy('apellido')->orderBy('nombre')->get();
-        return response()->json(['listar' => $personales]);
+        $consulta = Personal::query()
+            ->orderBy('apellido')
+            ->orderBy('nombre');
+
+        if ($request->boolean('solo_activos')) {
+            $consulta->where('st_registro', true);
+        }
+
+        return response()->json(['listar' => $consulta->get()]);
     }
 
     public function guardarPersonal(StorePersonalRequest $request)
