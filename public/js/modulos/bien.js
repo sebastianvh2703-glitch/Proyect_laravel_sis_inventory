@@ -1,8 +1,19 @@
 $(document).ready(function () {
     const modalBien = new bootstrap.Modal(document.getElementById('agregarBien'));
     const modalDetalleBien = new bootstrap.Modal(document.getElementById('detalleBien'));
+    const escaparTexto = function (valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
+            return {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[caracter];
+        });
+    };
     const formatearTexto = function (valor) {
-        return valor === null || valor === undefined || valor === '' ? 'S/M' : valor;
+        return valor === null || valor === undefined || valor === '' ? 'S/M' : escaparTexto(valor);
     };
     const table = $('#dtBien').DataTable({
         paging: true,
@@ -13,10 +24,10 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idBien', render: formatearTexto },
-            { data: 'sala', render: function (data) { return data ? data.nombre : 'S/M'; } },
-            { data: 'grupo', render: function (data) { return data ? data.nombre : 'S/M'; } },
-            { data: 'tipo', render: function (data) { return data ? data.nombre : 'S/M'; } },
-            { data: 'estado', render: function (data) { return data ? data.nombre : 'S/M'; } },
+            { data: 'sala', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
+            { data: 'grupo', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
+            { data: 'tipo', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
+            { data: 'estado', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
             { data: 'cbi', render: formatearTexto },
             { data: 'descripcion', render: formatearTexto },
             { data: 'st_registro', render: function (data) {
@@ -36,9 +47,9 @@ $(document).ready(function () {
 
     function poblarSelect(selector, data, valueField, labelField, placeholder) {
         const select = $(selector);
-        select.empty().append(`<option value="">${placeholder}</option>`);
+        select.empty().append($('<option>').val('').text(placeholder));
         (data || []).forEach(function (item) {
-            select.append(`<option value="${item[valueField]}">${item[labelField]}</option>`);
+            select.append($('<option>').val(item[valueField]).text(item[labelField] ?? ''));
         });
     }
 
