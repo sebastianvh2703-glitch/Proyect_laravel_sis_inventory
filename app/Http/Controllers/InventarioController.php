@@ -90,13 +90,32 @@ class InventarioController extends Controller
 
     protected function asegurarSalaDelPrograma(int $idSala, int $idPrograma): void
     {
-        $sala = Sala::query()->findOrFail($idSala);
+        $programa = Programa_Estudio::query()
+            ->where('st_registro', true)
+            ->findOrFail($idPrograma);
+        $sala = Sala::query()
+            ->where('st_registro', true)
+            ->findOrFail($idSala);
 
-        if ((int) $sala->idProgramaEstudio !== $idPrograma) {
+        if ((int) $sala->idProgramaEstudio !== (int) $programa->idProgramaEstudio) {
             abort(422, 'La sala seleccionada no pertenece al programa indicado.');
         }
 
         $this->asegurarAccesoPrograma($idPrograma);
+    }
+
+    protected function validarResponsablesDelPrograma(Request $request): void
+    {
+        $programa = Programa_Estudio::query()
+            ->where('st_registro', true)
+            ->findOrFail((int) $request->idProgramaEstudio);
+
+        if ((int) $request->idCoordinadorArea !== (int) $programa->idCoordinadorArea
+            || (int) $request->idAsistenteAreaT1 !== (int) $programa->idAsistenteAreaT1
+            || ($request->filled('idAsistenteAreaT2')
+                && (int) $request->idAsistenteAreaT2 !== (int) $programa->idAsistenteAreaT2)) {
+            abort(422, 'Los responsables seleccionados no corresponden al programa de estudio.');
+        }
     }
 
     protected function asegurarAccesoInventario(Inventario $inventario): void
@@ -187,6 +206,7 @@ class InventarioController extends Controller
     public function guardarInventario(StoreInventarioRequest $request)
     {
         $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
+        $this->validarResponsablesDelPrograma($request);
 
         if (($request->st_inventario ?? 'ABIERTO') === 'ABIERTO') {
             $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
@@ -266,6 +286,7 @@ class InventarioController extends Controller
         // Autorizar también el programa destino, no solo el inventario original.
         $this->asegurarAccesoPrograma((int) $request->idProgramaEstudio);
         $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
+        $this->validarResponsablesDelPrograma($request);
 
         if (($request->st_inventario ?? $inventario->st_inventario) === 'ABIERTO') {
             $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala, $inventario->idInventario);
