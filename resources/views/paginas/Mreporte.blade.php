@@ -51,13 +51,12 @@
             <table id="dtReporteInventario" class="table table-striped table-hover align-middle">
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Programa</th>
-                        <th>Sala</th>
-                        <th>Correlativo</th>
-                        <th>Fecha entrega</th>
+                        <th>Acta</th>
+                        <th>Tipo</th>
+                        <th>Fecha</th>
+                        <th>Responsables</th>
+                        <th>Bienes</th>
                         <th>Estado</th>
-                        <th>Coordinador</th>
                     </tr>
                 </thead>
                 <tbody id="datosReporteInventario"></tbody>
