@@ -27,13 +27,13 @@ $(document).ready(function () {
         columns: [
             { data: 'idProgramaEstudio' },
             { data: 'institucion', render: function (data, type, row) {
-                return data?.nombre || row?.institucion?.nombre || row?.institucion_nombre || 'S/M';
+                return data?.nombre || row?.institucion?.nombre || row?.institucion_nombre || 'No asignada';
             } },
             { data: 'nombre' },
             { data: 'coordinadorArea', render: function (data, type, row) {
                 const persona = data || row?.coordinadorArea || row?.coordinador_area;
-                if (!persona) return 'S/M';
-                return `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'S/M';
+                if (!persona) return 'No asignado';
+                return `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'No asignado';
             } },
             { data: 'st_registro', render: function (data, type) {
                 const activo = data === true || data === 1 || data === '1';
