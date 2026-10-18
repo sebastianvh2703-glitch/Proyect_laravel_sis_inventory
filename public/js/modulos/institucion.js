@@ -12,7 +12,7 @@ $(document).ready(function () {
             { data: 'idInstitucion' },
             { data: 'ruc' },
             { data: 'nombre' },
-            { data: 'director', render: function (data) { return data || 'S/M'; } },
+            { data: 'director', render: function (data) { return data || 'Sin director'; } },
             { data: 'st_registro', render: function (data, type) {
                 const activo = data === true || data === 1 || data === '1';
                 if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
