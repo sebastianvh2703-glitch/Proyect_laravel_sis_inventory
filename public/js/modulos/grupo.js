@@ -27,7 +27,7 @@ $(document).ready(function () {
         }
     }
     const table = $('#dtGrupo').DataTable({
-        order: [[3, 'desc'], [2, 'asc']],
+        order: [[3, 'asc'], [2, 'asc']],
         paging: true,
         searching: true,
         ordering: true,
@@ -38,21 +38,26 @@ $(document).ready(function () {
             { data: 'idGrupo', render: formatearTexto },
             { data: 'sala.nombre', render: function (data) { return formatearTexto(data || 'S/M'); } },
             { data: 'nombre', render: formatearTexto },
-            { data: 'st_registro', render: function (data) {
+            { data: 'st_registro', render: function (data, type) {
+                if (type === 'sort' || type === 'type') return data ? 0 : 1;
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idGrupo', orderable: false, render: function (id, type, row) {
                 const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVer" data-id="${id}" title="Ver detalles"><i class="bi bi-eye"></i></button>`;
 
-                if (!puedeEditar || !row.st_registro) {
+                if (!puedeEditar) {
                     return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
                 }
+
+                const botonEstado = row.st_registro
+                    ? `<button type="button" class="btn btn-sm btn-outline-danger btnCambiarEstado" data-id="${id}" data-activo="1" title="Desactivar grupo"><i class="bi bi-trash"></i></button>`
+                    : `<button type="button" class="btn btn-sm btn-outline-success btnCambiarEstado" data-id="${id}" data-activo="0" title="Reactivar grupo"><i class="bi bi-check-lg"></i></button>`;
 
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         ${verBtn}
-                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
+                        ${row.st_registro ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar grupo"><i class="bi bi-pencil"></i></button>` : ''}
+                        ${botonEstado}
                     </div>`;
             } }
         ]
@@ -175,19 +180,20 @@ $(document).ready(function () {
         });
     });
 
-    $('#dtGrupo tbody').on('click', '.btnEliminar', function () {
+    $('#dtGrupo tbody').on('click', '.btnCambiarEstado', function () {
         if (!puedeEditar) {
             return;
         }
 
         const id = $(this).data('id');
+        const estaActivo = String($(this).data('activo')) === '1';
         const desactivarGrupo = function (confirmar) {
             $.ajax({
                 type: 'POST',
                 url: window.urlEliminar,
                 data: { id_grupo: id, confirmar: confirmar ? 1 : 0 },
                 success: function (response) {
-                    mostrarNotyf('success', response.men || 'Grupo desactivado.');
+                    mostrarNotyf('success', response.men || (estaActivo ? 'Grupo desactivado.' : 'Grupo reactivado.'));
                     listarGrupos();
                 },
                 error: function (xhr) {
@@ -206,6 +212,13 @@ $(document).ready(function () {
                 }
             });
         };
+
+        if (!estaActivo) {
+            Mconfirmar('Reactivar grupo', '¿Deseas reactivar este grupo? Los bienes no volverán a asignarse automáticamente.', function () {
+                desactivarGrupo(false);
+            });
+            return;
+        }
 
         Mconfirmar('Desactivar grupo', '¿Deseas desactivar este grupo?', function () {
             desactivarGrupo(false);
