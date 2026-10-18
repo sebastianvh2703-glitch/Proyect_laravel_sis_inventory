@@ -17,7 +17,7 @@ class UpdatePersonalRequest extends FormRequest
         return [
             'apellido' => ['required', 'string', 'max:60'],
             'nombre' => ['required', 'string', 'max:60'],
-            'dni' => ['required', 'string', 'size:8', Rule::unique('personales', 'dni')->ignore($this->id)],
+            'dni' => ['required', 'string', 'regex:/^[0-9]{8}$/', Rule::unique('personales', 'dni')->ignore($this->id)],
             'email' => ['nullable', 'email', 'max:100', Rule::unique('personales', 'email')->ignore($this->id)],
             'telefono' => ['nullable', 'string', 'max:20'],
             'direccion' => ['nullable', 'string', 'max:100'],
@@ -35,7 +35,7 @@ class UpdatePersonalRequest extends FormRequest
             'nombre.max' => 'El nombre no puede superar 60 caracteres.',
             'dni.required' => 'El DNI es obligatorio.',
             'dni.string' => 'El DNI debe ser texto.',
-            'dni.size' => 'El DNI debe tener 8 caracteres.',
+            'dni.regex' => 'El DNI debe contener exactamente 8 dígitos.',
             'dni.unique' => 'Este DNI ya está registrado.',
             'email.email' => 'El email no tiene un formato válido.',
             'email.max' => 'El email no puede superar 100 caracteres.',
