@@ -37,7 +37,7 @@
 
 @push('scripts')
     <script>
-        window.puedeEditar = @json(\App\Helpers\Permisos::puedeEditar());
+        window.puedeEditar = @json(\App\Helpers\Permisos::puedeEditar() || \App\Helpers\Permisos::esAsistente());
         window.urlListar = "{{ route('grupo.lista') }}";
         window.urlAgregar = "{{ route('grupo.agregar') }}";
         window.urlObtenerId = "{{ route('obtener.grupo') }}";
