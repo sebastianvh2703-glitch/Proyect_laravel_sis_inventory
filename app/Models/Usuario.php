@@ -105,16 +105,16 @@ class Usuario extends Authenticatable
         $idUsuario = $idUsuario ?? (int) session('idUsuario');
 
         if ($idUsuario <= 0) {
-            return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+            return [];
         }
 
         $usuario = static::with('rol')->find($idUsuario);
 
-        if (!$usuario) {
-            return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol) {
+            return [];
         }
 
-        $rol = self::normalizarRol((string) ($usuario->rol?->nombreRol ?? session('nomRol', '')));
+        $rol = self::normalizarRol((string) $usuario->rol->nombreRol);
 
         if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
