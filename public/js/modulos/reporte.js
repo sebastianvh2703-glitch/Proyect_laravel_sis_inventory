@@ -29,23 +29,35 @@ $(document).ready(function () {
                 data: null,
                 orderable: false,
                 searchable: false,
+                className: 'text-center',
                 render: function (data) {
                     const checked = String(inventarioSeleccionadoId) === String(data.idInventario) ? 'checked' : '';
-                    return `<input type="radio" class="reporte-seleccion" name="reporteInventarioSeleccionado" value="${data.idInventario}" ${checked}>`;
+                    return `<input type="radio" class="reporte-seleccion" name="reporteInventarioSeleccionado" value="${data.idInventario}" ${checked} aria-label="Seleccionar inventario ${data.idInventario}">`;
                 }
             },
-            { data: 'idInventario' },
-            { data: 'programaEstudio.nombre', render: function (data, type) { return formatearTexto(data, 'No asignado', type); } },
-            { data: 'sala.nombre', render: function (data, type) { return formatearTexto(data, 'No asignada', type); } },
-            { data: 'serie', render: function (data, type, row) {
-                const serie = data || '';
+            { data: null, render: function (data, type, row) {
+                const serie = row.serie || '';
                 const numero = row.numero || '';
                 const texto = !serie && !numero ? 'Sin correlativo' : `${serie || 'Sin serie'}-${numero || 'Sin número'}`;
                 return type === 'display' ? escaparHtml(texto) : texto;
             } },
+            { data: 'inventarioDRELM', render: function (data, type) {
+                const texto = data === true || data === 1 || data === '1' || String(data).toLowerCase() === 'drelm' ? 'DRELM' : 'Interno';
+                return type === 'display' ? escaparHtml(texto) : texto;
+            } },
             { data: 'fechaEntrega', render: function (data) { return data ? new Date(data).toLocaleDateString('es-PE') : 'Sin fecha'; } },
-            { data: 'st_inventario', render: function (data, type) { return formatearTexto(data, 'Sin estado', type); } },
-            { data: 'coordinadorArea', render: function (data, type) { return formatearTexto(data ? `${data.nombre || ''} ${data.apellido || ''}`.trim() : '', 'No asignado', type); } }
+            { data: null, render: function (data, type, row) {
+                const persona = p => p ? `${p.nombre || ''} ${p.apellido || ''}`.trim() : '';
+                const responsables = [persona(row.coordinador_area || row.coordinadorArea), persona(row.asistente_area_t1 || row.asistenteAreaT1), persona(row.asistente_area_t2 || row.asistenteAreaT2)].filter(Boolean);
+                const texto = responsables.length ? responsables.join(' / ') : 'Sin responsables asignados';
+                return type === 'display' ? escaparHtml(texto).replace(/ \/ /g, '<br>') : texto;
+            } },
+            { data: 'bienes_count', render: function (data, type) { const cantidad = Number(data || 0); return type === 'display' ? escaparHtml(String(cantidad)) : cantidad; } },
+            { data: 'st_inventario', render: function (data, type) {
+                const valor = String(data || '').toUpperCase();
+                const texto = valor === 'ABIERTO' ? 'Abierto' : valor === 'CERRADO' ? 'Cerrado' : valor || 'Sin estado';
+                return type === 'display' ? escaparHtml(texto) : texto;
+            } }
         ],
         language: {
             emptyTable: 'No hay inventarios para este filtro.',
@@ -67,7 +79,7 @@ $(document).ready(function () {
                 select.val(String(programas[0].idProgramaEstudio));
                 cargarSalas(programas[0].idProgramaEstudio);
             } else {
-                cargarSalas('');
+                $('#salaReporte').empty().append($('<option>', { value: '', text: 'Seleccione un programa primero' }));
             }
 
             actualizarTituloReporte();
@@ -80,7 +92,7 @@ $(document).ready(function () {
         select.empty().append('<option value="">Seleccione una sala</option>');
 
         if (!idPrograma) {
-            table.clear().draw();
+            select.append($('<option>', { value: '', text: 'Seleccione un programa primero' }));
             return;
         }
 
@@ -88,6 +100,8 @@ $(document).ready(function () {
             (response.listar || []).forEach(function (sala) {
                 select.append($('<option>', { value: sala.idSala, text: sala.nombre || 'Sala sin nombre' }));
             });
+        }).fail(function () {
+            select.empty().append($('<option>', { value: '', text: 'No se pudieron cargar las salas' }));
         });
     }
 
@@ -121,9 +135,13 @@ $(document).ready(function () {
             id_programa_estudio: idPrograma || undefined,
             id_sala: idSala || undefined
         }, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-            if (inventarioSeleccionadoId && !response.listar.some(item => String(item.idInventario) === String(inventarioSeleccionadoId))) {
+            const inventarios = response.listar || [];
+            table.clear().rows.add(inventarios).draw();
+            if (inventarioSeleccionadoId && !inventarios.some(item => String(item.idInventario) === String(inventarioSeleccionadoId))) {
                 inventarioSeleccionadoId = null;
+            }
+            if (!inventarioSeleccionadoId && inventarios.length > 0) {
+                inventarioSeleccionadoId = String(inventarios[0].idInventario);
             }
             actualizarSeleccionReporte();
             actualizarTituloReporte();
@@ -152,7 +170,19 @@ $(document).ready(function () {
         actualizarSeleccionReporte();
     });
 
+    $('#dtReporteInventario tbody').on('click', 'tr', function (event) {
+        if ($(event.target).is('input, button, a')) return;
+        const radio = $(this).find('.reporte-seleccion');
+        if (radio.length) {
+            radio.prop('checked', true).trigger('change');
+        }
+    });
+
     $('#btnExportarExcel').on('click', function () {
+        if (!inventarioSeleccionadoId) {
+            alert('Seleccione un inventario de la tabla antes de exportar a Excel.');
+            return;
+        }
         const idPrograma = $('#programaReporte').val();
         const idSala = $('#salaReporte').val();
         const url = new URL(window.urlExportarExcel, window.location.origin);
@@ -165,6 +195,10 @@ $(document).ready(function () {
     });
 
     $('#btnImprimirReporte').on('click', function () {
+        if (!inventarioSeleccionadoId) {
+            alert('Seleccione un inventario de la tabla antes de imprimir.');
+            return;
+        }
         const idPrograma = $('#programaReporte').val();
         const idSala = $('#salaReporte').val();
         const url = new URL(window.urlImprimirReporte, window.location.origin);
