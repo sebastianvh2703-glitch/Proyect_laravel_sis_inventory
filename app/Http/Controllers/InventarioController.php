@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Inventario\StoreInventarioRequest;
 use App\Http\Requests\Inventario\UpdateInventarioRequest;
+use App\Helpers\Permisos;
+use App\Models\Usuario;
 use App\Models\Detalle_Inventario;
 use App\Models\Inventario;
 use App\Models\Personal;
@@ -22,37 +24,82 @@ class InventarioController extends Controller
             return null;
         }
 
-        return \App\Models\Usuario::with('rol')->find($idUsuario);
+        $usuario = Usuario::with('rol')->find((int) $idUsuario);
+
+        return $usuario && $usuario->st_registro && $usuario->rol && $usuario->rol->st_registro
+            ? $usuario
+            : null;
     }
 
     protected function idsProgramasPermitidos(): array
     {
         $usuario = $this->usuarioAutorizado();
-        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
 
-        if (!$usuario || in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
-            return \App\Models\Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+        if (!$usuario) {
+            return [];
         }
 
-        return \App\Models\Usuario_Programaestudio::query()
-            ->where('idUsuario', $usuario->idUsuario)
-            ->where('acceso', true)
-            ->pluck('idProgramaEstudio')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
     }
 
     protected function aplicarRestriccionProgramas($query)
     {
         $usuario = $this->usuarioAutorizado();
-        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
 
-        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if (!$usuario) {
+            return $query->whereIn('idProgramaEstudio', [0]);
+        }
+
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+        if (!in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             $ids = $this->idsProgramasPermitidos();
             $query->whereIn('idProgramaEstudio', $ids ?: [0]);
         }
 
         return $query;
+    }
+
+
+    protected function asegurarAccesoPrograma(int $idPrograma): void
+    {
+        $usuario = $this->usuarioAutorizado();
+
+        if (!$usuario) {
+            abort(403, 'La sesión no es válida.');
+        }
+
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            return;
+        }
+
+        if (!in_array($idPrograma, $this->idsProgramasPermitidos(), true)) {
+            abort(403, 'No tienes permisos para acceder a este programa.');
+        }
+    }
+
+    protected function asegurarSalaDelPrograma(int $idSala, int $idPrograma): void
+    {
+        $sala = Sala::query()->findOrFail($idSala);
+
+        if ((int) $sala->idProgramaEstudio !== $idPrograma) {
+            abort(422, 'La sala seleccionada no pertenece al programa indicado.');
+        }
+
+        $this->asegurarAccesoPrograma($idPrograma);
+    }
+
+    protected function asegurarAccesoInventario(Inventario $inventario): void
+    {
+        $this->asegurarAccesoPrograma((int) $inventario->idProgramaEstudio);
     }
 
     public function listarInventarios(Request $request)
@@ -137,6 +184,8 @@ class InventarioController extends Controller
 
     public function guardarInventario(StoreInventarioRequest $request)
     {
+        $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
+
         if (($request->st_inventario ?? 'ABIERTO') === 'ABIERTO') {
             $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
             if ($respuesta) {
@@ -194,16 +243,7 @@ class InventarioController extends Controller
             'asistenteAreaT2'
         ])->findOrFail($id);
 
-        $usuario = $this->usuarioAutorizado();
-        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
-
-        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
-            $idsPermitidos = $this->idsProgramasPermitidos();
-
-            if (!in_array((int) $inventario->idProgramaEstudio, $idsPermitidos, true)) {
-                abort(403, 'No tienes permisos para acceder a este inventario.');
-            }
-        }
+        $this->asegurarAccesoInventario($inventario);
 
         return response()->json(['inventario' => $inventario]);
     }
@@ -212,6 +252,8 @@ class InventarioController extends Controller
     {
         $id = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::findOrFail($id);
+        $this->asegurarAccesoInventario($inventario);
+        $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
 
         if (($request->st_inventario ?? $inventario->st_inventario) === 'ABIERTO') {
             $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala, $inventario->idInventario);
@@ -254,6 +296,7 @@ class InventarioController extends Controller
         $idsPersonales = [];
 
         if ($programaId) {
+            $this->asegurarAccesoPrograma((int) $programaId);
             $programa = Programa_Estudio::query()->find($programaId);
             if ($programa) {
                 foreach (['idCoordinadorArea', 'idAsistenteAreaT1', 'idAsistenteAreaT2'] as $campo) {
@@ -284,6 +327,8 @@ class InventarioController extends Controller
             'idProgramaEstudio' => ['required', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
             'idSala' => ['required', 'integer', 'exists:salas,idSala'],
         ]);
+
+        $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
 
         $serieActual = $this->obtenerSerieActual();
 
@@ -323,6 +368,7 @@ class InventarioController extends Controller
 
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::findOrFail($idInventario);
+        $this->asegurarAccesoInventario($inventario);
 
         if ($request->st_inventario === 'CERRADO' && Detalle_Inventario::where('idInventario', $inventario->idInventario)->count() === 0) {
             return response()->json([
@@ -346,6 +392,7 @@ class InventarioController extends Controller
     {
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::findOrFail($idInventario);
+        $this->asegurarAccesoInventario($inventario);
         $inventario->update(['st_registro' => false]);
 
         return response()->json(['men' => 'Inventario desactivado con éxito.']);
