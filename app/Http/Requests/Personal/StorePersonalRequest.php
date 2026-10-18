@@ -16,7 +16,7 @@ class StorePersonalRequest extends FormRequest
         return [
             'apellido' => ['required', 'string', 'max:60'],
             'nombre' => ['required', 'string', 'max:60'],
-            'dni' => ['required', 'string', 'size:8', 'unique:personales,dni'],
+            'dni' => ['required', 'string', 'regex:/^[0-9]{8}$/', 'unique:personales,dni'],
             'email' => ['nullable', 'email', 'max:100', 'unique:personales,email'],
             'telefono' => ['nullable', 'string', 'max:20'],
             'direccion' => ['nullable', 'string', 'max:100'],
@@ -34,7 +34,7 @@ class StorePersonalRequest extends FormRequest
             'nombre.max' => 'El nombre no puede superar 60 caracteres.',
             'dni.required' => 'El DNI es obligatorio.',
             'dni.string' => 'El DNI debe ser texto.',
-            'dni.size' => 'El DNI debe tener 8 caracteres.',
+            'dni.regex' => 'El DNI debe contener exactamente 8 dígitos.',
             'dni.unique' => 'Este DNI ya está registrado.',
             'email.email' => 'El email no tiene un formato válido.',
             'email.max' => 'El email no puede superar 100 caracteres.',
