@@ -34,30 +34,34 @@ class Usuario_ProgramaestudioController extends Controller
             'programas.*.acceso' => ['required', 'boolean'],
         ]);
 
-        $usuario = Usuario::findOrFail($request->id_usuario);
-        $idsRecibidos = [];
+        DB::transaction(function () use ($request) {
+            $usuario = Usuario::findOrFail($request->id_usuario);
+            $idsRecibidos = [];
 
-        foreach ($request->programas as $programa) {
-            $idsRecibidos[] = (int) $programa['id_programa_estudio'];
+            foreach ($request->programas as $programa) {
+                $idPrograma = (int) $programa['id_programa_estudio'];
+                $idsRecibidos[] = $idPrograma;
 
-            $asignacion = Usuario_Programaestudio::withTrashed()->firstOrNew(
-                [
+                $asignacion = Usuario_Programaestudio::withTrashed()->firstOrNew([
                     'idUsuario' => $usuario->idUsuario,
-                    'idProgramaEstudio' => (int) $programa['id_programa_estudio'],
-                ]
-            );
-            $asignacion->acceso = (bool) $programa['acceso'];
+                    'idProgramaEstudio' => $idPrograma,
+                ]);
+                $asignacion->acceso = (bool) $programa['acceso'];
 
-            if ($asignacion->exists && $asignacion->trashed()) {
-                $asignacion->restore();
-            } else {
-                $asignacion->save();
+                if ($asignacion->exists && $asignacion->trashed()) {
+                    $asignacion->restore();
+                } else {
+                    $asignacion->save();
+                }
             }
-        }
 
-        Usuario_Programaestudio::where('idUsuario', $usuario->idUsuario)
-            ->when(!empty($idsRecibidos), fn ($query) => $query->whereNotIn('idProgramaEstudio', $idsRecibidos), fn ($query) => $query)
-            ->delete();
+            Usuario_Programaestudio::where('idUsuario', $usuario->idUsuario)
+                ->when(
+                    !empty($idsRecibidos),
+                    fn ($query) => $query->whereNotIn('idProgramaEstudio', $idsRecibidos)
+                )
+                ->delete();
+        });
 
         return response()->json(['men' => 'Programas actualizados con éxito.']);
     }
