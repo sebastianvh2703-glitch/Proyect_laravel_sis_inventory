@@ -17,14 +17,14 @@ class UpdateInventarioRequest extends FormRequest
         $id = $this->input('idInventario', $this->input('id_inventario', $this->input('id')));
 
         return [
-            'idProgramaEstudio' => ['required', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
-            'idSala' => ['required', 'integer', 'exists:salas,idSala'],
+            'idProgramaEstudio' => ['required', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where(fn ($query) => $query->where('st_registro', true))],
+            'idSala' => ['required', 'integer', Rule::exists('salas', 'idSala')->where(fn ($query) => $query->where('st_registro', true))],
             'serie' => ['required', 'string', 'regex:/^\d{4}-(I|II)$/'],
             'numero' => ['required', 'string', 'size:8', 'regex:/^[0-9]+$/', Rule::unique('inventarios', 'numero')->ignore($id, 'idInventario')->where(fn ($query) => $query->where('serie', strtoupper(trim($this->serie))))],
             'inventarioDRELM' => ['nullable', 'boolean'],
-            'idCoordinadorArea' => ['required', 'integer', 'exists:personales,idPersonal'],
-            'idAsistenteAreaT1' => ['required', 'integer', 'exists:personales,idPersonal'],
-            'idAsistenteAreaT2' => ['nullable', 'integer', 'exists:personales,idPersonal', 'different:idAsistenteAreaT1'],
+            'idCoordinadorArea' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true))],
+            'idAsistenteAreaT1' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true))],
+            'idAsistenteAreaT2' => ['nullable', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), 'different:idAsistenteAreaT1'],
             'fechaEntrega' => ['nullable', 'date'],
             'observacion' => ['nullable', 'string', 'max:500'],
             'st_inventario' => ['required', 'string', 'in:ABIERTO,CERRADO,ANULADO'],
