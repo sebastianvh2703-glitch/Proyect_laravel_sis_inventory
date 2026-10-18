@@ -77,6 +77,7 @@
         window.urlListarSalas = "{{ route('reporte.salas') }}";
         window.urlListarInventarios = "{{ route('reporte.inventarios') }}";
         window.urlExportarExcel = "{{ route('reporte.excel') }}";
+        window.urlImprimirReporte = "{{ route('reporte.imprimir') }}";
     </script>
     <script src="{{ asset('js/modulos/reporte.js') }}"></script>
 @endpush

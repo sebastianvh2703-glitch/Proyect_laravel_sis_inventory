@@ -37,6 +37,7 @@
 
 @push('scripts')
     <script>
+        window.puedeEditar = @json(\App\Helpers\Permisos::puedeEditar());
         window.urlListar = "{{ route('sala.lista') }}";
         window.urlAgregar = "{{ route('sala.agregar') }}";
         window.urlObtenerId = "{{ route('obtener.sala') }}";

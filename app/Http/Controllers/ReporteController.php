@@ -2,12 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Detalle_Inventario;
+use App\Models\Institucion;
 use App\Models\Inventario;
 use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use App\Models\Usuario;
 use App\Models\Usuario_Programaestudio;
 use Illuminate\Http\Request;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Color;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ReporteController extends Controller
 {
@@ -90,10 +98,12 @@ class ReporteController extends Controller
             'coordinadorArea',
             'asistenteAreaT1',
             'asistenteAreaT2',
-        ])->where('st_registro', true);
+        ])->where('st_registro', true)
+            ->whereNotIn('st_inventario', ['ANULADO']);
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
         $idSala = $request->input('id_sala', $request->input('idSala'));
+        $idInventario = $request->input('id_inventario', $request->input('idInventario'));
 
         if ($idPrograma !== null && $idPrograma !== '') {
             $query->where('idProgramaEstudio', $idPrograma);
@@ -101,6 +111,10 @@ class ReporteController extends Controller
 
         if ($idSala !== null && $idSala !== '') {
             $query->where('idSala', $idSala);
+        }
+
+        if ($idInventario !== null && $idInventario !== '') {
+            $query->where('idInventario', $idInventario);
         }
 
         $usuario = $this->usuarioAutorizado();
@@ -120,34 +134,255 @@ class ReporteController extends Controller
     {
         $inventarios = $this->listarInventarios($request)->getData(true)['listar'] ?? [];
 
-        $csv = "Programa,Sala,Correlativo,Fecha de entrega,Estado,Coordinador,Asistente T1,Observación\n";
-
-        foreach ($inventarios as $inventario) {
-            $csv .= implode(',', [
-                $this->escaparCsv($inventario['programaEstudio']['nombre'] ?? '—'),
-                $this->escaparCsv($inventario['sala']['nombre'] ?? '—'),
-                $this->escaparCsv(($inventario['serie'] ?? '') . '-' . ($inventario['numero'] ?? '')),
-                $this->escaparCsv($inventario['fechaEntrega'] ?? '—'),
-                $this->escaparCsv($inventario['st_inventario'] ?? '—'),
-                $this->escaparCsv(trim(($inventario['coordinadorArea']['nombre'] ?? '') . ' ' . ($inventario['coordinadorArea']['apellido'] ?? ''))),
-                $this->escaparCsv(trim(($inventario['asistenteAreaT1']['nombre'] ?? '') . ' ' . ($inventario['asistenteAreaT1']['apellido'] ?? ''))),
-                $this->escaparCsv($inventario['observacion'] ?? ''),
-            ]) . "\n";
+        if (($request->input('id_inventario', $request->input('idInventario'))) !== null && ($request->input('id_inventario', $request->input('idInventario'))) !== '') {
+            $inventarios = array_values(array_filter($inventarios, function ($inventario) use ($request) {
+                return (int) ($inventario['idInventario'] ?? 0) === (int) $request->input('id_inventario', $request->input('idInventario'));
+            }));
         }
 
-        return response($csv)
-            ->header('Content-Type', 'application/vnd.ms-excel; charset=utf-8')
-            ->header('Content-Disposition', 'attachment; filename="reporte-inventarios.xls"');
+        if (empty($inventarios)) {
+            return response()->json(['men' => 'No hay inventarios para exportar.'], 404);
+        }
+
+        $inventario = $inventarios[0];
+        $idInventario = (int) ($inventario['idInventario'] ?? 0);
+        $detalles = Detalle_Inventario::with(['grupo', 'tipo', 'marca', 'modelo', 'estado'])
+            ->where('idInventario', $idInventario)
+            ->where('st_registro', true)
+            ->orderBy('idInventarioDetalle')
+            ->get();
+
+        $sheet = $this->generarLibroInventario($inventario, $detalles);
+
+        $writer = new Xlsx($sheet);
+        $tempFile = tempnam(sys_get_temp_dir(), 'inventario_');
+        $writer->save($tempFile);
+        $contenido = file_get_contents($tempFile);
+        unlink($tempFile);
+
+        return response($contenido, 200)
+            ->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->header('Content-Disposition', 'attachment; filename="' . $this->nombreArchivoInventario($inventarios) . '"');
     }
 
-    protected function escaparCsv($valor): string
+    public function imprimirReporte(Request $request)
     {
-        $valor = (string) $valor;
+        $inventarios = $this->listarInventarios($request)->getData(true)['listar'] ?? [];
+        $idInventario = $request->input('id_inventario', $request->input('idInventario'));
 
-        if (str_contains($valor, ',') || str_contains($valor, '"') || str_contains($valor, "\n")) {
-            $valor = '"' . str_replace('"', '""', $valor) . '"';
+        if ($idInventario !== null && $idInventario !== '') {
+            $inventarios = array_values(array_filter($inventarios, function ($inventario) use ($idInventario) {
+                return (int) ($inventario['idInventario'] ?? 0) === (int) $idInventario;
+            }));
         }
 
-        return $valor;
+        $inventarioSeleccionado = $inventarios[0] ?? null;
+        $detalles = collect();
+
+        if ($inventarioSeleccionado) {
+            $detalles = Detalle_Inventario::with(['grupo', 'tipo', 'marca', 'modelo', 'estado'])
+                ->where('idInventario', $inventarioSeleccionado['idInventario'])
+                ->where('st_registro', true)
+                ->orderBy('idInventarioDetalle')
+                ->get();
+        }
+
+        return view('reportes.imprimir', [
+            'inventarios' => $inventarios,
+            'inventarioSeleccionado' => $inventarioSeleccionado,
+            'detalles' => $detalles,
+        ]);
+    }
+
+    protected function generarLibroInventario(array $inventario, $detalles): Spreadsheet
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $widths = [
+            'A' => 7.14,
+            'B' => 4,
+            'C' => 10.86,
+            'D' => 9.14,
+            'E' => 10.86,
+            'F' => 10.43,
+            'G' => 23,
+            'H' => 17.14,
+            'I' => 15,
+            'J' => 24.57,
+            'K' => 9,
+            'L' => 32,
+        ];
+
+        foreach ($widths as $columna => $ancho) {
+            $sheet->getColumnDimension($columna)->setWidth($ancho);
+        }
+
+        $institucion = Institucion::query()->first();
+        $nombreInstitucion = $institucion?->nombre ?? 'INSTITUCIÓN';
+        $nombreSala = $inventario['sala']['nombre'] ?? 'SALA';
+        $programa = $inventario['programaEstudio']['nombre'] ?? 'PROGRAMA';
+        $coordinador = $this->nombreCompleto($inventario['coordinadorArea'] ?? null);
+        $responsableEntrega = $this->nombreCompleto($inventario['asistenteAreaT1'] ?? null);
+        $fechaEntrega = $inventario['fechaEntrega'] ?? now()->toDateString();
+
+        $sheet->mergeCells('B2:E5');
+        $sheet->mergeCells('G2:L5');
+        $sheet->setCellValue('B2', $nombreInstitucion);
+        $sheet->setCellValue('G2', 'INVENTARIO DE ' . strtoupper($nombreSala));
+        $sheet->getStyle('B2:E5')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 12],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getStyle('G2:L5')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 16],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+
+        $sheet->setCellValue('B8', 'Docente responsable');
+        $sheet->setCellValue('D8', 'Cargo');
+        $sheet->setCellValue('E8', 'Coordinador de área');
+        $sheet->mergeCells('E8:H8');
+        $sheet->setCellValue('E8', $coordinador);
+        $sheet->setCellValue('J8', 'Cargo');
+        $sheet->mergeCells('J8:L8');
+        $sheet->setCellValue('J8', 'Responsable entrega');
+
+        $sheet->setCellValue('B10', 'Responsable entrega');
+        $sheet->setCellValue('D10', 'Cargo');
+        $sheet->mergeCells('E10:H10');
+        $sheet->setCellValue('E10', $responsableEntrega);
+        $sheet->setCellValue('J10', 'Fecha de entrega');
+        $sheet->mergeCells('K10:L10');
+        $sheet->setCellValue('K10', $fechaEntrega);
+
+        $sheet->setCellValue('B12', 'Sala');
+        $sheet->mergeCells('C12:D12');
+        $sheet->setCellValue('C12', $nombreSala);
+        $sheet->setCellValue('F12', 'Programa');
+        $sheet->mergeCells('G12:L12');
+        $sheet->setCellValue('G12', $programa);
+
+        if (!empty($inventario['observacion'] ?? '')) {
+            $sheet->mergeCells('B13:L13');
+            $sheet->setCellValue('B13', 'Observación: ' . $inventario['observacion']);
+            $sheet->getStyle('B13:L13')->applyFromArray([
+                'font' => ['italic' => true, 'size' => 9],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFF5F5F5']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+        }
+
+        $cabecera = ['N°', 'CBI', 'DESCRIPCIÓN', 'MARCA', 'MODELO', 'SERIE/MEDIDA', 'ESTADO', 'OTRAS ESPECIFICACIONES'];
+        $filaCabecera = 14;
+        foreach ($cabecera as $indice => $titulo) {
+            $columna = chr(65 + $indice);
+            $sheet->setCellValue($columna . $filaCabecera, $titulo);
+            $sheet->getStyle($columna . $filaCabecera)->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['argb' => Color::COLOR_BLACK]],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFC0C0C0']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+        }
+
+        $fila = $filaCabecera + 1;
+        $agrupado = $detalles->groupBy(fn ($detalle) => $detalle->nombreGrupo ?: 'OTROS BIENES');
+
+        foreach ($agrupado as $grupo => $items) {
+            if ($grupo !== 'OTROS BIENES') {
+                $sheet->mergeCells('G' . $fila . ':J' . $fila);
+                $sheet->setCellValue('G' . $fila, strtoupper($grupo));
+                $sheet->getStyle('G' . $fila . ':J' . $fila)->applyFromArray([
+                    'font' => ['bold' => true],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFFBD4B4']],
+                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+                ]);
+                $fila++;
+            }
+
+            foreach ($items as $indice => $detalle) {
+                $sheet->setCellValue('A' . $fila, $indice + 1);
+                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi));
+                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion));
+                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca));
+                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo));
+                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida));
+                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado));
+                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones));
+                $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
+                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+                    'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                ]);
+                $fila++;
+            }
+        }
+
+        if ($agrupado->has('OTROS BIENES')) {
+            $sheet->mergeCells('G' . $fila . ':J' . $fila);
+            $sheet->setCellValue('G' . $fila, 'OTROS BIENES');
+            $sheet->getStyle('G' . $fila . ':J' . $fila)->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFFBD4B4']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            $fila++;
+
+            foreach ($agrupado['OTROS BIENES'] as $indice => $detalle) {
+                $sheet->setCellValue('A' . $fila, $indice + 1);
+                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi));
+                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion));
+                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca));
+                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo));
+                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida));
+                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado));
+                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones));
+                $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
+                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+                    'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                ]);
+                $fila++;
+            }
+        }
+
+        $sheet->getStyle('A1:L' . $sheet->getHighestRow())->applyFromArray([
+            'font' => ['name' => 'Arial', 'size' => 10],
+        ]);
+
+        return $spreadsheet;
+    }
+
+    protected function valorReporte($valor): string
+    {
+        if ($valor === null || $valor === '') {
+            return 'S/M';
+        }
+
+        $valor = trim((string) $valor);
+
+        return $valor === '' ? 'S/M' : $valor;
+    }
+
+    protected function nombreCompleto(?array $persona): string
+    {
+        if (!$persona) {
+            return 'S/M';
+        }
+
+        $nombre = trim((string) ($persona['nombre'] ?? ''));
+        $apellido = trim((string) ($persona['apellido'] ?? ''));
+        $valor = trim($nombre . ' ' . $apellido);
+
+        return $valor === '' ? 'S/M' : $valor;
+    }
+
+    protected function nombreArchivoInventario(array $inventarios): string
+    {
+        $inventario = $inventarios[0] ?? null;
+        $sala = $inventario['sala']['nombre'] ?? 'inventario';
+        $numero = $inventario['numero'] ?? '00000000';
+        $fecha = $inventario['fechaEntrega'] ?? now()->toDateString();
+
+        return sprintf('Inventario_%s_%s_%s.xlsx', preg_replace('/[^A-Za-z0-9]+/', '_', $sala), str_replace('-', '', $fecha), $numero);
     }
 }

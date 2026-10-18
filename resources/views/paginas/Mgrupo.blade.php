@@ -32,10 +32,12 @@
 
 @section('modales')
     @include('modales.modalGrupo')
+    @include('modales.modalGrupoDetalle')
 @endsection
 
 @push('scripts')
     <script>
+        window.puedeEditar = @json(\App\Helpers\Permisos::puedeEditar());
         window.urlListar = "{{ route('grupo.lista') }}";
         window.urlAgregar = "{{ route('grupo.agregar') }}";
         window.urlObtenerId = "{{ route('obtener.grupo') }}";

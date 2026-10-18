@@ -1,5 +1,21 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
     const modalTipo = new bootstrap.Modal(document.getElementById('agregarTipo'));
+    const btnNuevoTipo = document.querySelector('[data-bs-target="#agregarTipo"]');
+
+    if (btnNuevoTipo) {
+        btnNuevoTipo.style.display = puedeEditar ? '' : 'none';
+    }
+
+    if (!puedeEditar) {
+        const modalEl = document.getElementById('agregarTipo');
+        if (modalEl) {
+            modalEl.addEventListener('show.bs.modal', function (event) {
+                event.preventDefault();
+                mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            });
+        }
+    }
     const table = $('#dtTipo').DataTable({
         paging: true,
         searching: true,
@@ -14,6 +30,10 @@ $(document).ready(function () {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idTipo', orderable: false, render: function (id) {
+                if (!puedeEditar) {
+                    return '<span class="text-muted small">Solo lectura</span>';
+                }
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
@@ -36,6 +56,11 @@ $(document).ready(function () {
     }
 
     $('#frmTipo').on('submit', function (e) {
+        if (!puedeEditar) {
+            mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            return;
+        }
+
         e.preventDefault();
         const id = $('#idTipo').val();
         const nombre = $('#nombreTipo').val().trim();
@@ -67,6 +92,10 @@ $(document).ready(function () {
     });
 
     $('#dtTipo tbody').on('click', '.btnEditar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_tipo: id }, function (response) {
             $('#idTipo').val(response.tipo.idTipo);
@@ -77,6 +106,10 @@ $(document).ready(function () {
     });
 
     $('#dtTipo tbody').on('click', '.btnEliminar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         Mconfirmar('Eliminar tipo', '¿Deseas desactivar este tipo?', function () {
             $.ajax({

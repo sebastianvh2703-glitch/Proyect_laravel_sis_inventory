@@ -89,6 +89,215 @@ class DetalleInventarioFlowTest extends TestCase
             ->assertJsonPath('message', 'No se puede cerrar un inventario sin bienes registrados.');
     }
 
+    public function test_al_crear_un_inventario_se_copia_los_bienes_de_la_sala_al_detalle(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678903',
+            'nombre' => 'Institución bienes de sala',
+            'direccion' => 'Av. Snapshot 123',
+            'telefono' => '987654329',
+            'email' => 'snapshot@test.com',
+        ]);
+
+        $coordinador = Personal::create([
+            'apellido' => 'Rojas',
+            'nombre' => 'Marta',
+            'dni' => '33445566',
+            'email' => 'marta@test.com',
+            'telefono' => '999111225',
+            'direccion' => 'Jr. Prueba 12',
+        ]);
+
+        $asistente = Personal::create([
+            'apellido' => 'Lima',
+            'nombre' => 'Pedro',
+            'dni' => '44556677',
+            'email' => 'pedro@test.com',
+            'telefono' => '999333447',
+            'direccion' => 'Jr. Prueba 13',
+        ]);
+
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa snapshot',
+            'descripcion' => 'Programa de prueba snapshot',
+            'observacion' => 'Ejemplo snapshot',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+        ]);
+
+        $sala = Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala snapshot',
+            'ubicacion' => 'Piso 5',
+            'observacion' => 'Sala de snapshot',
+        ]);
+
+        $tipo = Tipo::create([
+            'nombre' => 'Equipo',
+            'st_registro' => true,
+        ]);
+
+        $estado = Estado::create([
+            'nombre' => 'Bueno',
+            'st_registro' => true,
+        ]);
+
+        $grupo = Grupo::create([
+            'idSala' => $sala->idSala,
+            'nombre' => 'Grupo snapshot',
+            'observacion' => 'Grupo de prueba',
+            'st_registro' => true,
+        ]);
+
+        $marca = Marca::create([
+            'nombre' => 'Marca snapshot',
+            'st_registro' => true,
+        ]);
+
+        $modelo = Modelo::create([
+            'idMarca' => $marca->idMarca,
+            'nombre' => 'Modelo snapshot',
+            'st_registro' => true,
+        ]);
+
+        $bien1 = Bien::create([
+            'idSala' => $sala->idSala,
+            'idGrupo' => $grupo->idGrupo,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'idMarca' => $marca->idMarca,
+            'idModelo' => $modelo->idModelo,
+            'cbi' => 'CBI-001',
+            'descripcion' => 'Monitor principal',
+            'serieMedida' => 'LED-21',
+            'otrasEspecificaciones' => 'Pantalla 21',
+            'st_registro' => true,
+        ]);
+
+        $bien2 = Bien::create([
+            'idSala' => $sala->idSala,
+            'idGrupo' => $grupo->idGrupo,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'idMarca' => $marca->idMarca,
+            'idModelo' => $modelo->idModelo,
+            'cbi' => 'CBI-002',
+            'descripcion' => 'Teclado',
+            'serieMedida' => 'KB-01',
+            'otrasEspecificaciones' => 'USB',
+            'st_registro' => true,
+        ]);
+
+        $response = $this->withSession(['usuario' => 'admin'])
+            ->postJson('/inventario/agregar', [
+                'idProgramaEstudio' => $programa->idProgramaEstudio,
+                'idSala' => $sala->idSala,
+                'serie' => '2026-I',
+                'numero' => '00000001',
+                'inventarioDRELM' => false,
+                'idCoordinadorArea' => $coordinador->idPersonal,
+                'idAsistenteAreaT1' => $asistente->idPersonal,
+                'fechaEntrega' => '2026-10-17',
+                'observacion' => 'Inventario snapshot',
+                'st_inventario' => 'ABIERTO',
+            ]);
+
+        $response->assertOk();
+
+        $inventario = 
+            \App\Models\Inventario::where('idSala', $sala->idSala)
+                ->where('observacion', 'Inventario snapshot')
+                ->firstOrFail();
+
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'idBien' => $bien1->idBien,
+            'cbi' => 'CBI-001',
+        ]);
+
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'idBien' => $bien2->idBien,
+            'cbi' => 'CBI-002',
+        ]);
+    }
+
+    public function test_no_permite_dos_inventarios_abiertos_en_la_misma_sala(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678909',
+            'nombre' => 'Institución inventarios abiertos',
+            'direccion' => 'Av. Inventario 123',
+            'telefono' => '987654326',
+            'email' => 'inventarioabierto@test.com',
+        ]);
+
+        $coordinador = Personal::create([
+            'apellido' => 'Soto',
+            'nombre' => 'Carla',
+            'dni' => '11223344',
+            'email' => 'carla@test.com',
+            'telefono' => '999111224',
+            'direccion' => 'Jr. Prueba 10',
+        ]);
+
+        $asistente = Personal::create([
+            'apellido' => 'Vera',
+            'nombre' => 'Oscar',
+            'dni' => '22334455',
+            'email' => 'oscar@test.com',
+            'telefono' => '999333446',
+            'direccion' => 'Jr. Prueba 11',
+        ]);
+
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa inventario abierto',
+            'descripcion' => 'Programa de prueba',
+            'observacion' => 'Ejemplo',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+        ]);
+
+        $sala = Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala inventario abierto',
+            'ubicacion' => 'Piso 4',
+            'observacion' => 'Sala de prueba',
+        ]);
+
+        Inventario::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idSala' => $sala->idSala,
+            'serie' => '2026-I',
+            'numero' => '00000001',
+            'inventarioDRELM' => false,
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+            'fechaEntrega' => '2026-10-15',
+            'observacion' => 'Inventario activo',
+            'st_inventario' => 'ABIERTO',
+            'st_registro' => true,
+        ]);
+
+        $this->withSession(['usuario' => 'admin'])
+            ->postJson('/inventario/agregar', [
+                'idProgramaEstudio' => $programa->idProgramaEstudio,
+                'idSala' => $sala->idSala,
+                'serie' => '2026-I',
+                'numero' => '00000002',
+                'inventarioDRELM' => false,
+                'idCoordinadorArea' => $coordinador->idPersonal,
+                'idAsistenteAreaT1' => $asistente->idPersonal,
+                'fechaEntrega' => '2026-10-16',
+                'observacion' => 'Segundo inventario abierto',
+                'st_inventario' => 'ABIERTO',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Ya existe un inventario abierto en esta sala.');
+    }
+
     public function test_se_puede_asignar_programas_a_un_usuario(): void
     {
         $rol = Rol::create([

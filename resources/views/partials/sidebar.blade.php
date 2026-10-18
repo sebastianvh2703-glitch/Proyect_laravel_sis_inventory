@@ -7,7 +7,7 @@
     $esCoordinador = Permisos::esCoordinador();
     $esAsistente = Permisos::esAsistente();
     $esConsulta = Permisos::esConsulta();
-    $mostrarAdministracion = ! $esConsulta;
+    $mostrarAdministracion = $esAdmin || $esCoordinador || $esAsistente || $esConsulta;
     $soloCatalogos = $esAsistente && ! $esAdmin && ! $esCoordinador;
 @endphp
 
@@ -78,7 +78,7 @@
                     <span>Catálogos</span>
                 </a>
 
-                @if (! $esAsistente)
+                @if (! $esAsistente && ! $esConsulta)
                     <a href="{{ route('personal.index') }}" class="{{ $navItemClass('personal.index') }}" title="Personal">
                         <i class="fa-solid fa-user-tie"></i>
                         <span>Personal</span>

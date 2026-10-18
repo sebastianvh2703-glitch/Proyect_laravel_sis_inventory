@@ -1,5 +1,21 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
     const modalSala = new bootstrap.Modal(document.getElementById('agregarSala'));
+    const btnNuevaSala = document.querySelector('[data-bs-target="#agregarSala"]');
+
+    if (btnNuevaSala) {
+        btnNuevaSala.style.display = puedeEditar ? '' : 'none';
+    }
+
+    if (!puedeEditar) {
+        const modalEl = document.getElementById('agregarSala');
+        if (modalEl) {
+            modalEl.addEventListener('show.bs.modal', function (event) {
+                event.preventDefault();
+                mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            });
+        }
+    }
     const table = $('#dtSala').DataTable({
         paging: true,
         searching: true,
@@ -10,15 +26,19 @@ $(document).ready(function () {
         columns: [
             { data: 'idSala' },
             { data: 'programaEstudio', render: function (data, type, row) {
-                const programa = data?.nombre || row?.programaEstudio?.nombre || row?.programa_estudio?.nombre || row?.programaEstudioNombre || '—';
+                const programa = data?.nombre || row?.programaEstudio?.nombre || row?.programa_estudio?.nombre || row?.programaEstudioNombre || 'S/M';
                 return programa;
             } },
             { data: 'nombre' },
-            { data: 'ubicacion', render: function (data) { return data || '—'; } },
+            { data: 'ubicacion', render: function (data) { return data || 'S/M'; } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idSala', orderable: false, render: function (id) {
+                if (!puedeEditar) {
+                    return '<span class="text-muted small">Solo lectura</span>';
+                }
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
@@ -54,6 +74,11 @@ $(document).ready(function () {
     }
 
     $('#frmSala').on('submit', function (e) {
+        if (!puedeEditar) {
+            mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            return;
+        }
+
         e.preventDefault();
         const id = $('#idSala').val();
         const idProgramaEstudio = $('#idProgramaEstudioSala').val();
@@ -88,6 +113,10 @@ $(document).ready(function () {
     });
 
     $('#dtSala tbody').on('click', '.btnEditar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_sala: id }, function (response) {
             const sala = response.sala;
@@ -102,6 +131,10 @@ $(document).ready(function () {
     });
 
     $('#dtSala tbody').on('click', '.btnEliminar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         Mconfirmar('Eliminar sala', '¿Deseas desactivar esta sala?', function () {
             $.ajax({

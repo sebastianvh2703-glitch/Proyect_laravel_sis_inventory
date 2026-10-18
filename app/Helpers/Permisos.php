@@ -25,7 +25,7 @@ class Permisos
 
     public static function rolActual(): string
     {
-        $rol = session('rol', session('nomRol', ''));
+        $rol = session('rol', session('nomRol', session('nombreRol', '')));
 
         return self::normalizarRol((string) $rol);
     }

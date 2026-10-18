@@ -1,5 +1,21 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
     const modalRol = new bootstrap.Modal(document.getElementById('agregarRol'));
+    const btnNuevoRol = document.querySelector('[data-bs-target="#agregarRol"]');
+
+    if (btnNuevoRol) {
+        btnNuevoRol.style.display = puedeEditar ? '' : 'none';
+    }
+
+    if (!puedeEditar) {
+        const modalEl = document.getElementById('agregarRol');
+        if (modalEl) {
+            modalEl.addEventListener('show.bs.modal', function (event) {
+                event.preventDefault();
+                mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            });
+        }
+    }
     const table = $('#dtRol').DataTable({
         paging: true,
         searching: true,
@@ -11,12 +27,16 @@ $(document).ready(function () {
             { data: 'idRol' },
             { data: 'nombreRol' },
             { data: 'descripcion', render: function (data) {
-                return data || '—';
+                return data || 'S/M';
             } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idRol', orderable: false, render: function (id) {
+                if (!puedeEditar) {
+                    return '<span class="text-muted small">Solo lectura</span>';
+                }
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
@@ -40,6 +60,11 @@ $(document).ready(function () {
     }
 
     $('#frmRol').on('submit', function (e) {
+        if (!puedeEditar) {
+            mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            return;
+        }
+
         e.preventDefault();
         const id = $('#idRol').val();
         const nombreRol = $('#nombreRol').val().trim();
@@ -72,6 +97,10 @@ $(document).ready(function () {
     });
 
     $('#dtRol tbody').on('click', '.btnEditar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_rol: id }, function (response) {
             const rol = response.rol;
@@ -84,6 +113,10 @@ $(document).ready(function () {
     });
 
     $('#dtRol tbody').on('click', '.btnEliminar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         Mconfirmar('Eliminar rol', '¿Deseas desactivar este rol?', function () {
             $.ajax({

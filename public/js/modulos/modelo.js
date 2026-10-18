@@ -1,5 +1,21 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
     const modalModelo = new bootstrap.Modal(document.getElementById('agregarModelo'));
+    const btnNuevoModelo = document.querySelector('[data-bs-target="#agregarModelo"]');
+
+    if (btnNuevoModelo) {
+        btnNuevoModelo.style.display = puedeEditar ? '' : 'none';
+    }
+
+    if (!puedeEditar) {
+        const modalEl = document.getElementById('agregarModelo');
+        if (modalEl) {
+            modalEl.addEventListener('show.bs.modal', function (event) {
+                event.preventDefault();
+                mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            });
+        }
+    }
     const table = $('#dtModelo').DataTable({
         paging: true,
         searching: true,
@@ -10,13 +26,17 @@ $(document).ready(function () {
         columns: [
             { data: 'idModelo' },
             { data: 'marca.nombre', render: function (data) {
-                return data || '—';
+                return data || 'S/M';
             } },
             { data: 'nombre' },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idModelo', orderable: false, render: function (id) {
+                if (!puedeEditar) {
+                    return '<span class="text-muted small">Solo lectura</span>';
+                }
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
@@ -50,6 +70,11 @@ $(document).ready(function () {
     }
 
     $('#frmModelo').on('submit', function (e) {
+        if (!puedeEditar) {
+            mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            return;
+        }
+
         e.preventDefault();
         const id = $('#idModelo').val();
         const idMarca = $('#idMarcaModelo').val();
@@ -87,6 +112,10 @@ $(document).ready(function () {
     });
 
     $('#dtModelo tbody').on('click', '.btnEditar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_modelo: id }, function (response) {
             const modelo = response.modelo;
@@ -99,6 +128,10 @@ $(document).ready(function () {
     });
 
     $('#dtModelo tbody').on('click', '.btnEliminar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         Mconfirmar('Eliminar modelo', '¿Deseas desactivar este modelo?', function () {
             $.ajax({

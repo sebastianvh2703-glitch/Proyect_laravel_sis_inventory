@@ -39,7 +39,7 @@ class BienController extends Controller
 
     public function obtenerBienPorId(Request $request)
     {
-        $bien = Bien::findOrFail($request->id_bien);
+        $bien = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo'])->findOrFail($request->id_bien);
         return response()->json(['bien' => $bien]);
     }
 

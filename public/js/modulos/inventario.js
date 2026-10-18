@@ -2,6 +2,7 @@ $(document).ready(function () {
     const modalInventario = new bootstrap.Modal(document.getElementById('agregarInventario'));
     const modalDetalleInventario = new bootstrap.Modal(document.getElementById('detalleInventario'));
     const filterEstado = $('#filtroEstadoInventario');
+    const puedeEditar = !!window.puedeEditar;
 
     function estadoBadge(estado) {
         const value = estado || 'ABIERTO';
@@ -58,7 +59,7 @@ $(document).ready(function () {
     function formatearFechaLista(fecha) {
         const valor = parsearFecha(fecha);
         if (!valor) {
-            return '—';
+            return 'S/M';
         }
 
         return valor.toLocaleDateString('es-PE');
@@ -73,13 +74,18 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idInventario' },
-            { data: 'programa_estudio.nombre', render: function (data) { return data || '—'; } },
-            { data: 'sala.nombre', render: function (data) { return data || '—'; } },
-            { data: 'serie', render: function (data, type, row) { return `${data || ''}-${row.numero || ''}`; } },
-            { data: 'coordinador_area', render: function (data) { return data ? `${data.nombre} ${data.apellido}`.trim() : '—'; } },
+            { data: 'programaEstudio.nombre', render: function (data) { return data || 'S/M'; } },
+            { data: 'sala.nombre', render: function (data) { return data || 'S/M'; } },
+            { data: 'serie', render: function (data, type, row) { return `${data || 'S/M'}-${row.numero || 'S/M'}`; } },
+            { data: 'coordinadorArea', render: function (data) { return data ? `${data.nombre} ${data.apellido}`.trim() : 'S/M'; } },
             { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
             { data: 'st_inventario', render: function (data) { return estadoBadge(data); } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
+                const btnDetalle = `<button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="${id}" title="Detalle"><i class="bi bi-list-ul"></i></button>`;
+                if (!puedeEditar) {
+                    return `<div class="d-flex justify-content-center gap-2 flex-wrap">${btnDetalle}</div>`;
+                }
+
                 const btnEstado = row.st_inventario === 'CERRADO'
                     ? `<button type="button" class="btn btn-sm btn-outline-success btnReabrir" data-id="${id}" title="Reabrir"><i class="bi bi-arrow-counterclockwise"></i></button>`
                     : `<button type="button" class="btn btn-sm btn-outline-primary btnCerrar" data-id="${id}" title="Cerrar"><i class="bi bi-check2-circle"></i></button>`;
@@ -90,7 +96,7 @@ $(document).ready(function () {
 
                 return `
                     <div class="d-flex justify-content-center gap-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="${id}" title="Detalle"><i class="bi bi-list-ul"></i></button>
+                        ${btnDetalle}
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar"><i class="bi bi-pencil"></i></button>
                         ${btnEstado}
                         ${btnAnular}
@@ -159,8 +165,13 @@ $(document).ready(function () {
         });
     }
 
-    function llenarSelectPersonales() {
-        return $.get(window.urlListarPersonales, function (response) {
+    function llenarSelectPersonales(idProgramaEstudio) {
+        const params = {};
+        if (idProgramaEstudio) {
+            params.id_programa_estudio = idProgramaEstudio;
+        }
+
+        return $.get(window.urlListarPersonalesInventario, params, function (response) {
             const personal = response.listar || [];
             poblarSelect('#idCoordinadorAreaInventario', personal, 'idPersonal', 'nombre', 'Seleccione un coordinador');
             poblarSelect('#idAsistenteAreaT1Inventario', personal, 'idPersonal', 'nombre', 'Seleccione un asistente T1');
@@ -219,14 +230,14 @@ $(document).ready(function () {
 
             const correlativo = [inventario.serie, inventario.numero].filter(Boolean).join('-') || 'Sin correlativo';
             $('#detalleInventarioTitulo').text('Acta ' + correlativo);
-            $('#detalleInventarioSala').text(inventario.sala?.nombre || '—');
-            $('#detalleInventarioCoordinador').text(inventario.coordinador_area ? `${inventario.coordinador_area.nombre || ''} ${inventario.coordinador_area.apellido || ''}`.trim() : '—');
+            $('#detalleInventarioSala').text(inventario.sala?.nombre || 'S/M');
+            $('#detalleInventarioCoordinador').text(inventario.coordinadorArea ? `${inventario.coordinadorArea.nombre || ''} ${inventario.coordinadorArea.apellido || ''}`.trim() || 'S/M' : 'S/M');
 
             const asistentes = [
-                inventario.asistente_area_t1 ? `${inventario.asistente_area_t1.nombre || ''} ${inventario.asistente_area_t1.apellido || ''}`.trim() : '',
-                inventario.asistente_area_t2 ? `${inventario.asistente_area_t2.nombre || ''} ${inventario.asistente_area_t2.apellido || ''}`.trim() : ''
+                inventario.asistenteAreaT1 ? `${inventario.asistenteAreaT1.nombre || ''} ${inventario.asistenteAreaT1.apellido || ''}`.trim() : '',
+                inventario.asistenteAreaT2 ? `${inventario.asistenteAreaT2.nombre || ''} ${inventario.asistenteAreaT2.apellido || ''}`.trim() : ''
             ].filter(Boolean);
-            $('#detalleInventarioAsistentes').text(asistentes.join(' / ') || '—');
+            $('#detalleInventarioAsistentes').text(asistentes.join(' / ') || 'S/M');
             $('#detalleInventarioFechaEntrega').text(formatearFechaLista(inventario.fechaEntrega));
             $('#detalleInventarioEstado').html(estadoBadge(inventario.st_inventario || 'ABIERTO'));
 
@@ -241,8 +252,8 @@ $(document).ready(function () {
                 }
 
                 bienes.forEach(function (bien) {
-                    const marcaModelo = [bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || '—';
-                    const estado = bien.estado?.nombre || '—';
+                    const marcaModelo = [bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || 'S/M';
+                    const estado = bien.estado?.nombre || 'S/M';
                     const estadoBadgeHtml = estado === 'Bueno'
                         ? '<span class="badge bg-success-subtle text-success">Bueno</span>'
                         : estado === 'Malo'
@@ -251,8 +262,8 @@ $(document).ready(function () {
 
                     const fila = `
                         <tr>
-                            <td>${bien.cbi || '—'}</td>
-                            <td>${bien.descripcion || '—'}</td>
+                            <td>${bien.cbi || 'S/M'}</td>
+                            <td>${bien.descripcion || 'S/M'}</td>
                             <td>${marcaModelo}</td>
                             <td>${estadoBadgeHtml}</td>
                         </tr>
@@ -290,6 +301,7 @@ $(document).ready(function () {
     $('#idProgramaEstudioInventario').on('change', function () {
         const idProgramaEstudio = $(this).val();
         llenarSelectSalasPorPrograma(idProgramaEstudio);
+        llenarSelectPersonales(idProgramaEstudio);
     });
 
     $('#idSalaInventario').on('change', function () {
@@ -297,6 +309,12 @@ $(document).ready(function () {
     });
 
     $('#frmInventario').on('submit', function (e) {
+        if (!puedeEditar) {
+            e.preventDefault();
+            mostrarNotyf('warning', 'No tienes permisos para modificar inventarios.');
+            return;
+        }
+
         e.preventDefault();
         const id = $('#idInventario').val();
         const payload = {
@@ -377,9 +395,13 @@ $(document).ready(function () {
             $('#serieInventario').val(inventario.serie || '');
             $('#numeroInventario').val(inventario.numero || '');
             $('#inventarioDRELM').prop('checked', !!inventario.inventarioDRELM);
-            $('#idCoordinadorAreaInventario').val(inventario.idCoordinadorArea || '');
-            $('#idAsistenteAreaT1Inventario').val(inventario.idAsistenteAreaT1 || '');
-            $('#idAsistenteAreaT2Inventario').val(inventario.idAsistenteAreaT2 || '');
+
+            llenarSelectPersonales(inventario.idProgramaEstudio || '').then(function () {
+                $('#idCoordinadorAreaInventario').val(inventario.idCoordinadorArea || '');
+                $('#idAsistenteAreaT1Inventario').val(inventario.idAsistenteAreaT1 || '');
+                $('#idAsistenteAreaT2Inventario').val(inventario.idAsistenteAreaT2 || '');
+            });
+
             $('#fechaEntregaInventario').val(formatearFechaInput(inventario.fechaEntrega));
             $('#stInventario').val(inventario.st_inventario || 'ABIERTO');
             $('#observacionInventario').val(inventario.observacion || '');

@@ -1,5 +1,21 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
     const modalEstado = new bootstrap.Modal(document.getElementById('agregarEstado'));
+    const btnNuevoEstado = document.querySelector('[data-bs-target="#agregarEstado"]');
+
+    if (btnNuevoEstado) {
+        btnNuevoEstado.style.display = puedeEditar ? '' : 'none';
+    }
+
+    if (!puedeEditar) {
+        const modalEl = document.getElementById('agregarEstado');
+        if (modalEl) {
+            modalEl.addEventListener('show.bs.modal', function (event) {
+                event.preventDefault();
+                mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            });
+        }
+    }
     const table = $('#dtEstado').DataTable({
         paging: true,
         searching: true,
@@ -14,6 +30,10 @@ $(document).ready(function () {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idEstado', orderable: false, render: function (id) {
+                if (!puedeEditar) {
+                    return '<span class="text-muted small">Solo lectura</span>';
+                }
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
@@ -36,6 +56,11 @@ $(document).ready(function () {
     }
 
     $('#frmEstado').on('submit', function (e) {
+        if (!puedeEditar) {
+            mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            return;
+        }
+
         e.preventDefault();
         const id = $('#idEstado').val();
         const nombre = $('#nombreEstado').val().trim();
@@ -67,6 +92,10 @@ $(document).ready(function () {
     });
 
     $('#dtEstado tbody').on('click', '.btnEditar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_estado: id }, function (response) {
             $('#idEstado').val(response.estado.idEstado);
@@ -77,6 +106,10 @@ $(document).ready(function () {
     });
 
     $('#dtEstado tbody').on('click', '.btnEliminar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         Mconfirmar('Eliminar estado', '¿Deseas desactivar este estado?', function () {
             $.ajax({

@@ -1,5 +1,23 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
+    const esAsistente = !!window.esAsistente;
+    let activeCatalog = 'tipo';
+    const formatearCatalogo = function (valor) {
+        return valor === null || valor === undefined || valor === '' ? 'S/M' : valor;
+    };
+
+    function aplicarAccesoCatalogo() {
+        const tabRoles = $('.catalog-tab[data-catalog="rol"]');
+        if (esAsistente) {
+            tabRoles.hide();
+            if (activeCatalog === 'rol') {
+                setActiveCatalog('tipo');
+            }
+            return;
+        }
+
+        tabRoles.show();
+    }
 
     const catalogDefinitions = {
         tipo: {
@@ -28,7 +46,7 @@ $(document).ready(function () {
 
                 return `
                     <tr>
-                        <td>${item.nombre || '—'}</td>
+                        <td>${formatearCatalogo(item.nombre)}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
                         <td>${acciones}</td>
                     </tr>
@@ -74,7 +92,7 @@ $(document).ready(function () {
 
                 return `
                     <tr>
-                        <td>${item.nombre || '—'}</td>
+                        <td>${formatearCatalogo(item.nombre)}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
                         <td>${acciones}</td>
                     </tr>
@@ -117,8 +135,8 @@ $(document).ready(function () {
 
                 return `
                     <tr>
-                        <td>${item.nombre || '—'}</td>
-                        <td>${item.marca?.nombre || '—'}</td>
+                        <td>${formatearCatalogo(item.nombre)}</td>
+                        <td>${formatearCatalogo(item.marca?.nombre)}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
                         <td>${acciones}</td>
                     </tr>
@@ -177,7 +195,7 @@ $(document).ready(function () {
 
                 return `
                     <tr>
-                        <td>${item.nombre || '—'}</td>
+                        <td>${formatearCatalogo(item.nombre)}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
                         <td>${acciones}</td>
                     </tr>
@@ -220,8 +238,8 @@ $(document).ready(function () {
 
                 return `
                     <tr>
-                        <td>${item.nombreRol || '—'}</td>
-                        <td>${item.descripcion || '—'}</td>
+                        <td>${formatearCatalogo(item.nombreRol)}</td>
+                        <td>${formatearCatalogo(item.descripcion)}</td>
                         <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
                         <td>${acciones}</td>
                     </tr>
@@ -251,6 +269,10 @@ $(document).ready(function () {
     let activeCatalog = 'tipo';
 
     function setActiveCatalog(key) {
+        if (!puedeEditar && key === 'rol') {
+            key = 'tipo';
+        }
+
         activeCatalog = key;
         $('.catalog-tab').removeClass('active');
         $('.catalog-tab[data-catalog="' + key + '"]').addClass('active');
@@ -258,7 +280,7 @@ $(document).ready(function () {
         const config = catalogDefinitions[key];
         $('#catalogTitle').text(config.title);
         $('#catalogAddBtn').text('+ Añadir');
-        $('#catalogAddBtn').toggle(puedeEditar);
+        $('#catalogAddBtn').toggle(puedeEditar && activeCatalog !== 'rol');
         renderHeader(config.headers);
         cargarCatalogo(key);
     }
@@ -327,7 +349,11 @@ $(document).ready(function () {
     });
 
     $('.catalog-tab').on('click', function () {
-        setActiveCatalog($(this).data('catalog'));
+        const key = $(this).data('catalog');
+        if (!puedeEditar && key === 'rol') {
+            return;
+        }
+        setActiveCatalog(key);
     });
 
     $('#catalogTableBody').on('click', '.btnEditarCatalogo', function () {
@@ -520,5 +546,6 @@ $(document).ready(function () {
         });
     });
 
+    aplicarAccesoCatalogo();
     setActiveCatalog('tipo');
 });

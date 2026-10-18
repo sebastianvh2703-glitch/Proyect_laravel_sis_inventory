@@ -32,9 +32,12 @@ class UsuarioController extends Controller
                 'idRol' => $usuario->idRol,
                 'rol' => $usuario->nombreRol,
                 'nomRol' => $usuario->nombreRol,
+                'nombreRol' => $usuario->nombreRol,
                 'idUsuario' => $usuario->idUsuario,
+                'id_usuario' => $usuario->idUsuario,
                 'idPersonal' => $usuario->idPersonal,
                 'programas' => $programasPermitidos,
+                'programasPermitidos' => $programasPermitidos,
             ]);
 
             return response()->json(['success' => 'exito']);

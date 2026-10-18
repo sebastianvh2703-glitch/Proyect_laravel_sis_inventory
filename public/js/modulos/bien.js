@@ -1,5 +1,9 @@
 $(document).ready(function () {
     const modalBien = new bootstrap.Modal(document.getElementById('agregarBien'));
+    const modalDetalleBien = new bootstrap.Modal(document.getElementById('detalleBien'));
+    const formatearTexto = function (valor) {
+        return valor === null || valor === undefined || valor === '' ? 'S/M' : valor;
+    };
     const table = $('#dtBien').DataTable({
         paging: true,
         searching: true,
@@ -8,19 +12,21 @@ $(document).ready(function () {
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
-            { data: 'idBien' },
-            { data: 'sala', render: function (data) { return data ? data.nombre : '—'; } },
-            { data: 'grupo', render: function (data) { return data ? data.nombre : '—'; } },
-            { data: 'tipo', render: function (data) { return data ? data.nombre : '—'; } },
-            { data: 'estado', render: function (data) { return data ? data.nombre : '—'; } },
-            { data: 'cbi', render: function (data) { return data || '—'; } },
-            { data: 'descripcion', render: function (data) { return data || '—'; } },
+            { data: 'idBien', render: formatearTexto },
+            { data: 'sala', render: function (data) { return data ? data.nombre : 'S/M'; } },
+            { data: 'grupo', render: function (data) { return data ? data.nombre : 'S/M'; } },
+            { data: 'tipo', render: function (data) { return data ? data.nombre : 'S/M'; } },
+            { data: 'estado', render: function (data) { return data ? data.nombre : 'S/M'; } },
+            { data: 'cbi', render: formatearTexto },
+            { data: 'descripcion', render: formatearTexto },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idBien', orderable: false, render: function (id) {
+            { data: 'idBien', orderable: false, render: function (id, type, row) {
+                const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVer" data-id="${id}"><i class="bi bi-eye"></i></button>`;
                 return `
                     <div class="d-flex justify-content-center gap-2">
+                        ${verBtn}
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
                         <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
                     </div>`;
@@ -152,6 +158,25 @@ $(document).ready(function () {
                 const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el bien.');
                 mostrarNotyf('error', mensaje);
             }
+        });
+    });
+
+    $('#dtBien tbody').on('click', '.btnVer', function () {
+        const id = $(this).data('id');
+        $.get(window.urlObtenerId, { id_bien: id }, function (response) {
+            const bien = response.bien || {};
+            $('#detalleBienId').text(bien.idBien ?? 'S/M');
+            $('#detalleBienSala').text(bien.sala?.nombre || 'S/M');
+            $('#detalleBienGrupo').text(bien.grupo?.nombre || 'S/M');
+            $('#detalleBienTipo').text(bien.tipo?.nombre || 'S/M');
+            $('#detalleBienEstado').text(bien.estado?.nombre || 'S/M');
+            $('#detalleBienCbi').text(bien.cbi || 'S/M');
+            $('#detalleBienMarca').text(bien.marca?.nombre || 'S/M');
+            $('#detalleBienModelo').text(bien.modelo?.nombre || 'S/M');
+            $('#detalleBienSerie').text(bien.serieMedida || 'S/M');
+            $('#detalleBienDescripcion').text(bien.descripcion || 'S/M');
+            $('#detalleBienEspecificaciones').text(bien.otrasEspecificaciones || 'S/M');
+            modalDetalleBien.show();
         });
     });
 

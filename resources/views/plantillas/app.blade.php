@@ -12,7 +12,11 @@
                 @include('partials.breadcrumb')
 
                 <main class="app-content">
-                    @yield('content')
+                    @hasSection('contenido')
+                        @yield('contenido')
+                    @else
+                        @yield('content')
+                    @endif
                 </main>
             </div>
         </div>
@@ -22,6 +26,7 @@
         </script>
 
         @yield('modales')
+        @yield('enlaces')
         @include('partials.modal-perfil')
         @include('partials.scripts')
         @stack('scripts')

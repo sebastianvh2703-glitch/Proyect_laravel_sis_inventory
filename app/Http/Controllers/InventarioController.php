@@ -6,11 +6,55 @@ use App\Http\Requests\Inventario\StoreInventarioRequest;
 use App\Http\Requests\Inventario\UpdateInventarioRequest;
 use App\Models\Detalle_Inventario;
 use App\Models\Inventario;
+use App\Models\Personal;
+use App\Models\Programa_Estudio;
+use App\Models\Sala;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class InventarioController extends Controller
 {
+    protected function usuarioAutorizado(): ?\App\Models\Usuario
+    {
+        $idUsuario = session('idUsuario');
+
+        if (!$idUsuario) {
+            return null;
+        }
+
+        return \App\Models\Usuario::with('rol')->find($idUsuario);
+    }
+
+    protected function idsProgramasPermitidos(): array
+    {
+        $usuario = $this->usuarioAutorizado();
+        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+
+        if (!$usuario || in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            return \App\Models\Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return \App\Models\Usuario_Programaestudio::query()
+            ->where('idUsuario', $usuario->idUsuario)
+            ->where('acceso', true)
+            ->pluck('idProgramaEstudio')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    protected function aplicarRestriccionProgramas($query)
+    {
+        $usuario = $this->usuarioAutorizado();
+        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+
+        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            $ids = $this->idsProgramasPermitidos();
+            $query->whereIn('idProgramaEstudio', $ids ?: [0]);
+        }
+
+        return $query;
+    }
+
     public function listarInventarios(Request $request)
     {
         $query = Inventario::with([
@@ -25,6 +69,8 @@ class InventarioController extends Controller
             $query->where('st_inventario', $request->estado);
         }
 
+        $this->aplicarRestriccionProgramas($query);
+
         $inventarios = $query
             ->orderBy('fechaEntrega', 'desc')
             ->orderBy('idInventario', 'desc')
@@ -33,8 +79,71 @@ class InventarioController extends Controller
         return response()->json(['listar' => $inventarios]);
     }
 
+    protected function validarInventarioAbiertoPorSala(int $idSala, ?int $idInventario = null)
+    {
+        $query = Inventario::query()
+            ->where('idSala', $idSala)
+            ->where('st_inventario', 'ABIERTO')
+            ->where('st_registro', true);
+
+        if ($idInventario) {
+            $query->where('idInventario', '!=', $idInventario);
+        }
+
+        if ($query->exists()) {
+            return response()->json([
+                'message' => 'Ya existe un inventario abierto en esta sala.',
+            ], 422);
+        }
+
+        return null;
+    }
+
+    protected function copiarBienesDeSalaAlInventario(Inventario $inventario): void
+    {
+        $bienes = \App\Models\Bien::query()
+            ->with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])
+            ->where('idSala', $inventario->idSala)
+            ->where('st_registro', true)
+            ->get();
+
+        foreach ($bienes as $bien) {
+            Detalle_Inventario::firstOrCreate(
+                [
+                    'idInventario' => $inventario->idInventario,
+                    'idBien' => $bien->idBien,
+                ],
+                [
+                    'idGrupo' => $bien->idGrupo,
+                    'nombreGrupo' => $bien->grupo?->nombre,
+                    'idTipo' => $bien->idTipo,
+                    'nombreTipo' => $bien->tipo?->nombre,
+                    'cbi' => $bien->cbi,
+                    'nroDRELM' => null,
+                    'descripcion' => $bien->descripcion,
+                    'idMarca' => $bien->idMarca,
+                    'nombreMarca' => $bien->marca?->nombre,
+                    'idModelo' => $bien->idModelo,
+                    'nombreModelo' => $bien->modelo?->nombre,
+                    'serieMedida' => $bien->serieMedida,
+                    'idEstado' => $bien->idEstado,
+                    'nombreEstado' => $bien->estado?->nombre,
+                    'otrasEspecificaciones' => $bien->otrasEspecificaciones,
+                    'st_registro' => true,
+                ]
+            );
+        }
+    }
+
     public function guardarInventario(StoreInventarioRequest $request)
     {
+        if (($request->st_inventario ?? 'ABIERTO') === 'ABIERTO') {
+            $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
+            if ($respuesta) {
+                return $respuesta;
+            }
+        }
+
         try {
             $inventario = Inventario::create([
                 'idProgramaEstudio' => $request->idProgramaEstudio,
@@ -50,6 +159,8 @@ class InventarioController extends Controller
                 'st_inventario' => $request->st_inventario ?? 'ABIERTO',
                 'st_registro' => true,
             ]);
+
+            $this->copiarBienesDeSalaAlInventario($inventario);
 
             return response()->json([
                 'men' => 'Inventario registrado con éxito.',
@@ -83,6 +194,17 @@ class InventarioController extends Controller
             'asistenteAreaT2'
         ])->findOrFail($id);
 
+        $usuario = $this->usuarioAutorizado();
+        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+
+        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            $idsPermitidos = $this->idsProgramasPermitidos();
+
+            if (!in_array((int) $inventario->idProgramaEstudio, $idsPermitidos, true)) {
+                abort(403, 'No tienes permisos para acceder a este inventario.');
+            }
+        }
+
         return response()->json(['inventario' => $inventario]);
     }
 
@@ -90,6 +212,14 @@ class InventarioController extends Controller
     {
         $id = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::findOrFail($id);
+
+        if (($request->st_inventario ?? $inventario->st_inventario) === 'ABIERTO') {
+            $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala, $inventario->idInventario);
+            if ($respuesta) {
+                return $respuesta;
+            }
+        }
+
         $inventario->update([
             'idProgramaEstudio' => $request->idProgramaEstudio,
             'idSala' => $request->idSala,
@@ -105,6 +235,47 @@ class InventarioController extends Controller
         ]);
 
         return response()->json(['men' => 'Inventario actualizado con éxito.']);
+    }
+
+    public function listarPersonalInventario(Request $request)
+    {
+        $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
+        $idSala = $request->input('id_sala', $request->input('idSala'));
+
+        $programaId = null;
+
+        if ($idPrograma !== null && $idPrograma !== '') {
+            $programaId = (int) $idPrograma;
+        } elseif ($idSala !== null && $idSala !== '') {
+            $sala = Sala::find((int) $idSala);
+            $programaId = $sala?->idProgramaEstudio;
+        }
+
+        $idsPersonales = [];
+
+        if ($programaId) {
+            $programa = Programa_Estudio::query()->find($programaId);
+            if ($programa) {
+                foreach (['idCoordinadorArea', 'idAsistenteAreaT1', 'idAsistenteAreaT2'] as $campo) {
+                    if (!empty($programa->{$campo})) {
+                        $idsPersonales[] = (int) $programa->{$campo};
+                    }
+                }
+            }
+        }
+
+        $personales = Personal::query()
+            ->where('st_registro', true)
+            ->when($idsPersonales !== [], function ($query) use ($idsPersonales) {
+                $query->whereIn('idPersonal', array_values(array_unique($idsPersonales)));
+            }, function ($query) {
+                $query->whereIn('idPersonal', [0]);
+            })
+            ->orderBy('apellido')
+            ->orderBy('nombre')
+            ->get();
+
+        return response()->json(['listar' => $personales]);
     }
 
     public function correlativoInventario(Request $request)

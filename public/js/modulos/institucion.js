@@ -11,7 +11,7 @@ $(document).ready(function () {
             { data: 'idInstitucion' },
             { data: 'ruc' },
             { data: 'nombre' },
-            { data: 'director', render: function (data) { return data || '—'; } },
+            { data: 'director', render: function (data) { return data || 'S/M'; } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },

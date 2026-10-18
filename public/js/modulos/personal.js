@@ -1,5 +1,21 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
     const modalPersonal = new bootstrap.Modal(document.getElementById('agregarPersonal'));
+    const btnNuevoPersonal = document.querySelector('[data-bs-target="#agregarPersonal"]');
+
+    if (btnNuevoPersonal) {
+        btnNuevoPersonal.style.display = puedeEditar ? '' : 'none';
+    }
+
+    if (!puedeEditar) {
+        const modalEl = document.getElementById('agregarPersonal');
+        if (modalEl) {
+            modalEl.addEventListener('show.bs.modal', function (event) {
+                event.preventDefault();
+                mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            });
+        }
+    }
     const table = $('#dtPersonal').DataTable({
         paging: true,
         searching: true,
@@ -11,14 +27,18 @@ $(document).ready(function () {
             { data: 'idPersonal' },
             { data: 'apellido', render: function (data, type, row) {
                 const nombreCompleto = `${row.apellido || ''} ${row.nombre || ''}`.trim();
-                return nombreCompleto || '—';
+                return nombreCompleto || 'S/M';
             } },
             { data: 'dni' },
-            { data: 'email', render: function (data) { return data || '—'; } },
+            { data: 'email', render: function (data) { return data || 'S/M'; } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idPersonal', orderable: false, render: function (id) {
+                if (!puedeEditar) {
+                    return '<span class="text-muted small">Solo lectura</span>';
+                }
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
@@ -46,6 +66,11 @@ $(document).ready(function () {
     }
 
     $('#frmPersonal').on('submit', function (e) {
+        if (!puedeEditar) {
+            mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
+            return;
+        }
+
         e.preventDefault();
         const id = $('#idPersonal').val();
         const apellido = $('#apellidoPersonal').val().trim();
@@ -100,6 +125,10 @@ $(document).ready(function () {
     });
 
     $('#dtPersonal tbody').on('click', '.btnEditar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_personal: id }, function (response) {
             const personal = response.personal;
@@ -116,6 +145,10 @@ $(document).ready(function () {
     });
 
     $('#dtPersonal tbody').on('click', '.btnEliminar', function () {
+        if (!puedeEditar) {
+            return;
+        }
+
         const id = $(this).data('id');
         Mconfirmar('Eliminar personal', '¿Deseas desactivar este registro de personal?', function () {
             $.ajax({

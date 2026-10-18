@@ -24,7 +24,15 @@ $.extend(true, $.fn.dataTable.defaults, {
             sortAscending: ': activar para ordenar la columna de manera ascendente',
             sortDescending: ': activar para ordenar la columna de manera descendente'
         }
-    }
+    },
+    pageLength: 10,
+    lengthMenu: [[5, 10, 25, 50, -1], [5, 10, 25, 50, 'Todos']],
+    responsive: true,
+    autoWidth: false,
+    searching: true,
+    ordering: true,
+    paging: true,
+    info: true
 });
 
 /**

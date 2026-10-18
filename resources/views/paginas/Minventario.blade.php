@@ -5,12 +5,15 @@
 @section('seccion', 'Inventario')
 
 @section('content')
+    @php $puedeEditar = \App\Helpers\Permisos::puedeEditar(); @endphp
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h4 class="mb-0">Gestión de inventarios</h4>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarInventario">
-                <i class="bi bi-plus-lg"></i> Nuevo inventario
-            </button>
+            @if ($puedeEditar)
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarInventario">
+                    <i class="bi bi-plus-lg"></i> Nuevo inventario
+                </button>
+            @endif
         </div>
 
         <div class="row g-3 mb-3 align-items-end">
@@ -56,6 +59,7 @@
 
 @push('scripts')
     <script>
+        window.puedeEditar = @json($puedeEditar);
         window.urlListar = "{{ route('inventario.lista') }}";
         window.urlAgregar = "{{ route('inventario.agregar') }}";
         window.urlObtenerId = "{{ route('obtener.inventario') }}";
@@ -66,6 +70,7 @@
         window.urlListarSalas = "{{ route('sala.lista') }}";
         window.urlCorrelativoInventario = "{{ route('inventario.correlativo') }}";
         window.urlListarPersonales = "{{ route('personal.lista') }}";
+        window.urlListarPersonalesInventario = "{{ route('inventario.personal') }}";
         window.urlListarBienes = "{{ route('bien.lista') }}";
         window.urlListarDetallesInventario = "{{ route('detalleinventario.lista') }}";
         window.urlAgregarDetalleInventario = "{{ route('detalleinventario.agregar') }}";

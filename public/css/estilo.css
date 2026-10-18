@@ -1868,8 +1868,77 @@ html.dark .topbar {
     scrollbar-width: thin;
 }
 
+.dataTables_wrapper {
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.72);
+    padding: 1rem;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+}
+
+.dt-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.dt-button {
+    border-radius: .75rem !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.dt-button:hover {
+    transform: translateY(-1px);
+    filter: brightness(0.97);
+}
+
+.dataTables_filter {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.dataTables_filter input,
+.dataTables_length select {
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 0.45rem 0.75rem;
+    min-height: 2.5rem;
+}
+
 .table {
     min-width: 620px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.table thead th {
+    background: rgba(15, 23, 42, 0.03);
+    color: var(--foreground);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.table tbody td {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    vertical-align: middle;
+}
+
+.table-hover tbody tr:hover {
+    background: rgba(37, 99, 235, 0.04);
+}
+
+.table-active {
+    background: rgba(59, 130, 246, 0.08) !important;
 }
 
 @media (max-width: 991.98px) {
