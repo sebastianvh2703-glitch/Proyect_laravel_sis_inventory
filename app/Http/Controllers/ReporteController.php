@@ -99,7 +99,9 @@ class ReporteController extends Controller
             'coordinadorArea',
             'asistenteAreaT1',
             'asistenteAreaT2',
-        ])->where('st_registro', true)
+        ])->withCount(['detalles as bienes_count' => function ($detalleQuery) {
+            $detalleQuery->where('st_registro', true);
+        }])->where('st_registro', true)
             ->whereNotIn('st_inventario', ['ANULADO']);
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
@@ -133,6 +135,11 @@ class ReporteController extends Controller
 
     public function exportarExcel(Request $request)
     {
+        $idSeleccionado = $request->input('id_inventario', $request->input('idInventario'));
+        if ($idSeleccionado === null || $idSeleccionado === '') {
+            return response()->json(['men' => 'Seleccione un inventario antes de exportar.'], 422);
+        }
+
         $inventarios = $this->listarInventarios($request)->getData(true)['listar'] ?? [];
 
         if (($request->input('id_inventario', $request->input('idInventario'))) !== null && ($request->input('id_inventario', $request->input('idInventario'))) !== '') {
@@ -168,8 +175,12 @@ class ReporteController extends Controller
 
     public function imprimirReporte(Request $request)
     {
-        $inventarios = $this->listarInventarios($request)->getData(true)['listar'] ?? [];
         $idInventario = $request->input('id_inventario', $request->input('idInventario'));
+        if ($idInventario === null || $idInventario === '') {
+            return redirect()->back()->with('error', 'Seleccione un inventario antes de imprimir.');
+        }
+
+        $inventarios = $this->listarInventarios($request)->getData(true)['listar'] ?? [];
 
         if ($idInventario !== null && $idInventario !== '') {
             $inventarios = array_values(array_filter($inventarios, function ($inventario) use ($idInventario) {
