@@ -1,5 +1,10 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
+    const escaparHtml = function (valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter];
+        });
+    };
     const modalSala = new bootstrap.Modal(document.getElementById('agregarSala'));
     const btnNuevaSala = document.querySelector('[data-bs-target="#agregarSala"]');
 
@@ -27,10 +32,10 @@ $(document).ready(function () {
             { data: 'idSala' },
             { data: 'programaEstudio', render: function (data, type, row) {
                 const programa = data?.nombre || row?.programaEstudio?.nombre || row?.programa_estudio?.nombre || row?.programaEstudioNombre || 'S/M';
-                return programa;
+                return escaparHtml(programa);
             } },
-            { data: 'nombre' },
-            { data: 'ubicacion', render: function (data) { return data || 'S/M'; } },
+            { data: 'nombre', render: function (data) { return escaparHtml(data); } },
+            { data: 'ubicacion', render: function (data) { return escaparHtml(data || 'S/M'); } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
@@ -53,7 +58,7 @@ $(document).ready(function () {
             const select = $('#idProgramaEstudioSala');
             select.empty().append('<option value="">Seleccione un programa</option>');
             (response.listar || []).forEach(function (programa) {
-                select.append(`<option value="${programa.idProgramaEstudio}">${programa.nombre}</option>`);
+                select.append($('<option>', { value: programa.idProgramaEstudio, text: programa.nombre }));
             });
         });
     }
