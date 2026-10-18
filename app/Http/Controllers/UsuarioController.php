@@ -19,16 +19,22 @@ class UsuarioController extends Controller
 
     public function iniciarSesion(Request $request)
     {
-        $usuario = DB::table('usuarios')
+        $usuarioBase = DB::table('usuarios')
             ->join('roles', 'usuarios.idRol', 'roles.idRol')
             ->join('personales', 'usuarios.idPersonal', 'personales.idPersonal')
             ->where('usuarios.nickname', $request->nickname)
-            ->where('usuarios.st_registro', true)
-            ->where('roles.st_registro', true)
-            ->where('personales.st_registro', true)
-            ->select('*')->first();
+            ->select('usuarios.*', 'roles.nombreRol', 'roles.st_registro as rolActivo', 'personales.st_registro as personalActivo')
+            ->first();
 
-        if ($usuario && Hash::check($request->password, $usuario->password)) {
+        if ($usuarioBase && Hash::check($request->password, $usuarioBase->password)) {
+            if (!$usuarioBase->st_registro) {
+                return response()->json(['success' => 'Tu usuario está desactivado. Comunícate con el administrador del sistema para solicitar su activación.']);
+            }
+            if (!$usuarioBase->rolActivo || !$usuarioBase->personalActivo) {
+                return response()->json(['success' => 'Tu usuario, rol o personal está inactivo. Comunícate con el administrador del sistema.']);
+            }
+
+            $usuario = $usuarioBase;
             $request->session()->regenerate();
             $programasPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
@@ -54,6 +60,7 @@ class UsuarioController extends Controller
     public function listarUsuarios(Request $request)
     {
         $usuarios = Usuario::with(['personal', 'rol'])
+            ->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('nickname')
             ->get();
 
@@ -138,8 +145,9 @@ class UsuarioController extends Controller
     public function eliminarUsuario(Request $request)
     {
         $usuario = Usuario::findOrFail($request->id_usuario);
-        $usuario->update(['st_registro' => false]);
+        $nuevoEstado = !$usuario->st_registro;
+        $usuario->update(['st_registro' => $nuevoEstado]);
 
-        return response()->json(['men' => 'Usuario desactivado con éxito.']);
+        return response()->json(['men' => $nuevoEstado ? 'Usuario activado con éxito.' : 'Usuario desactivado con éxito.', 'activo' => $nuevoEstado]);
     }
 }
