@@ -233,9 +233,9 @@ class ReporteController extends Controller
         $institucion = Institucion::query()->first();
         $nombreInstitucion = $institucion?->nombre ?? 'INSTITUCIÓN';
         $nombreSala = $inventario['sala']['nombre'] ?? 'No asignada';
-        $programa = $inventario['programaEstudio']['nombre'] ?? 'No asignado';
-        $coordinador = $this->nombreCompleto($inventario['coordinadorArea'] ?? null);
-        $responsableEntrega = $this->nombreCompleto($inventario['asistenteAreaT1'] ?? null);
+        $programa = $inventario['programa_estudio']['nombre'] ?? $inventario['programaEstudio']['nombre'] ?? 'No asignado';
+        $coordinador = $this->nombreCompleto($inventario['coordinador_area'] ?? $inventario['coordinadorArea'] ?? null);
+        $responsableEntrega = $this->nombreCompleto($inventario['asistente_area_t1'] ?? $inventario['asistenteAreaT1'] ?? null);
         $fechaEntrega = $inventario['fechaEntrega'] ?? now()->toDateString();
 
         $sheet->mergeCells('B2:E5');
