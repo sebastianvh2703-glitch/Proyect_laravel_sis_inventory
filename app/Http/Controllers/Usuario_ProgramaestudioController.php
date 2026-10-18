@@ -6,6 +6,7 @@ use App\Models\Programa_Estudio;
 use App\Models\Usuario;
 use App\Models\Usuario_Programaestudio;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class Usuario_ProgramaestudioController extends Controller
