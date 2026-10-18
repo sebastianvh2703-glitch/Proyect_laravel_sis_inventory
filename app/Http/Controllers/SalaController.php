@@ -79,7 +79,7 @@ class SalaController extends Controller
 
     public function obtenerSalaPorId(Request $request)
     {
-        $sala = Sala::query()->where('st_registro', true)->findOrFail($request->id_sala);
+        $sala = Sala::with('programaEstudio')->where('st_registro', true)->findOrFail($request->id_sala);
         $this->asegurarAccesoSala($sala);
 
         return response()->json(['sala' => $sala]);
