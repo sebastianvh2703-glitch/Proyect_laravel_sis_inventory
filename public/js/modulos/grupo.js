@@ -27,6 +27,7 @@ $(document).ready(function () {
         }
     }
     const table = $('#dtGrupo').DataTable({
+        order: [[3, 'desc'], [2, 'asc']],
         paging: true,
         searching: true,
         ordering: true,
@@ -41,9 +42,9 @@ $(document).ready(function () {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idGrupo', orderable: false, render: function (id, type, row) {
-                const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVer" data-id="${id}"><i class="bi bi-eye"></i></button>`;
+                const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVer" data-id="${id}" title="Ver detalles"><i class="bi bi-eye"></i></button>`;
 
-                if (!puedeEditar) {
+                if (!puedeEditar || !row.st_registro) {
                     return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
                 }
 
@@ -180,19 +181,34 @@ $(document).ready(function () {
         }
 
         const id = $(this).data('id');
-        Mconfirmar('Eliminar grupo', '¿Deseas desactivar este grupo?', function () {
+        const desactivarGrupo = function (confirmar) {
             $.ajax({
                 type: 'POST',
                 url: window.urlEliminar,
-                data: { id_grupo: id },
+                data: { id_grupo: id, confirmar: confirmar ? 1 : 0 },
                 success: function (response) {
                     mostrarNotyf('success', response.men || 'Grupo desactivado.');
                     listarGrupos();
                 },
                 error: function (xhr) {
-                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
+                    const respuesta = xhr.responseJSON || {};
+                    if (xhr.status === 409 && respuesta.requiere_confirmacion) {
+                        const cantidad = Number(respuesta.cantidad_bienes || 0);
+                        const textoBienes = cantidad === 1 ? '1 bien está asociado a este grupo.' : cantidad + ' bienes están asociados a este grupo.';
+                        Mconfirmar(
+                            'Desactivar grupo con bienes',
+                            textoBienes + ' Si continúas, el grupo quedará inactivo y los bienes conservarán sus datos, pero pasarán a estar sin grupo. ¿Deseas continuar?',
+                            function () { desactivarGrupo(true); }
+                        );
+                        return;
+                    }
+                    mostrarNotyf('error', respuesta.men || 'No se pudo desactivar el grupo.');
                 }
             });
+        };
+
+        Mconfirmar('Desactivar grupo', '¿Deseas desactivar este grupo?', function () {
+            desactivarGrupo(false);
         });
     });
 
