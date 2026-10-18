@@ -36,7 +36,9 @@ class HomeController extends Controller
 
     public function salirSistema(Request $request)
     {
-        $request->session()->flush();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect()->route('acceso.index');
     }
 }
