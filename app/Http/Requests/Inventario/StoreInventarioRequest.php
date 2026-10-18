@@ -25,7 +25,7 @@ class StoreInventarioRequest extends FormRequest
             'idAsistenteAreaT2' => ['nullable', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), 'different:idAsistenteAreaT1'],
             'fechaEntrega' => ['nullable', 'date'],
             'observacion' => ['nullable', 'string', 'max:500'],
-            'st_inventario' => ['required', 'string', 'in:ABIERTO,CERRADO,ANULADO'],
+            'st_inventario' => ['sometimes', 'string', 'in:ABIERTO'],
         ];
     }
 
@@ -51,8 +51,8 @@ class StoreInventarioRequest extends FormRequest
             'fechaEntrega.date' => 'La fecha de entrega debe ser válida.',
             'observacion.string' => 'La observación debe ser texto.',
             'observacion.max' => 'La observación no puede superar 500 caracteres.',
-            'st_inventario.required' => 'El estado del inventario es obligatorio.',
-            'st_inventario.in' => 'El estado del inventario debe ser ABIERTO, CERRADO o ANULADO.',
+            'st_inventario.required' => 'El inventario nuevo debe iniciar abierto.',
+            'st_inventario.in' => 'Un inventario nuevo debe iniciar en estado ABIERTO.',
         ];
     }
 }
