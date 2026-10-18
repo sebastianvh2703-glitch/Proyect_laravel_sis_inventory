@@ -37,15 +37,21 @@ $(document).ready(function () {
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idProgramaEstudio', orderable: false, render: function (id) {
+            { data: 'idProgramaEstudio', orderable: false, render: function (id, type, row) {
                 if (!puedeEditar) {
                     return '<span class="text-muted small">Solo lectura</span>';
                 }
 
+                const btnEditar = row.st_registro
+                    ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar"><i class="bi bi-pencil"></i></button>`
+                    : '';
+                const btnEstado = row.st_registro
+                    ? `<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Desactivar"><i class="bi bi-trash"></i></button>`
+                    : `<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="${id}" title="Reactivar"><i class="bi bi-check-lg"></i></button>`;
                 return `
                     <div class="d-flex justify-content-center gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
+                        ${btnEditar}
+                        ${btnEstado}
                     </div>`;
             } }
         ]
@@ -178,13 +184,17 @@ $(document).ready(function () {
         }
 
         const id = $(this).data('id');
-        Mconfirmar('Eliminar programa', '¿Deseas desactivar este programa de estudio?', function () {
+        const programaActivo = table.rows().data().toArray().some(function (programa) {
+            return String(programa.idProgramaEstudio) === String(id) && !!programa.st_registro;
+        });
+        Mconfirmar(programaActivo ? 'Desactivar programa' : 'Reactivar programa',
+            programaActivo ? '¿Deseas desactivar este programa de estudio?' : '¿Deseas reactivar este programa de estudio?', function () {
             $.ajax({
                 type: 'POST',
                 url: window.urlEliminar,
                 data: { id_programa_estudio: id },
                 success: function (response) {
-                    mostrarNotyf('success', response.men || 'Programa desactivado.');
+                    mostrarNotyf('success', response.men || (programaActivo ? 'Programa desactivado.' : 'Programa reactivado.'));
                     listarProgramasEstudio();
                 },
                 error: function (xhr) {
