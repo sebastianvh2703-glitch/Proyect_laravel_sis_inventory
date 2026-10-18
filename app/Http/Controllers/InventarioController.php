@@ -125,7 +125,7 @@ class InventarioController extends Controller
 
     public function listarInventarios(Request $request)
     {
-        $query = Inventario::query()->where('st_registro', true)->with([
+        $query = Inventario::with([
             'programaEstudio',
             'sala',
             'coordinadorArea',
