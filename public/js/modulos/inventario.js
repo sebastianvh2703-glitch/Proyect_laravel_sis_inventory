@@ -92,9 +92,15 @@ $(document).ready(function () {
                     return `<div class="d-flex justify-content-center gap-2 flex-wrap">${btnDetalle}</div>`;
                 }
 
+                const btnEditar = row.st_inventario === 'ABIERTO'
+                    ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar"><i class="bi bi-pencil"></i></button>`
+                    : '';
+
                 const btnEstado = row.st_inventario === 'CERRADO'
                     ? `<button type="button" class="btn btn-sm btn-outline-success btnReabrir" data-id="${id}" title="Reabrir"><i class="bi bi-arrow-counterclockwise"></i></button>`
-                    : `<button type="button" class="btn btn-sm btn-outline-primary btnCerrar" data-id="${id}" title="Cerrar"><i class="bi bi-check2-circle"></i></button>`;
+                    : row.st_inventario === 'ABIERTO'
+                        ? `<button type="button" class="btn btn-sm btn-outline-primary btnCerrar" data-id="${id}" title="Cerrar"><i class="bi bi-check2-circle"></i></button>`
+                        : '';
 
                 const btnAnular = row.st_inventario !== 'ANULADO'
                     ? `<button type="button" class="btn btn-sm btn-outline-danger btnAnular" data-id="${id}" title="Anular"><i class="bi bi-slash-circle"></i></button>`
@@ -103,10 +109,10 @@ $(document).ready(function () {
                 return `
                     <div class="d-flex justify-content-center gap-2 flex-wrap">
                         ${btnDetalle}
-                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar"><i class="bi bi-pencil"></i></button>
+                        ${btnEditar}
                         ${btnEstado}
                         ${btnAnular}
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Eliminar"><i class="bi bi-trash"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Desactivar"><i class="bi bi-trash"></i></button>
                     </div>`;
             } }
         ]
@@ -294,8 +300,10 @@ $(document).ready(function () {
     }
 
     $('#agregarInventario').on('show.bs.modal', function () {
+        $('#stInventario').prop('disabled', true);
         if (!$('#idInventario').val()) {
             $('#fechaEntregaInventario').val(formatearFechaInput());
+            $('#stInventario').val('ABIERTO');
         }
     });
 
