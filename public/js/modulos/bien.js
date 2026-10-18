@@ -25,7 +25,7 @@ $(document).ready(function () {
         paging: true,
         searching: true,
         ordering: true,
-        order: [[7, 'desc'], [6, 'asc']],
+        order: [[7, 'asc'], [6, 'asc']],
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
