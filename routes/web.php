@@ -59,10 +59,10 @@ Route::middleware('sesion')->group(function () {
 
     Route::controller(BienController::class)->group(function () {
         Route::get('bien/listar', 'listarBienes')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('bien.lista');
-        Route::post('bien/agregar', 'guardarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('bien.agregar');
+        Route::post('bien/agregar', 'guardarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('bien.agregar');
         Route::get('bien/obtener', 'obtenerBienPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.bien');
-        Route::post('bien/editar', 'actualizarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('bien.editar');
-        Route::post('bien/eliminar', 'eliminarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('bien.eliminar');
+        Route::post('bien/editar', 'actualizarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('bien.editar');
+        Route::post('bien/eliminar', 'eliminarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('bien.eliminar');
         Route::get('modulo/bienes', function () {
             return view('paginas.Mbien');
         })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('bien.index');
