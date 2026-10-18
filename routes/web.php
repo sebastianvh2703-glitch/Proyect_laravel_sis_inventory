@@ -83,7 +83,7 @@ Route::middleware('sesion')->group(function () {
     });
 
     Route::controller(Detalle_InventarioController::class)->group(function () {
-        Route::get('detalleinventario/listar', 'listarDetallesInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('detalleinventario.lista');
+        Route::get('detalleinventario/listar', 'listarDetallesInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('detalleinventario.lista');
         Route::post('detalleinventario/agregar', 'guardarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('detalleinventario.agregar');
         Route::get('detalleinventario/obtener', 'obtenerDetalleInventarioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('obtener.detalleinventario');
         Route::post('detalleinventario/editar', 'actualizarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('detalleinventario.editar');
