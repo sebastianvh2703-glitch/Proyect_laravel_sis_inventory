@@ -48,9 +48,13 @@ $(document).ready(function () {
             { data: 'fechaEntrega', render: function (data) { return data ? new Date(data).toLocaleDateString('es-PE') : 'Sin fecha'; } },
             { data: null, render: function (data, type, row) {
                 const persona = p => p ? `${p.nombre || ''} ${p.apellido || ''}`.trim() : '';
-                const responsables = [persona(row.coordinador_area || row.coordinadorArea), persona(row.asistente_area_t1 || row.asistenteAreaT1), persona(row.asistente_area_t2 || row.asistenteAreaT2)].filter(Boolean);
-                const texto = responsables.length ? responsables.join(' / ') : 'Sin responsables asignados';
-                return type === 'display' ? escaparHtml(texto).replace(/ \/ /g, '<br>') : texto;
+                const coordinador = persona(row.coordinador_area || row.coordinadorArea);
+                const asistentes = [persona(row.asistente_area_t1 || row.asistenteAreaT1), persona(row.asistente_area_t2 || row.asistenteAreaT2)].filter(Boolean);
+                const texto = [coordinador, ...asistentes].filter(Boolean).join(' / ') || 'Sin responsables asignados';
+                if (type !== 'display') return texto;
+                const coordinadorHtml = coordinador ? `<strong>${escaparHtml(coordinador)}</strong>` : '<strong>Coordinador no asignado</strong>';
+                const asistentesHtml = asistentes.length ? asistentes.map(escaparHtml).join('<br>') : '<span>Sin asistentes asignados</span>';
+                return `${coordinadorHtml}<br>${asistentesHtml}`;
             } },
             { data: 'bienes_count', render: function (data, type) { const cantidad = Number(data || 0); return type === 'display' ? escaparHtml(String(cantidad)) : cantidad; } },
             { data: 'st_inventario', render: function (data, type) {
@@ -79,7 +83,7 @@ $(document).ready(function () {
                 select.val(String(programas[0].idProgramaEstudio));
                 cargarSalas(programas[0].idProgramaEstudio);
             } else {
-                $('#salaReporte').empty().append($('<option>', { value: '', text: 'Seleccione un programa primero' }));
+                $('#salaReporte').empty().prop('disabled', true).append($('<option>', { value: '', text: 'Seleccione un programa primero', disabled: true, selected: true }));
             }
 
             actualizarTituloReporte();
@@ -89,12 +93,15 @@ $(document).ready(function () {
 
     function cargarSalas(idPrograma) {
         const select = $('#salaReporte');
-        select.empty().append('<option value="">Seleccione una sala</option>');
+        select.empty();
 
         if (!idPrograma) {
-            select.append($('<option>', { value: '', text: 'Seleccione un programa primero' }));
+            select.append($('<option>', { value: '', text: 'Seleccione un programa primero', disabled: true, selected: true }));
+            select.prop('disabled', true);
             return;
         }
+
+        select.prop('disabled', false).append('<option value="">Todas las salas</option>');
 
         $.get(window.urlListarSalas, { id_programa_estudio: idPrograma }, function (response) {
             (response.listar || []).forEach(function (sala) {
