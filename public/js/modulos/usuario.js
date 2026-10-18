@@ -114,26 +114,6 @@ $(document).ready(function () {
         });
     }
 
-    function guardarProgramasUsuario(idUsuario) {
-        const idsSeleccionados = new Set(obtenerProgramasSeleccionados());
-        const programas = (window.programasUsuario || []).map(function (programa) {
-            const programaId = Number(programa.idProgramaEstudio);
-            return {
-                id_programa_estudio: programaId,
-                acceso: idsSeleccionados.has(programaId)
-            };
-        });
-
-        return $.ajax({
-            type: 'POST',
-            url: window.urlGuardarProgramas,
-            data: {
-                id_usuario: idUsuario,
-                programas: programas
-            }
-        });
-    }
-
     $('#frmUsuario').on('submit', function (e) {
         e.preventDefault();
         const id = $('#idUsuario').val();
@@ -179,27 +159,10 @@ $(document).ready(function () {
             url,
             data: payload,
             success: function (response) {
-                const idUsuario = id || response.usuario?.idUsuario || response.idUsuario;
-
-                guardarProgramasUsuario(idUsuario).done(function () {
-                    mostrarNotyf('success', response.men || 'Operación exitosa.');
-                    cerrarModalConFoco(modalUsuario);
-                    limpiarFormulario();
-                    listarUsuarios();
-                }).fail(function (xhr) {
-                    const detalle = xhr.responseJSON?.errors
-                        ? Object.values(xhr.responseJSON.errors).flat().join(' ')
-                        : (xhr.responseJSON?.men || xhr.responseJSON?.message || 'Error desconocido.');
-
-                    if (!id && idUsuario) {
-                        $('#idUsuario').val(idUsuario);
-                        $('#passwordUsuario').val('').prop('required', false);
-                        $('#btnGuardarUsuario').text('Actualizar');
-                    }
-
-                    mostrarNotyf('error', `El usuario se guardó, pero no se pudieron guardar sus programas: ${detalle}`);
-                    listarUsuarios();
-                });
+                mostrarNotyf('success', response.men || 'Operación exitosa.');
+                cerrarModalConFoco(modalUsuario);
+                limpiarFormulario();
+                listarUsuarios();
             },
             error: function (xhr) {
                 const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el usuario.');
