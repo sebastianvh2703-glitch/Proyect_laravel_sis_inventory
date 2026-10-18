@@ -61,7 +61,7 @@ class BienController extends Controller
 
     private function obtenerBienAutorizado(int $idBien): Bien
     {
-        $bien = Bien::query()->where('st_registro', true)->findOrFail($idBien);
+        $bien = Bien::query()->findOrFail($idBien);
         $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null);
 
         return $bien;
@@ -96,8 +96,7 @@ class BienController extends Controller
     public function listarBienes(Request $request)
     {
         $usuario = $this->usuarioAutorizado();
-        $query = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo'])
-            ->where('bienes.st_registro', true);
+        $query = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo']);
 
         if (!$this->esAdministradorOCoordinador($usuario)) {
             $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
@@ -107,7 +106,9 @@ class BienController extends Controller
             });
         }
 
-        $bienes = $query->orderBy('descripcion')->get();
+        $bienes = $query->orderByRaw('CASE WHEN bienes.st_registro = 1 THEN 0 ELSE 1 END')
+            ->orderBy('descripcion')
+            ->get();
 
         return response()->json(['listar' => $bienes]);
     }
@@ -181,8 +182,9 @@ class BienController extends Controller
     public function eliminarBien(Request $request)
     {
         $bien = $this->obtenerBienAutorizado((int) $request->id_bien);
-        $bien->update(['st_registro' => false]);
+        $nuevoEstado = !$bien->st_registro;
+        $bien->update(['st_registro' => $nuevoEstado]);
 
-        return response()->json(['men' => 'Bien desactivado con éxito.']);
+        return response()->json(['men' => $nuevoEstado ? 'Bien activado con éxito.' : 'Bien desactivado con éxito.', 'activo' => $nuevoEstado]);
     }
 }
