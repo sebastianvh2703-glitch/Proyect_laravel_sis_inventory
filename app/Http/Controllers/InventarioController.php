@@ -125,7 +125,7 @@ class InventarioController extends Controller
 
     public function listarInventarios(Request $request)
     {
-        $query = Inventario::with([
+        $query = Inventario::query()->where('st_registro', true)->with([
             'programaEstudio',
             'sala',
             'coordinadorArea',
@@ -265,7 +265,7 @@ class InventarioController extends Controller
     public function obtenerInventarioPorId(Request $request)
     {
         $id = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
-        $inventario = Inventario::with([
+        $inventario = Inventario::query()->where('st_registro', true)->with([
             'programaEstudio',
             'sala',
             'coordinadorArea',
@@ -281,7 +281,7 @@ class InventarioController extends Controller
     public function actualizarInventario(UpdateInventarioRequest $request)
     {
         $id = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
-        $inventario = Inventario::findOrFail($id);
+        $inventario = Inventario::query()->where('st_registro', true)->findOrFail($id);
         $this->asegurarAccesoInventario($inventario);
         // Autorizar también el programa destino, no solo el inventario original.
         $this->asegurarAccesoPrograma((int) $request->idProgramaEstudio);
@@ -400,7 +400,7 @@ class InventarioController extends Controller
         ]);
 
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
-        $inventario = Inventario::findOrFail($idInventario);
+        $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
 
         if ($request->st_inventario === 'CERRADO' && Detalle_Inventario::where('idInventario', $inventario->idInventario)->where('st_registro', true)->count() === 0) {
