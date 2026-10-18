@@ -6,7 +6,6 @@ use App\Http\Requests\Sala\StoreSalaRequest;
 use App\Http\Requests\Sala\UpdateSalaRequest;
 use App\Models\Sala;
 use App\Models\Usuario;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class SalaController extends Controller
@@ -46,9 +45,13 @@ class SalaController extends Controller
     public function listarSalas(Request $request)
     {
         $usuario = $this->usuarioAutorizado();
-        $query = Sala::with('programaEstudio')
-            ->where('salas.st_registro', true)
-            ->orderBy('nombre');
+        $query = Sala::with('programaEstudio');
+
+        if (!$request->boolean('incluir_inactivos')) {
+            $query->where('salas.st_registro', true);
+        }
+
+        $query->orderBy('salas.st_registro', 'desc')->orderBy('nombre');
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
 
@@ -79,7 +82,7 @@ class SalaController extends Controller
 
     public function obtenerSalaPorId(Request $request)
     {
-        $sala = Sala::with('programaEstudio')->where('st_registro', true)->findOrFail($request->id_sala);
+        $sala = Sala::with('programaEstudio')->findOrFail($request->id_sala);
         $this->asegurarAccesoSala($sala);
 
         return response()->json(['sala' => $sala]);
@@ -101,13 +104,31 @@ class SalaController extends Controller
 
     public function eliminarSala(Request $request)
     {
-        try {
-            $sala = Sala::query()->where('st_registro', true)->findOrFail($request->id_sala);
-            $this->asegurarAccesoSala($sala);
-            $sala->update(['st_registro' => false]);
-            return response()->json(['men' => 'Sala desactivada con éxito.']);
-        } catch (QueryException $e) {
-            return response()->json(['men' => 'No se puede eliminar: tiene dependencias asociadas'], 409);
+        $request->validate([
+            'id_sala' => ['required', 'integer', 'exists:salas,idSala'],
+        ]);
+
+        $sala = Sala::query()->findOrFail($request->id_sala);
+        $this->asegurarAccesoSala($sala);
+
+        if (!$sala->st_registro) {
+            $sala->update(['st_registro' => true]);
+            return response()->json(['men' => 'Sala reactivada con éxito.']);
         }
+
+        $tieneBienesActivos = \App\Models\Bien::query()
+            ->where('idSala', $sala->idSala)
+            ->where('st_registro', true)
+            ->exists();
+
+        if ($tieneBienesActivos) {
+            return response()->json([
+                'men' => 'No se puede desactivar esta sala porque tiene bienes activos registrados. Traslada o da de baja los bienes antes de continuar.',
+            ], 409);
+        }
+
+        $sala->update(['st_registro' => false]);
+
+        return response()->json(['men' => 'Sala desactivada con éxito.']);
     }
 }
