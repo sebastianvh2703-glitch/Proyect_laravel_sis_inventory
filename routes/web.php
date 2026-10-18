@@ -71,11 +71,11 @@ Route::middleware('sesion')->group(function () {
     Route::controller(InventarioController::class)->group(function () {
         Route::get('inventario/listar', 'listarInventarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.lista');
         Route::get('inventario/personal', 'listarPersonalInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.personal');
-        Route::post('inventario/agregar', 'guardarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('inventario.agregar');
+        Route::post('inventario/agregar', 'guardarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('inventario.agregar');
         Route::get('inventario/obtener', 'obtenerInventarioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.inventario');
-        Route::post('inventario/editar', 'actualizarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('inventario.editar');
-        Route::post('inventario/eliminar', 'eliminarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('inventario.eliminar');
-        Route::post('inventario/estado', 'cambiarEstadoInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('inventario.estado');
+        Route::post('inventario/editar', 'actualizarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('inventario.editar');
+        Route::post('inventario/eliminar', 'eliminarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('inventario.eliminar');
+        Route::post('inventario/estado', 'cambiarEstadoInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('inventario.estado');
         Route::post('inventario/correlativo', 'correlativoInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.correlativo');
         Route::get('modulo/inventarios', function () {
             return view('paginas.Minventario');
