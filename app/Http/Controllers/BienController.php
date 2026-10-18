@@ -6,6 +6,7 @@ use App\Helpers\Permisos;
 use App\Http\Requests\Bien\StoreBienRequest;
 use App\Http\Requests\Bien\UpdateBienRequest;
 use App\Models\Bien;
+use App\Models\Grupo;
 use App\Models\Sala;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
@@ -65,6 +66,19 @@ class BienController extends Controller
         return $bien;
     }
 
+    private function asegurarGrupoDeSala(?int $idGrupo, ?int $idSala): void
+    {
+        if (!$idGrupo) {
+            return;
+        }
+
+        $grupo = Grupo::query()->where('st_registro', true)->findOrFail($idGrupo);
+
+        if ((int) ($grupo->idSala ?? 0) !== (int) ($idSala ?? 0)) {
+            abort(422, 'El grupo seleccionado no pertenece a la sala indicada.');
+        }
+    }
+
     public function listarBienes(Request $request)
     {
         $usuario = $this->usuarioAutorizado();
@@ -86,11 +100,15 @@ class BienController extends Controller
 
     public function guardarBien(StoreBienRequest $request)
     {
-        $this->asegurarAccesoSala($request->filled('idSala') ? (int) $request->idSala : null);
+        $idSala = $request->filled('idSala') ? (int) $request->idSala : null;
+        $idGrupo = $request->filled('idGrupo') ? (int) $request->idGrupo : null;
+
+        $this->asegurarAccesoSala($idSala);
+        $this->asegurarGrupoDeSala($idGrupo, $idSala);
 
         Bien::create([
-            'idSala' => $request->idSala ?: null,
-            'idGrupo' => $request->idGrupo ?: null,
+            'idSala' => $idSala,
+            'idGrupo' => $idGrupo,
             'idTipo' => $request->idTipo,
             'idEstado' => $request->idEstado,
             'idMarca' => $request->idMarca ?: null,
@@ -116,11 +134,15 @@ class BienController extends Controller
     public function actualizarBien(UpdateBienRequest $request)
     {
         $bien = $this->obtenerBienAutorizado((int) $request->id);
-        $this->asegurarAccesoSala($request->filled('idSala') ? (int) $request->idSala : null);
+        $idSala = $request->filled('idSala') ? (int) $request->idSala : null;
+        $idGrupo = $request->filled('idGrupo') ? (int) $request->idGrupo : null;
+
+        $this->asegurarAccesoSala($idSala);
+        $this->asegurarGrupoDeSala($idGrupo, $idSala);
 
         $bien->update([
-            'idSala' => $request->idSala ?: null,
-            'idGrupo' => $request->idGrupo ?: null,
+            'idSala' => $idSala,
+            'idGrupo' => $idGrupo,
             'idTipo' => $request->idTipo,
             'idEstado' => $request->idEstado,
             'idMarca' => $request->idMarca ?: null,
