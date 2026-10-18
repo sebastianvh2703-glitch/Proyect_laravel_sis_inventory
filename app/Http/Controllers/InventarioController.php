@@ -195,7 +195,8 @@ class InventarioController extends Controller
         }
 
         try {
-            $inventario = Inventario::create([
+            $inventario = \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
+                $inventario = Inventario::create([
                 'idProgramaEstudio' => $request->idProgramaEstudio,
                 'idSala' => $request->idSala,
                 'serie' => strtoupper(trim($request->serie)),
@@ -210,7 +211,10 @@ class InventarioController extends Controller
                 'st_registro' => true,
             ]);
 
-            $this->copiarBienesDeSalaAlInventario($inventario);
+                $this->copiarBienesDeSalaAlInventario($inventario);
+
+                return $inventario;
+            });
 
             return response()->json([
                 'men' => 'Inventario registrado con éxito.',
