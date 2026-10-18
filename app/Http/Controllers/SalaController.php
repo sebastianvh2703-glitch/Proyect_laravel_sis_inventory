@@ -11,15 +11,49 @@ use Illuminate\Http\Request;
 
 class SalaController extends Controller
 {
+    private function usuarioAutorizado(): Usuario
+    {
+        $idUsuario = (int) session('idUsuario', 0);
+        $usuario = $idUsuario > 0 ? Usuario::with('rol')->find($idUsuario) : null;
+
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+            abort(403, 'La sesión no es válida.');
+        }
+
+        return $usuario;
+    }
+
+    private function esAdministradorOCoordinador(Usuario $usuario): bool
+    {
+        $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+        return in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
+    }
+
+    private function asegurarAccesoSala(Sala $sala): void
+    {
+        $usuario = $this->usuarioAutorizado();
+
+        if ($this->esAdministradorOCoordinador($usuario)) {
+            return;
+        }
+
+        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
+        if (!$sala->idProgramaEstudio || !in_array((int) $sala->idProgramaEstudio, $idsPermitidos, true)) {
+            abort(403, 'No tienes permisos para acceder a esta sala.');
+        }
+    }
+
     public function listarSalas(Request $request)
     {
-        $query = Sala::with('programaEstudio')->orderBy('nombre');
+        $usuario = $this->usuarioAutorizado();
+        $query = Sala::with('programaEstudio')
+            ->where('salas.st_registro', true)
+            ->orderBy('nombre');
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
-        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion();
-        $rolActual = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
 
-        if (!in_array($rolActual, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if (!$this->esAdministradorOCoordinador($usuario)) {
+            $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
             $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
         }
 
@@ -27,8 +61,7 @@ class SalaController extends Controller
             $query->where('idProgramaEstudio', $idPrograma);
         }
 
-        $salas = $query->get();
-        return response()->json(['listar' => $salas]);
+        return response()->json(['listar' => $query->get()]);
     }
 
     public function guardarSala(StoreSalaRequest $request)
@@ -46,13 +79,16 @@ class SalaController extends Controller
 
     public function obtenerSalaPorId(Request $request)
     {
-        $sala = Sala::findOrFail($request->id_sala);
+        $sala = Sala::query()->where('st_registro', true)->findOrFail($request->id_sala);
+        $this->asegurarAccesoSala($sala);
+
         return response()->json(['sala' => $sala]);
     }
 
     public function actualizarSala(UpdateSalaRequest $request)
     {
-        $sala = Sala::findOrFail($request->id);
+        $sala = Sala::query()->where('st_registro', true)->findOrFail($request->id);
+        $this->asegurarAccesoSala($sala);
         $sala->update([
             'idProgramaEstudio' => $request->idProgramaEstudio ?: null,
             'nombre' => trim($request->nombre),
@@ -66,7 +102,8 @@ class SalaController extends Controller
     public function eliminarSala(Request $request)
     {
         try {
-            $sala = Sala::findOrFail($request->id_sala);
+            $sala = Sala::query()->where('st_registro', true)->findOrFail($request->id_sala);
+            $this->asegurarAccesoSala($sala);
             $sala->update(['st_registro' => false]);
             return response()->json(['men' => 'Sala desactivada con éxito.']);
         } catch (QueryException $e) {
