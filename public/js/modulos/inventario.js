@@ -78,7 +78,7 @@ $(document).ready(function () {
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
-        order: [[0, 'desc']],
+        order: [[7, 'asc'], [0, 'desc']],
         columns: [
             { data: 'idInventario' },
             { data: null, render: function (data, type, row) { const nombre = row.programa_estudio?.nombre || row.programaEstudio?.nombre; return escaparHtml(nombre || 'No asignado'); } },
@@ -86,7 +86,8 @@ $(document).ready(function () {
             { data: 'serie', render: function (data, type, row) { return escaparHtml(`${data || 'Sin serie'}-${row.numero || 'Sin número'}`); } },
             { data: null, render: function (data, type, row) { const persona = row.coordinador_area || row.coordinadorArea; const nombre = persona ? `${persona.nombre || ''} ${persona.apellido || ''}`.trim() : ''; return escaparHtml(nombre || 'No asignado'); } },
             { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
-            { data: 'st_inventario', render: function (data, type, row) { return row.st_registro ? estadoBadge(data) : '<span class="badge bg-secondary">Desactivado · ' + escaparHtml(data || 'S/M') + '</span>'; } },
+            { data: 'st_inventario', render: function (data, type, row) { return row.st_registro ? estadoBadge(data) : '<span class="badge bg-secondary">Desactivado · ' + escaparHtml(data || 'Sin estado') + '</span>'; } },
+            { data: 'st_registro', visible: false, searchable: false, render: function (data, type) { if (type !== 'display' && type !== 'filter') return data === true || data === 1 || data === '1' ? 0 : 1; return ''; } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
                 const btnDetalle = `<button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="${id}" title="Detalle"><i class="bi bi-list-ul"></i></button>`;
                 if (!row.st_registro) {
