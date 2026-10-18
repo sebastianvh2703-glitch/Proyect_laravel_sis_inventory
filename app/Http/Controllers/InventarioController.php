@@ -208,11 +208,10 @@ class InventarioController extends Controller
         $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
         $this->validarResponsablesDelPrograma($request);
 
-        if (($request->st_inventario ?? 'ABIERTO') === 'ABIERTO') {
-            $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
-            if ($respuesta) {
-                return $respuesta;
-            }
+        // Todo inventario nuevo inicia abierto; el cierre/anulación son acciones explícitas.
+        $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
+        if ($respuesta) {
+            return $respuesta;
         }
 
         try {
@@ -228,7 +227,7 @@ class InventarioController extends Controller
                     'idAsistenteAreaT2' => $request->idAsistenteAreaT2 ?: null,
                     'fechaEntrega' => $request->fechaEntrega ?: now()->toDateString(),
                     'observacion' => trim($request->observacion ?? ''),
-                    'st_inventario' => $request->st_inventario ?? 'ABIERTO',
+                    'st_inventario' => 'ABIERTO',
                     'st_registro' => true,
                 ]);
 
@@ -283,6 +282,11 @@ class InventarioController extends Controller
         $id = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::query()->where('st_registro', true)->findOrFail($id);
         $this->asegurarAccesoInventario($inventario);
+
+        if ($inventario->st_inventario !== 'ABIERTO') {
+            return response()->json(['message' => 'Solo se pueden modificar inventarios abiertos.'], 422);
+        }
+
         // Autorizar también el programa destino, no solo el inventario original.
         $this->asegurarAccesoPrograma((int) $request->idProgramaEstudio);
         $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
@@ -402,6 +406,19 @@ class InventarioController extends Controller
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
+
+        if ($inventario->st_inventario === 'ANULADO') {
+            return response()->json(['message' => 'Un inventario anulado no puede cambiar de estado.'], 422);
+        }
+
+        $transicionesPermitidas = [
+            'ABIERTO' => ['CERRADO', 'ANULADO'],
+            'CERRADO' => ['ABIERTO', 'ANULADO'],
+        ];
+
+        if (!in_array($request->st_inventario, $transicionesPermitidas[$inventario->st_inventario] ?? [], true)) {
+            return response()->json(['message' => 'La transición de estado solicitada no está permitida.'], 422);
+        }
 
         if ($request->st_inventario === 'CERRADO' && Detalle_Inventario::where('idInventario', $inventario->idInventario)->where('st_registro', true)->count() === 0) {
             return response()->json([
