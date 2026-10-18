@@ -10,7 +10,7 @@ $(document).ready(function () {
         order: [[4, 'asc'], [0, 'desc']],
         columns: [
             { data: 'idInstitucion' },
-            { data: 'ruc' },
+            { data: 'ruc', render: function (data) { return data || 'Sin RUC'; } },
             { data: 'nombre' },
             { data: 'director', render: function (data) { return data || 'Sin director'; } },
             { data: 'st_registro', render: function (data, type) {
