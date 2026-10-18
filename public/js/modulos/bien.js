@@ -1,4 +1,10 @@
 $(document).ready(function () {
+    const puedeEditar = !!window.puedeEditar;
+    const btnNuevoBien = document.querySelector('[data-bs-target="#agregarBien"]');
+
+    if (btnNuevoBien) {
+        btnNuevoBien.style.display = puedeEditar ? '' : 'none';
+    }
     const modalBien = new bootstrap.Modal(document.getElementById('agregarBien'));
     const modalDetalleBien = new bootstrap.Modal(document.getElementById('detalleBien'));
     const escaparTexto = function (valor) {
@@ -35,6 +41,10 @@ $(document).ready(function () {
             } },
             { data: 'idBien', orderable: false, render: function (id, type, row) {
                 const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVer" data-id="${id}"><i class="bi bi-eye"></i></button>`;
+                if (!puedeEditar) {
+                    return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
+                }
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         ${verBtn}
@@ -111,6 +121,7 @@ $(document).ready(function () {
     }
 
     $('#frmBien').on('submit', function (e) {
+        if (!puedeEditar) { e.preventDefault(); return; }
         e.preventDefault();
         const id = $('#idBien').val();
         const idSala = $('#idSalaBien').val() || null;
@@ -192,6 +203,7 @@ $(document).ready(function () {
     });
 
     $('#dtBien tbody').on('click', '.btnEditar', function () {
+        if (!puedeEditar) return;
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_bien: id }, function (response) {
             const bien = response.bien;
@@ -212,6 +224,7 @@ $(document).ready(function () {
     });
 
     $('#dtBien tbody').on('click', '.btnEliminar', function () {
+        if (!puedeEditar) return;
         const id = $(this).data('id');
         Mconfirmar('Eliminar bien', '¿Deseas desactivar este bien?', function () {
             $.ajax({
