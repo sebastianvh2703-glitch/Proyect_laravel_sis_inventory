@@ -74,8 +74,8 @@ class ReporteController extends Controller
         $query = Sala::query()->orderBy('nombre');
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
-        $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
         $usuario = $this->usuarioAutorizado();
+        $rol = \\App\\Helpers\\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
         if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             $idsPermitidos = $this->idsProgramasPermitidos();
