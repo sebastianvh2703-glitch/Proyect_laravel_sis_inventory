@@ -180,7 +180,7 @@ $(document).ready(function () {
                 listarUsuarios();
             },
             error: function (xhr) {
-                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el usuario.');
+                const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || xhr.responseJSON?.message || 'No se pudo guardar el usuario.');
                 mostrarNotyf('error', mensaje);
             }
         });
@@ -198,7 +198,7 @@ $(document).ready(function () {
             $('#passwordUsuario').prop('required', false);
             $('#btnGuardarUsuario').text('Actualizar');
 
-            sincronizarProgramasUsuario(usuario.usuarioProgramaEstudios || []);
+            sincronizarProgramasUsuario(usuario.usuarioProgramaEstudios || usuario.usuario_programa_estudios || []);
             modalUsuario.show();
         });
     });
