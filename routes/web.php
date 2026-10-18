@@ -172,7 +172,7 @@ Route::middleware('sesion')->group(function () {
     });
 
     Route::controller(ModeloController::class)->group(function () {
-        Route::get('modelo/listar', 'listarModelos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.lista');
+        Route::get('modelo/listar', 'listarModelos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('modelo.lista');
         Route::post('modelo/agregar', 'guardarModelo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.agregar');
         Route::get('modelo/obtener', 'obtenerModeloPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.modelo');
         Route::post('modelo/editar', 'actualizarModelo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.editar');
