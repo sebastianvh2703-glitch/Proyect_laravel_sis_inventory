@@ -85,9 +85,12 @@ $(document).ready(function () {
             { data: 'serie', render: function (data, type, row) { return escaparHtml(`${data || 'S/M'}-${row.numero || 'S/M'}`); } },
             { data: 'coordinadorArea', render: function (data) { return escaparHtml(data ? `${data.nombre || ''} ${data.apellido || ''}`.trim() : 'S/M'); } },
             { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
-            { data: 'st_inventario', render: function (data) { return estadoBadge(data); } },
+            { data: 'st_inventario', render: function (data, type, row) { return row.st_registro ? estadoBadge(data) : '<span class="badge bg-secondary">Desactivado · ' + escaparHtml(data || 'S/M') + '</span>'; } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
                 const btnDetalle = `<button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="${id}" title="Detalle"><i class="bi bi-list-ul"></i></button>`;
+                if (!row.st_registro) {
+                    return '<span class="text-muted small">Sin acciones</span>';
+                }
                 if (!puedeEditar) {
                     return `<div class="d-flex justify-content-center gap-2 flex-wrap">${btnDetalle}</div>`;
                 }
