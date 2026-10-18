@@ -40,18 +40,25 @@ $(document).ready(function () {
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idSala', orderable: false, render: function (id) {
+            { data: 'idSala', orderable: false, render: function (id, type, row) {
                 const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVerSala" data-id="${id}" title="Ver detalles"><i class="bi bi-eye"></i></button>`;
 
                 if (!puedeEditar) {
                     return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
                 }
 
+                const btnEditar = row.st_registro
+                    ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar"><i class="bi bi-pencil"></i></button>`
+                    : '';
+                const btnEstado = row.st_registro
+                    ? `<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Desactivar"><i class="bi bi-trash"></i></button>`
+                    : `<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="${id}" title="Reactivar"><i class="bi bi-check-lg"></i></button>`;
+
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         ${verBtn}
-                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
+                        ${btnEditar}
+                        ${btnEstado}
                     </div>`;
             } }
         ]
@@ -68,7 +75,7 @@ $(document).ready(function () {
     }
 
     function listarSalas() {
-        $.get(window.urlListar, function (response) {
+        $.get(window.urlListar, { incluir_inactivos: 1 }, function (response) {
             table.clear().rows.add(response.listar || []).draw();
         });
     }
@@ -161,13 +168,16 @@ $(document).ready(function () {
         }
 
         const id = $(this).data('id');
-        Mconfirmar('Eliminar sala', '¿Deseas desactivar esta sala?', function () {
+        const salaActiva = table.rows().data().toArray().some(function (sala) {
+            return String(sala.idSala) === String(id) && !!sala.st_registro;
+        });
+        Mconfirmar(salaActiva ? 'Desactivar sala' : 'Reactivar sala', salaActiva ? '¿Deseas desactivar esta sala?' : '¿Deseas reactivar esta sala?', function () {
             $.ajax({
                 type: 'POST',
                 url: window.urlEliminar,
                 data: { id_sala: id },
                 success: function (response) {
-                    mostrarNotyf('success', response.men || 'Sala desactivada.');
+                    mostrarNotyf('success', response.men || (salaActiva ? 'Sala desactivada.' : 'Sala reactivada.'));
                     listarSalas();
                 },
                 error: function (xhr) {
