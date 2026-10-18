@@ -236,6 +236,7 @@ class ReporteController extends Controller
         $programa = $inventario['programa_estudio']['nombre'] ?? $inventario['programaEstudio']['nombre'] ?? 'No asignado';
         $coordinador = $this->nombreCompleto($inventario['coordinador_area'] ?? $inventario['coordinadorArea'] ?? null);
         $responsableEntrega = $this->nombreCompleto($inventario['asistente_area_t1'] ?? $inventario['asistenteAreaT1'] ?? null);
+        $asistenteT2 = $this->nombreCompleto($inventario['asistente_area_t2'] ?? $inventario['asistenteAreaT2'] ?? null);
         $fechaEntrega = $inventario['fechaEntrega'] ?? now()->toDateString();
 
         $sheet->mergeCells('B2:E5');
@@ -267,6 +268,10 @@ class ReporteController extends Controller
         $sheet->setCellValue('J10', 'Fecha de entrega');
         $sheet->mergeCells('K10:L10');
         $sheet->setCellValue('K10', $fechaEntrega);
+
+        $sheet->setCellValue('B11', 'Asistente T2');
+        $sheet->mergeCells('C11:H11');
+        $sheet->setCellValue('C11', $asistenteT2);
 
         $sheet->setCellValue('B12', 'Sala');
         $sheet->mergeCells('C12:D12');
