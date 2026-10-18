@@ -195,10 +195,10 @@ Route::middleware('sesion')->group(function () {
 
     Route::controller(GrupoController::class)->group(function () {
         Route::get('grupo/listar', 'listarGrupos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('grupo.lista');
-        Route::post('grupo/agregar', 'guardarGrupo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('grupo.agregar');
+        Route::post('grupo/agregar', 'guardarGrupo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('grupo.agregar');
         Route::get('grupo/obtener', 'obtenerGrupoPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.grupo');
-        Route::post('grupo/editar', 'actualizarGrupo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('grupo.editar');
-        Route::post('grupo/eliminar', 'eliminarGrupo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('grupo.eliminar');
+        Route::post('grupo/editar', 'actualizarGrupo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('grupo.editar');
+        Route::post('grupo/eliminar', 'eliminarGrupo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('grupo.eliminar');
         Route::get('modulo/grupos', function () {
             return view('paginas.Mgrupo');
         })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('grupo.index');
