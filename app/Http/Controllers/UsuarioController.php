@@ -26,6 +26,7 @@ class UsuarioController extends Controller
             ->select('*')->first();
 
         if ($usuario && Hash::check($request->password, $usuario->password)) {
+            session()->regenerate();
             $programasPermitidos = \App\Models\Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
             session([
