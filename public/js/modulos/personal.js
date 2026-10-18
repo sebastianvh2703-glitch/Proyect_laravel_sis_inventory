@@ -34,7 +34,7 @@ $(document).ready(function () {
                 const nombreCompleto = `${row.apellido || ''} ${row.nombre || ''}`.trim();
                 return escaparHtml(nombreCompleto || 'Sin nombre');
             } },
-            { data: 'dni', render: function (data) { return escaparHtml(data); } },
+            { data: 'dni', render: function (data) { return escaparHtml(data || 'Sin DNI'); } },
             { data: 'email', render: function (data) { return escaparHtml(data || 'Sin correo'); } },
             { data: 'st_registro', render: function (data, type) {
                 const activo = data === true || data === 1 || data === '1';
