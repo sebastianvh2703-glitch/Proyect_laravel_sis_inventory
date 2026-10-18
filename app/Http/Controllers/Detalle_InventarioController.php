@@ -36,7 +36,7 @@ class Detalle_InventarioController extends Controller
 
     private function obtenerInventarioAutorizado(int $idInventario): Inventario
     {
-        $inventario = Inventario::query()->findOrFail($idInventario);
+        $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
 
         return $inventario;
@@ -117,6 +117,7 @@ class Detalle_InventarioController extends Controller
     public function obtenerDetalleInventarioPorId(Request $request)
     {
         $detalle = Detalle_Inventario::with(['bien', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
+            ->where('st_registro', true)
             ->findOrFail($request->id_detalle_inventario);
         $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
 
@@ -129,7 +130,7 @@ class Detalle_InventarioController extends Controller
             'id' => 'required|exists:detalle_inventarios,idInventarioDetalle',
         ]);
 
-        $detalle = Detalle_Inventario::findOrFail($request->id);
+        $detalle = Detalle_Inventario::where('st_registro', true)->findOrFail($request->id);
         $inventario = $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
         if ($inventario->st_inventario !== 'ABIERTO') {
             return response()->json(['message' => 'Solo se pueden modificar detalles de inventarios abiertos.'], 422);
@@ -145,7 +146,7 @@ class Detalle_InventarioController extends Controller
 
     public function eliminarDetalleInventario(Request $request)
     {
-        $detalle = Detalle_Inventario::findOrFail($request->id_detalle_inventario);
+        $detalle = Detalle_Inventario::where('st_registro', true)->findOrFail($request->id_detalle_inventario);
         $inventario = $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
         if ($inventario->st_inventario !== 'ABIERTO') {
             return response()->json(['message' => 'Solo se pueden eliminar detalles de inventarios abiertos.'], 422);
