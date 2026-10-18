@@ -15,6 +15,7 @@ class UpdateSalaRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'id' => ['required', 'integer', Rule::exists('salas', 'idSala')->where('st_registro', true)],
             'idProgramaEstudio' => ['nullable', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where('st_registro', true)],
             'nombre' => ['required', 'string', 'max:60'],
             'ubicacion' => ['nullable', 'string', 'max:150'],
