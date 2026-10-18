@@ -133,34 +133,34 @@
             </div>
         @else
             <div class="encabezado">
-                <h1>Inventario {{ $inventario['sala']['nombre'] ?? 'S/M' }}</h1>
+                <h1>Inventario {{ $inventario['sala']['nombre'] ?? 'No asignada' }}</h1>
                 <div class="muted">Emitido: {{ now()->format('d/m/Y H:i') }}</div>
             </div>
 
             <table class="datos-principales">
                 <tr>
                     <th>Programa</th>
-                    <td>{{ $inventario['programaEstudio']['nombre'] ?? 'S/M' }}</td>
+                    <td>{{ $inventario['programaEstudio']['nombre'] ?? 'No asignado' }}</td>
                     <th>Correlativo</th>
-                    <td>{{ (($inventario['serie'] ?? '') . '-' . ($inventario['numero'] ?? '')) ?: 'S/M' }}</td>
+                    <td>{{ (($inventario['serie'] ?? '') . '-' . ($inventario['numero'] ?? '')) ?: 'Sin observaciones' }}</td>
                 </tr>
                 <tr>
                     <th>Sala</th>
-                    <td>{{ $inventario['sala']['nombre'] ?? 'S/M' }}</td>
+                    <td>{{ $inventario['sala']['nombre'] ?? 'No asignado' }}</td>
                     <th>Fecha entrega</th>
-                    <td>{{ !empty($inventario['fechaEntrega']) ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('d/m/Y') : 'S/M' }}</td>
+                    <td>{{ !empty($inventario['fechaEntrega']) ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('d/m/Y')  : 'Sin fecha' }}</td>
                 </tr>
                 <tr>
                     <th>Coordinador</th>
-                    <td>{{ trim((($inventario['coordinadorArea']['nombre'] ?? '') . ' ' . ($inventario['coordinadorArea']['apellido'] ?? ''))) ?: 'S/M' }}</td>
+                    <td>{{ trim((($inventario['coordinadorArea']['nombre'] ?? '') . ' ' . ($inventario['coordinadorArea']['apellido'] ?? ''))) ?: 'Sin dato' }}</td>
                     <th>Responsable</th>
-                    <td>{{ trim((($inventario['asistenteAreaT1']['nombre'] ?? '') . ' ' . ($inventario['asistenteAreaT1']['apellido'] ?? ''))) ?: 'S/M' }}</td>
+                    <td>{{ trim((($inventario['asistenteAreaT1']['nombre'] ?? '') . ' ' . ($inventario['asistenteAreaT1']['apellido'] ?? ''))) ?: 'Sin dato' }}</td>
                 </tr>
                 <tr>
                     <th>Estado</th>
-                    <td><span class="badge">{{ $inventario['st_inventario'] ?? 'S/M' }}</span></td>
+                    <td><span class="badge">{{ $inventario['st_inventario'] ?? 'No asignado' }}</span></td>
                     <th>Observación</th>
-                    <td>{{ $inventario['observacion'] ?: 'S/M' }}</td>
+                    <td>{{ $inventario['observacion'] ?: 'Sin dato' }}</td>
                 </tr>
             </table>
 
@@ -194,13 +194,13 @@
                             @foreach ($items as $detalle)
                                 <tr>
                                     <td>{{ $indiceGeneral++ }}</td>
-                                    <td>{{ $detalle->cbi ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->descripcion ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->nombreMarca ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->nombreModelo ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->serieMedida ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->nombreEstado ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->otrasEspecificaciones ?: 'S/M' }}</td>
+                                    <td>{{ $detalle->cbi ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->descripcion ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->nombreMarca ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->nombreModelo ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->serieMedida ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->nombreEstado ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->otrasEspecificaciones ?: 'Sin dato' }}</td>
                                 </tr>
                             @endforeach
                         @endforeach
@@ -212,13 +212,13 @@
                             @foreach ($agrupado['OTROS BIENES'] as $detalle)
                                 <tr>
                                     <td>{{ $indiceGeneral++ }}</td>
-                                    <td>{{ $detalle->cbi ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->descripcion ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->nombreMarca ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->nombreModelo ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->serieMedida ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->nombreEstado ?: 'S/M' }}</td>
-                                    <td>{{ $detalle->otrasEspecificaciones ?: 'S/M' }}</td>
+                                    <td>{{ $detalle->cbi ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->descripcion ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->nombreMarca ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->nombreModelo ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->serieMedida ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->nombreEstado ?: 'Sin dato' }}</td>
+                                    <td>{{ $detalle->otrasEspecificaciones ?: 'Sin dato' }}</td>
                                 </tr>
                             @endforeach
                         @endif
