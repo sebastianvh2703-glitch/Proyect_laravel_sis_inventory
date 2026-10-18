@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Usuario;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -9,7 +10,15 @@ class VerificarSesion
 {
     public function handle(Request $request, Closure $next)
     {
-        if (!session()->has('idUsuario') && !session()->has('usuario')) {
+        $idUsuario = (int) session('idUsuario', 0);
+        $usuario = $idUsuario > 0
+            ? Usuario::with('rol')->find($idUsuario)
+            : null;
+
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
             return redirect()->route('acceso.index');
         }
 
