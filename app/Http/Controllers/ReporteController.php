@@ -34,7 +34,7 @@ class ReporteController extends Controller
     protected function idsProgramasPermitidos(): array
     {
         $usuario = $this->usuarioAutorizado();
-        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+        $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
         if (!$usuario || in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             return [];
@@ -51,7 +51,7 @@ class ReporteController extends Controller
     protected function queryProgramasPermitidos()
     {
         $usuario = $this->usuarioAutorizado();
-        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+        $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
         $query = Programa_Estudio::query()->orderBy('nombre');
 
         if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
@@ -74,7 +74,7 @@ class ReporteController extends Controller
         $query = Sala::query()->orderBy('nombre');
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
-        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+        $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
         $usuario = $this->usuarioAutorizado();
 
         if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
@@ -119,7 +119,7 @@ class ReporteController extends Controller
         }
 
         $usuario = $this->usuarioAutorizado();
-        $rol = \App\Helpers\Permisos::normalizarRol((string) session('nomRol', ''));
+        $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
         if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
             $idsPermitidos = $this->idsProgramasPermitidos();
