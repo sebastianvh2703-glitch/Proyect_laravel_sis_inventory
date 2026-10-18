@@ -1,17 +1,17 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Helpers\\Permisos;
-use App\\Http\\Requests\\Grupo\\StoreGrupoRequest;
-use App\\Http\\Requests\\Grupo\\UpdateGrupoRequest;
-use App\\Models\\Bien;
-use App\\Models\\Grupo;
-use App\\Models\\Sala;
-use App\\Models\\Usuario;
-use Illuminate\\Database\\QueryException;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
+use App\Helpers\Permisos;
+use App\Http\Requests\Grupo\StoreGrupoRequest;
+use App\Http\Requests\Grupo\UpdateGrupoRequest;
+use App\Models\Bien;
+use App\Models\Grupo;
+use App\Models\Sala;
+use App\Models\Usuario;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class GrupoController extends Controller
 {
@@ -145,12 +145,21 @@ class GrupoController extends Controller
 
             $resultado = DB::transaction(function () use ($request, $idGrupo) {
                 $grupo = Grupo::query()->with('sala')
-                    ->where('st_registro', true)
                     ->whereKey($idGrupo)
                     ->lockForUpdate()
                     ->firstOrFail();
 
                 $this->validarAccesoGrupo($grupo);
+
+                // El mismo botón permite reactivar; los bienes no se reasignan automáticamente.
+                if (!$grupo->st_registro) {
+                    $grupo->update(['st_registro' => true]);
+
+                    return [
+                        'requiere_confirmacion' => false,
+                        'men' => 'Grupo reactivado con éxito. Los bienes siguen sin grupo.',
+                    ];
+                }
 
                 $cantidadBienes = Bien::query()->where('idGrupo', $grupo->idGrupo)->count();
                 $confirmado = $request->boolean('confirmar');
