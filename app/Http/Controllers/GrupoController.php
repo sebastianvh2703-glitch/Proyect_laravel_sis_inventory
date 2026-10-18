@@ -1,15 +1,17 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use App\Helpers\Permisos;
-use App\Http\Requests\Grupo\StoreGrupoRequest;
-use App\Http\Requests\Grupo\UpdateGrupoRequest;
-use App\Models\Grupo;
-use App\Models\Sala;
-use App\Models\Usuario;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\Request;
+use App\\Helpers\\Permisos;
+use App\\Http\\Requests\\Grupo\\StoreGrupoRequest;
+use App\\Http\\Requests\\Grupo\\UpdateGrupoRequest;
+use App\\Models\\Bien;
+use App\\Models\\Grupo;
+use App\\Models\\Sala;
+use App\\Models\\Usuario;
+use Illuminate\\Database\\QueryException;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
 
 class GrupoController extends Controller
 {
@@ -68,7 +70,7 @@ class GrupoController extends Controller
     public function listarGrupos(Request $request)
     {
         $usuario = $this->usuarioAutorizado();
-        $query = Grupo::with('sala')->where('st_registro', true);
+        $query = Grupo::with('sala');
         $programasPermitidos = $this->programasPermitidos($usuario);
 
         if (!$this->esAdministradorOCoordinador($usuario)) {
@@ -77,7 +79,11 @@ class GrupoController extends Controller
             });
         }
 
-        $grupos = $query->orderBy('nombre')->get();
+        // Los inactivos permanecen visibles, siempre al final de la lista.
+        $grupos = $query->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
+            ->orderBy('nombre')
+            ->get();
+
         return response()->json(['listar' => $grupos]);
     }
 
@@ -106,7 +112,7 @@ class GrupoController extends Controller
             'bienes.tipo',
             'bienes.marca',
             'bienes.modelo',
-        ])->where('grupos.st_registro', true)->findOrFail($request->id_grupo);
+        ])->findOrFail($request->id_grupo);
 
         $this->validarAccesoGrupo($grupo);
 
@@ -131,12 +137,50 @@ class GrupoController extends Controller
     public function eliminarGrupo(Request $request)
     {
         try {
-            $grupo = Grupo::query()->where('st_registro', true)->with('sala')->findOrFail($request->id_grupo);
-            $this->validarAccesoGrupo($grupo);
-            $grupo->update(['st_registro' => false]);
-            return response()->json(['men' => 'Grupo desactivado con éxito.']);
+            $idGrupo = (int) $request->input('id_grupo');
+
+            if ($idGrupo <= 0) {
+                return response()->json(['men' => 'Debes seleccionar un grupo válido.'], 422);
+            }
+
+            $resultado = DB::transaction(function () use ($request, $idGrupo) {
+                $grupo = Grupo::query()->with('sala')
+                    ->where('st_registro', true)
+                    ->whereKey($idGrupo)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $this->validarAccesoGrupo($grupo);
+
+                $cantidadBienes = Bien::query()->where('idGrupo', $grupo->idGrupo)->count();
+                $confirmado = $request->boolean('confirmar');
+
+                if ($cantidadBienes > 0 && !$confirmado) {
+                    return [
+                        'requiere_confirmacion' => true,
+                        'cantidad_bienes' => $cantidadBienes,
+                    ];
+                }
+
+                // Se conserva cada bien; solo se elimina su asociación al grupo.
+                Bien::query()->where('idGrupo', $grupo->idGrupo)->update(['idGrupo' => null]);
+                $grupo->update(['st_registro' => false]);
+
+                return [
+                    'requiere_confirmacion' => false,
+                    'men' => $cantidadBienes > 0
+                        ? "Grupo desactivado. {$cantidadBienes} bien(es) quedaron sin grupo."
+                        : 'Grupo desactivado con éxito.',
+                ];
+            });
+
+            if ($resultado['requiere_confirmacion']) {
+                return response()->json($resultado, 409);
+            }
+
+            return response()->json($resultado);
         } catch (QueryException $e) {
-            return response()->json(['men' => 'No se puede eliminar: tiene dependencias asociadas'], 409);
+            return response()->json(['men' => 'No se pudo desactivar el grupo porque existen otros registros relacionados.'], 409);
         }
     }
 }
