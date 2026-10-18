@@ -1,4 +1,8 @@
 $(document).ready(function () {
+    function escaparHtml(valor) {
+        return $('<div>').text(valor ?? '').html();
+    }
+
     const modalUsuario = new bootstrap.Modal(document.getElementById('agregarUsuario'));
     const table = $('#dtUsuario').DataTable({
         paging: true,
@@ -9,12 +13,12 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idUsuario' },
-            { data: 'nickname' },
+            { data: 'nickname', render: function (data) { return escaparHtml(data); } },
             { data: 'personal', render: function (data) {
                 if (!data) return '—';
-                return `${data.apellido || ''} ${data.nombre || ''}`.trim();
+                return escaparHtml(`${data.apellido || ''} ${data.nombre || ''}`.trim());
             } },
-            { data: 'rol', render: function (data) { return data ? data.nombreRol : '—'; } },
+            { data: 'rol', render: function (data) { return data ? escaparHtml(data.nombreRol) : '—'; } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
