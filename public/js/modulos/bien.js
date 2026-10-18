@@ -18,8 +18,8 @@ $(document).ready(function () {
             }[caracter];
         });
     };
-    const formatearTexto = function (valor) {
-        return valor === null || valor === undefined || valor === '' ? 'S/M' : escaparTexto(valor);
+    const formatearTexto = function (valor, reemplazo = 'Sin dato') {
+        return valor === null || valor === undefined || valor === '' ? reemplazo : escaparTexto(valor);
     };
     const table = $('#dtBien').DataTable({
         paging: true,
@@ -31,12 +31,12 @@ $(document).ready(function () {
         buttons: ['copy', 'excel', 'pdf'],
         columns: [
             { data: 'idBien', render: formatearTexto },
-            { data: 'sala', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
-            { data: 'grupo', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
-            { data: 'tipo', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
-            { data: 'estado', render: function (data) { return data ? escaparTexto(data.nombre) : 'S/M'; } },
-            { data: 'cbi', render: formatearTexto },
-            { data: 'descripcion', render: formatearTexto },
+            { data: 'sala', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'No asignada'; } },
+            { data: 'grupo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin grupo'; } },
+            { data: 'tipo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin tipo'; } },
+            { data: 'estado', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin estado'; } },
+            { data: 'cbi', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'descripcion', render: function (data) { return formatearTexto(data, 'Sin descripción'); } },
             { data: 'st_registro', render: function (data, type) {
                 if (type !== 'display' && type !== 'filter') return data ? 0 : 1;
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
@@ -190,16 +190,16 @@ $(document).ready(function () {
         $.get(window.urlObtenerId, { id_bien: id }, function (response) {
             const bien = response.bien || {};
             $('#detalleBienId').text(bien.idBien ?? 'S/M');
-            $('#detalleBienSala').text(bien.sala?.nombre || 'S/M');
-            $('#detalleBienGrupo').text(bien.grupo?.nombre || 'S/M');
-            $('#detalleBienTipo').text(bien.tipo?.nombre || 'S/M');
-            $('#detalleBienEstado').text(bien.estado?.nombre || 'S/M');
-            $('#detalleBienCbi').text(bien.cbi || 'S/M');
+            $('#detalleBienSala').text(bien.sala?.nombre || 'No asignada');
+            $('#detalleBienGrupo').text(bien.grupo?.nombre || 'Sin grupo');
+            $('#detalleBienTipo').text(bien.tipo?.nombre || 'Sin tipo');
+            $('#detalleBienEstado').text(bien.estado?.nombre || 'Sin estado');
+            $('#detalleBienCbi').text(bien.cbi || 'S/N');
             $('#detalleBienMarca').text(bien.marca?.nombre || 'S/M');
             $('#detalleBienModelo').text(bien.modelo?.nombre || 'S/M');
-            $('#detalleBienSerie').text(bien.serieMedida || 'S/M');
-            $('#detalleBienDescripcion').text(bien.descripcion || 'S/M');
-            $('#detalleBienEspecificaciones').text(bien.otrasEspecificaciones || 'S/M');
+            $('#detalleBienSerie').text(bien.serieMedida || 'S/N');
+            $('#detalleBienDescripcion').text(bien.descripcion || 'Sin descripción');
+            $('#detalleBienEspecificaciones').text(bien.otrasEspecificaciones || 'Sin especificaciones');
             modalDetalleBien.show();
         });
     });
