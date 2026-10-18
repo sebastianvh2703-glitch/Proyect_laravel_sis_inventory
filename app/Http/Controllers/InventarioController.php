@@ -247,7 +247,7 @@ class InventarioController extends Controller
             if (str_contains(strtolower($texto), 'data too long') || str_contains(strtolower($texto), 'serie')) {
                 $mensaje = 'La serie del inventario es inválida. Debe tener el formato YYYY-I o YYYY-II.';
             } elseif (str_contains(strtolower($texto), 'duplicate') || str_contains(strtolower($texto), 'unique')) {
-                $mensaje = 'Ya existe este correlativo para el programa y la sala seleccionados.';
+                $mensaje = 'Ya existe este correlativo de inventario.';
             }
 
             Log::error('No se pudo guardar el inventario.', [
@@ -310,7 +310,7 @@ class InventarioController extends Controller
             'idAsistenteAreaT2' => $request->idAsistenteAreaT2 ?: null,
             'fechaEntrega' => $request->fechaEntrega ?: ($inventario->fechaEntrega ?: now()->toDateString()),
             'observacion' => trim($request->observacion ?? ''),
-            'st_inventario' => $request->st_inventario ?? 'ABIERTO',
+            'st_inventario' => $inventario->st_inventario,
         ]);
 
         return response()->json(['men' => 'Inventario actualizado con éxito.']);
@@ -326,7 +326,7 @@ class InventarioController extends Controller
         if ($idPrograma !== null && $idPrograma !== '') {
             $programaId = (int) $idPrograma;
         } elseif ($idSala !== null && $idSala !== '') {
-            $sala = Sala::find((int) $idSala);
+            $sala = Sala::query()->where('st_registro', true)->find((int) $idSala);
             $programaId = $sala?->idProgramaEstudio;
         }
 
@@ -334,7 +334,7 @@ class InventarioController extends Controller
 
         if ($programaId) {
             $this->asegurarAccesoPrograma((int) $programaId);
-            $programa = Programa_Estudio::query()->find($programaId);
+            $programa = Programa_Estudio::query()->where('st_registro', true)->find($programaId);
             if ($programa) {
                 foreach (['idCoordinadorArea', 'idAsistenteAreaT1', 'idAsistenteAreaT2'] as $campo) {
                     if (!empty($programa->{$campo})) {
@@ -441,7 +441,7 @@ class InventarioController extends Controller
     public function eliminarInventario(Request $request)
     {
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
-        $inventario = Inventario::findOrFail($idInventario);
+        $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
         $inventario->update(['st_registro' => false]);
 
