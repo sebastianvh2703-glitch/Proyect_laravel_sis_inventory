@@ -29,12 +29,15 @@ $(document).ready(function () {
     });
 
     function llenarSelectPersonales() {
-        return $.get(window.urlListarPersonales, function (response) {
+        return $.get(window.urlListarPersonales, { solo_activos: 1 }, function (response) {
             const select = $('#personalUsuario');
-            select.empty().append('<option value="">Seleccione un personal</option>');
+            select.empty().append($('<option>', { value: '', text: 'Seleccione un personal' }));
             (response.listar || []).forEach(function (persona) {
                 const nombreCompleto = `${persona.apellido || ''} ${persona.nombre || ''}`.trim();
-                select.append(`<option value="${persona.idPersonal}">${nombreCompleto || 'Sin nombre'}</option>`);
+                select.append($('<option>', {
+                    value: persona.idPersonal,
+                    text: nombreCompleto || 'Sin nombre'
+                }));
             });
         });
     }
@@ -42,9 +45,12 @@ $(document).ready(function () {
     function llenarSelectRoles() {
         return $.get(window.urlListarRoles, function (response) {
             const select = $('#rolUsuario');
-            select.empty().append('<option value="">Seleccione un rol</option>');
+            select.empty().append($('<option>', { value: '', text: 'Seleccione un rol' }));
             (response.listar || []).forEach(function (rol) {
-                select.append(`<option value="${rol.idRol}">${rol.nombreRol}</option>`);
+                select.append($('<option>', {
+                    value: rol.idRol,
+                    text: rol.nombreRol || 'Rol sin nombre'
+                }));
             });
         });
     }
@@ -80,12 +86,17 @@ $(document).ready(function () {
 
             programas.forEach(function (programa) {
                 const id = String(programa.idProgramaEstudio);
-                const item = $(
-                    '<label class="programa-option d-flex align-items-center gap-2">' +
-                        '<input type="checkbox" class="form-check-input programa-check" value="' + id + '">' +
-                        '<span>' + (programa.nombre || 'Programa') + '</span>' +
-                    '</label>'
-                );
+                const item = $('<label>', {
+                    class: 'programa-option d-flex align-items-center gap-2'
+                });
+                const checkbox = $('<input>', {
+                    type: 'checkbox',
+                    class: 'form-check-input programa-check',
+                    value: id
+                });
+                const nombre = $('<span>').text(programa.nombre || 'Programa');
+
+                item.append(checkbox, nombre);
                 container.append(item);
             });
         }).fail(function (xhr) {
