@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Grupo;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreGrupoRequest extends FormRequest
 {
@@ -14,7 +15,7 @@ class StoreGrupoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idSala' => ['nullable', 'integer', 'exists:salas,idSala'],
+            'idSala' => ['nullable', 'integer', Rule::exists('salas', 'idSala')->where('st_registro', true)],
             'nombre' => ['required', 'string', 'max:60'],
             'observacion' => ['nullable', 'string', 'max:200'],
         ];
