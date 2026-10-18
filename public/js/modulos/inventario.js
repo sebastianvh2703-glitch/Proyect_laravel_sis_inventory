@@ -238,48 +238,50 @@ $(document).ready(function () {
 
         $.get(window.urlObtenerId, { id_inventario: idInventario }, function (inventarioResponse) {
             const inventario = inventarioResponse.inventario || {};
-            const idSala = inventario.idSala;
-
             const correlativo = [inventario.serie, inventario.numero].filter(Boolean).join('-') || 'Sin correlativo';
             $('#detalleInventarioTitulo').text('Acta ' + correlativo);
-            $('#detalleInventarioSala').text(inventario.sala?.nombre || 'S/M');
-            $('#detalleInventarioCoordinador').text(inventario.coordinadorArea ? `${inventario.coordinadorArea.nombre || ''} ${inventario.coordinadorArea.apellido || ''}`.trim() || 'S/M' : 'S/M');
+            $('#detalleInventarioPrograma').text(inventario.programaEstudio?.nombre || 'No asignado');
+            $('#detalleInventarioSala').text(inventario.sala?.nombre || 'No asignada');
+            $('#detalleInventarioCoordinador').text(inventario.coordinadorArea ? `${inventario.coordinadorArea.nombre || ''} ${inventario.coordinadorArea.apellido || ''}`.trim() || 'No asignado' : 'No asignado');
 
             const asistentes = [
                 inventario.asistenteAreaT1 ? `${inventario.asistenteAreaT1.nombre || ''} ${inventario.asistenteAreaT1.apellido || ''}`.trim() : '',
                 inventario.asistenteAreaT2 ? `${inventario.asistenteAreaT2.nombre || ''} ${inventario.asistenteAreaT2.apellido || ''}`.trim() : ''
             ].filter(Boolean);
-            $('#detalleInventarioAsistentes').text(asistentes.join(' / ') || 'S/M');
+            $('#detalleInventarioAsistentes').text(asistentes.join(' / ') || 'No asignados');
             $('#detalleInventarioFechaEntrega').text(formatearFechaLista(inventario.fechaEntrega));
+            $('#detalleInventarioObservacion').text(inventario.observacion || 'Sin observaciones');
             $('#detalleInventarioEstado').html(estadoBadge(inventario.st_inventario || 'ABIERTO'));
 
-            $.get(window.urlListarBienes, function (response) {
-                const bienes = (response.listar || []).filter(function (bien) {
-                    return String(bien.idSala) === String(idSala);
-                });
+            $.get(window.urlListarDetallesInventario, { id_inventario: idInventario }, function (response) {
+                const detalles = response.listar || [];
 
-                if (!bienes.length) {
-                    tbody.html('<tr><td colspan="4" class="text-center text-muted py-4">No hay bienes registrados en esta sala.</td></tr>');
+                if (!detalles.length) {
+                    tbody.html('<tr><td colspan="4" class="text-center text-muted py-4">No hay bienes registrados en este inventario.</td></tr>');
                     return;
                 }
 
-                bienes.forEach(function (bien) {
-                    const marcaModelo = [bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || 'S/M';
-                    const estado = bien.estado?.nombre || 'S/M';
+                detalles.forEach(function (detalle) {
+                    const marcaModelo = [detalle.nombreMarca, detalle.nombreModelo].filter(Boolean).join(' / ') || 'S/M';
+                    const estado = detalle.nombreEstado || 'No registrado';
                     const estadoBadgeHtml = estado === 'Bueno'
                         ? '<span class="badge bg-success-subtle text-success">Bueno</span>'
                         : estado === 'Malo'
                             ? '<span class="badge bg-danger-subtle text-danger">Malo</span>'
-                            : '<span class="badge bg-secondary-subtle text-secondary">' + $('<div>').text(estado).html() + '</span>';
+                            : '<span class="badge bg-secondary-subtle text-secondary">' + escaparHtml(estado) + '</span>';
 
                     const fila = $('<tr>');
-                    fila.append($('<td>').text(bien.cbi || 'S/M'));
-                    fila.append($('<td>').text(bien.descripcion || 'S/M'));
+                    fila.append($('<td>').text(detalle.cbi || 'S/M'));
+                    fila.append($('<td>').text(detalle.descripcion || 'S/M'));
                     fila.append($('<td>').text(marcaModelo));
                     fila.append($('<td>').html(estadoBadgeHtml));
                     tbody.append(fila);
                 });
+            }).fail(function () {
+                mostrarNotyf('error', 'No se pudieron cargar los bienes del inventario.');
             });
+        }).fail(function (xhr) {
+            mostrarNotyf('error', xhr.responseJSON?.message || 'No se pudieron cargar los datos del inventario.');
         });
     }
 
