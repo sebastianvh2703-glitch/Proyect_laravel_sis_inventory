@@ -15,7 +15,7 @@ class VerificarSesion
             ? Usuario::with('rol')->find($idUsuario)
             : null;
 
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol) {
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
