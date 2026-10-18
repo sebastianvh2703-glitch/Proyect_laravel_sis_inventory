@@ -22,6 +22,7 @@ class UsuarioController extends Controller
             ->join('roles', 'usuarios.idRol', 'roles.idRol')
             ->join('personales', 'usuarios.idPersonal', 'personales.idPersonal')
             ->where('usuarios.nickname', $request->nickname)
+            ->where('usuarios.st_registro', true)
             ->select('*')->first();
 
         if ($usuario && Hash::check($request->password, $usuario->password)) {
