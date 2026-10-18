@@ -7,6 +7,7 @@ use App\Http\Requests\Bien\StoreBienRequest;
 use App\Http\Requests\Bien\UpdateBienRequest;
 use App\Models\Bien;
 use App\Models\Grupo;
+use App\Models\Modelo;
 use App\Models\Sala;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
@@ -79,6 +80,19 @@ class BienController extends Controller
         }
     }
 
+    private function asegurarModeloDeMarca(?int $idModelo, ?int $idMarca): void
+    {
+        if (!$idModelo) {
+            return;
+        }
+
+        $modelo = Modelo::query()->where('st_registro', true)->findOrFail($idModelo);
+
+        if (!$idMarca || (int) $modelo->idMarca !== $idMarca) {
+            abort(422, 'El modelo seleccionado no pertenece a la marca indicada.');
+        }
+    }
+
     public function listarBienes(Request $request)
     {
         $usuario = $this->usuarioAutorizado();
@@ -103,16 +117,20 @@ class BienController extends Controller
         $idSala = $request->filled('idSala') ? (int) $request->idSala : null;
         $idGrupo = $request->filled('idGrupo') ? (int) $request->idGrupo : null;
 
+        $idMarca = $request->filled('idMarca') ? (int) $request->idMarca : null;
+        $idModelo = $request->filled('idModelo') ? (int) $request->idModelo : null;
+
         $this->asegurarAccesoSala($idSala);
         $this->asegurarGrupoDeSala($idGrupo, $idSala);
+        $this->asegurarModeloDeMarca($idModelo, $idMarca);
 
         Bien::create([
             'idSala' => $idSala,
             'idGrupo' => $idGrupo,
             'idTipo' => $request->idTipo,
             'idEstado' => $request->idEstado,
-            'idMarca' => $request->idMarca ?: null,
-            'idModelo' => $request->idModelo ?: null,
+            'idMarca' => $idMarca,
+            'idModelo' => $idModelo,
             'cbi' => $request->cbi ?: null,
             'descripcion' => trim($request->descripcion),
             'serieMedida' => $request->serieMedida ?: null,
@@ -137,16 +155,20 @@ class BienController extends Controller
         $idSala = $request->filled('idSala') ? (int) $request->idSala : null;
         $idGrupo = $request->filled('idGrupo') ? (int) $request->idGrupo : null;
 
+        $idMarca = $request->filled('idMarca') ? (int) $request->idMarca : null;
+        $idModelo = $request->filled('idModelo') ? (int) $request->idModelo : null;
+
         $this->asegurarAccesoSala($idSala);
         $this->asegurarGrupoDeSala($idGrupo, $idSala);
+        $this->asegurarModeloDeMarca($idModelo, $idMarca);
 
         $bien->update([
             'idSala' => $idSala,
             'idGrupo' => $idGrupo,
             'idTipo' => $request->idTipo,
             'idEstado' => $request->idEstado,
-            'idMarca' => $request->idMarca ?: null,
-            'idModelo' => $request->idModelo ?: null,
+            'idMarca' => $idMarca,
+            'idModelo' => $idModelo,
             'cbi' => $request->cbi ?: null,
             'descripcion' => trim($request->descripcion),
             'serieMedida' => $request->serieMedida ?: null,
