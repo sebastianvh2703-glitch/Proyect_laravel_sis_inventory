@@ -115,7 +115,7 @@ $(document).ready(function () {
                         ${btnEditar}
                         ${btnEstado}
                         ${btnAnular}
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Desactivar"><i class="bi bi-trash"></i></button>
+                        ${row.st_inventario !== 'ANULADO' ? `<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Desactivar"><i class="bi bi-trash"></i></button>` : ''}
                     </div>`;
             } }
         ]
