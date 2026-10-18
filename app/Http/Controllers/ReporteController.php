@@ -221,8 +221,8 @@ class ReporteController extends Controller
 
         $institucion = Institucion::query()->first();
         $nombreInstitucion = $institucion?->nombre ?? 'INSTITUCIÓN';
-        $nombreSala = $inventario['sala']['nombre'] ?? 'SALA';
-        $programa = $inventario['programaEstudio']['nombre'] ?? 'PROGRAMA';
+        $nombreSala = $inventario['sala']['nombre'] ?? 'No asignada';
+        $programa = $inventario['programaEstudio']['nombre'] ?? 'No asignado';
         $coordinador = $this->nombreCompleto($inventario['coordinadorArea'] ?? null);
         $responsableEntrega = $this->nombreCompleto($inventario['asistenteAreaT1'] ?? null);
         $fechaEntrega = $inventario['fechaEntrega'] ?? now()->toDateString();
@@ -304,13 +304,13 @@ class ReporteController extends Controller
 
             foreach ($items as $indice => $detalle) {
                 $sheet->setCellValue('A' . $fila, $indice + 1);
-                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi));
-                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion));
-                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca));
-                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo));
-                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida));
-                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado));
-                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones));
+                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
+                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
+                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
+                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
+                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
+                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
+                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
                 $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
@@ -331,13 +331,13 @@ class ReporteController extends Controller
 
             foreach ($agrupado['OTROS BIENES'] as $indice => $detalle) {
                 $sheet->setCellValue('A' . $fila, $indice + 1);
-                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi));
-                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion));
-                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca));
-                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo));
-                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida));
-                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado));
-                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones));
+                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
+                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
+                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
+                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
+                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
+                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
+                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
                 $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
@@ -353,28 +353,28 @@ class ReporteController extends Controller
         return $spreadsheet;
     }
 
-    protected function valorReporte($valor): string
+    protected function valorReporte($valor, string $fallback = 'Sin dato'): string
     {
         if ($valor === null || $valor === '') {
-            return 'S/M';
+            return $fallback;
         }
 
         $valor = trim((string) $valor);
 
-        return $valor === '' ? 'S/M' : $valor;
+        return $valor === '' ? $fallback : $valor;
     }
 
     protected function nombreCompleto(?array $persona): string
     {
         if (!$persona) {
-            return 'S/M';
+            return 'No asignado';
         }
 
         $nombre = trim((string) ($persona['nombre'] ?? ''));
         $apellido = trim((string) ($persona['apellido'] ?? ''));
         $valor = trim($nombre . ' ' . $apellido);
 
-        return $valor === '' ? 'S/M' : $valor;
+        return $valor === '' ? 'No asignado' : $valor;
     }
 
     protected function nombreArchivoInventario(array $inventarios): string
