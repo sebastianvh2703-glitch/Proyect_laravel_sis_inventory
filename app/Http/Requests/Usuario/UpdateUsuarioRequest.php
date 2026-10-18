@@ -17,7 +17,7 @@ class UpdateUsuarioRequest extends FormRequest
         return [
             'nickname' => ['required', 'string', 'max:20', Rule::unique('usuarios', 'nickname')->ignore($this->id)],
             'password' => ['nullable', 'string', 'min:6'],
-            'idPersonal' => ['required', 'integer', 'exists:personales,idPersonal', Rule::unique('usuarios', 'idPersonal')->ignore($this->id)],
+            'idPersonal' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), Rule::unique('usuarios', 'idPersonal')->ignore($this->id)],
             'idRol' => ['required', 'integer', 'exists:roles,idRol'],
             'programas' => ['required', 'array', 'min:1'],
             'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio'],
@@ -35,7 +35,7 @@ class UpdateUsuarioRequest extends FormRequest
             'password.min' => 'La contraseña debe tener al menos 6 caracteres.',
             'idPersonal.required' => 'Debe seleccionar un personal.',
             'idPersonal.integer' => 'El personal seleccionado es inválido.',
-            'idPersonal.exists' => 'El personal seleccionado no existe.',
+            'idPersonal.exists' => 'El personal seleccionado no existe o está inactivo.',
             'idPersonal.unique' => 'Ese personal ya tiene un usuario asignado.',
             'idRol.required' => 'Debe seleccionar un rol.',
             'idRol.integer' => 'El rol seleccionado es inválido.',
