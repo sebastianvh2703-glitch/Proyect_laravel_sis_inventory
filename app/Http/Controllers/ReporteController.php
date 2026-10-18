@@ -21,13 +21,14 @@ class ReporteController extends Controller
 {
     protected function usuarioAutorizado(): ?Usuario
     {
-        $idUsuario = session('idUsuario');
+        $idUsuario = (int) session('idUsuario', 0);
+        $usuario = $idUsuario > 0 ? Usuario::with('rol')->find($idUsuario) : null;
 
-        if (!$idUsuario) {
-            return null;
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+            abort(403, 'La sesión no es válida.');
         }
 
-        return Usuario::with('rol')->find($idUsuario);
+        return $usuario;
     }
 
     protected function idsProgramasPermitidos(): array
