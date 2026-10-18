@@ -189,7 +189,7 @@ $(document).ready(function () {
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_bien: id }, function (response) {
             const bien = response.bien || {};
-            $('#detalleBienId').text(bien.idBien ?? 'S/M');
+            $('#detalleBienId').text(bien.idBien ?? 'Sin código');
             $('#detalleBienSala').text(bien.sala?.nombre || 'No asignada');
             $('#detalleBienGrupo').text(bien.grupo?.nombre || 'Sin grupo');
             $('#detalleBienTipo').text(bien.tipo?.nombre || 'Sin tipo');
