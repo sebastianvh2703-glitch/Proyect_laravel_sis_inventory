@@ -1,4 +1,8 @@
 $(document).ready(function () {
+    function escaparHtml(valor) {
+        return $('<div>').text(valor ?? '').html();
+    }
+
     const puedeEditar = !!window.puedeEditar;
     const modalPersonal = new bootstrap.Modal(document.getElementById('agregarPersonal'));
     const btnNuevoPersonal = document.querySelector('[data-bs-target="#agregarPersonal"]');
@@ -27,10 +31,10 @@ $(document).ready(function () {
             { data: 'idPersonal' },
             { data: 'apellido', render: function (data, type, row) {
                 const nombreCompleto = `${row.apellido || ''} ${row.nombre || ''}`.trim();
-                return nombreCompleto || 'S/M';
+                return escaparHtml(nombreCompleto || 'S/M');
             } },
-            { data: 'dni' },
-            { data: 'email', render: function (data) { return data || 'S/M'; } },
+            { data: 'dni', render: function (data) { return escaparHtml(data); } },
+            { data: 'email', render: function (data) { return escaparHtml(data || 'S/M'); } },
             { data: 'st_registro', render: function (data) {
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
