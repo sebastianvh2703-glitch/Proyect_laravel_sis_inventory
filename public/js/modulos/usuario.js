@@ -11,6 +11,7 @@ $(document).ready(function () {
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
+        order: [[4, 'asc'], [0, 'desc']],
         columns: [
             { data: 'idUsuario' },
             { data: 'nickname', render: function (data) { return escaparHtml(data); } },
@@ -19,8 +20,10 @@ $(document).ready(function () {
                 return escaparHtml(`${data.apellido || ''} ${data.nombre || ''}`.trim());
             } },
             { data: 'rol', render: function (data) { return data ? escaparHtml(data.nombreRol) : '—'; } },
-            { data: 'st_registro', render: function (data) {
-                return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
+            { data: 'st_registro', render: function (data, type) {
+                const activo = data === true || data === 1 || data === '1';
+                if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
+                return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idUsuario', orderable: false, render: function (id, type, row) {
                 const botonEstado = row.st_registro
