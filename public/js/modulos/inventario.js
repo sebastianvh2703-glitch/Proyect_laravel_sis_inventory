@@ -65,7 +65,7 @@ $(document).ready(function () {
     function formatearFechaLista(fecha) {
         const valor = parsearFecha(fecha);
         if (!valor) {
-            return 'S/M';
+            return 'Sin fecha';
         }
 
         return valor.toLocaleDateString('es-PE');
@@ -81,10 +81,10 @@ $(document).ready(function () {
         order: [[0, 'desc']],
         columns: [
             { data: 'idInventario' },
-            { data: 'programaEstudio.nombre', render: function (data, type, row) { const nombre = data || row.programa_estudio?.nombre || row.programaEstudio?.nombre; return escaparHtml(nombre || 'No asignado'); } },
-            { data: 'sala.nombre', render: function (data, type, row) { const nombre = data || row.sala?.nombre; return escaparHtml(nombre || 'No asignada'); } },
+            { data: null, render: function (data, type, row) { const nombre = row.programa_estudio?.nombre || row.programaEstudio?.nombre; return escaparHtml(nombre || 'No asignado'); } },
+            { data: null, render: function (data, type, row) { const nombre = row.sala?.nombre; return escaparHtml(nombre || 'No asignada'); } },
             { data: 'serie', render: function (data, type, row) { return escaparHtml(`${data || 'Sin serie'}-${row.numero || 'Sin número'}`); } },
-            { data: 'coordinadorArea', render: function (data, type, row) { const persona = data || row.coordinador_area || row.coordinadorArea; const nombre = persona ? `${persona.nombre || ''} ${persona.apellido || ''}`.trim() : ''; return escaparHtml(nombre || 'No asignado'); } },
+            { data: null, render: function (data, type, row) { const persona = row.coordinador_area || row.coordinadorArea; const nombre = persona ? `${persona.nombre || ''} ${persona.apellido || ''}`.trim() : ''; return escaparHtml(nombre || 'No asignado'); } },
             { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
             { data: 'st_inventario', render: function (data, type, row) { return row.st_registro ? estadoBadge(data) : '<span class="badge bg-secondary">Desactivado · ' + escaparHtml(data || 'S/M') + '</span>'; } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
