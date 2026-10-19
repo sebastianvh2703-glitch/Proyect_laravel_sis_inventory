@@ -106,29 +106,37 @@ class InventarioController extends Controller
 
     protected function validarResponsablesDelPrograma(Request $request): void
     {
-        $programa = Programa_Estudio::query()
-            ->where('st_registro', true)
-            ->findOrFail((int) $request->idProgramaEstudio);
+        $idPrograma = (int) $request->idProgramaEstudio;
+        $programa = Programa_Estudio::query()->where('st_registro', true)->findOrFail($idPrograma);
 
-        $responsables = [
-            'idCoordinadorArea' => 'idCoordinadorArea',
-            'idAsistenteAreaT1' => 'idAsistenteAreaT1',
-            'idAsistenteAreaT2' => 'idAsistenteAreaT2',
+        $campos = [
+            'idCoordinadorArea' => ['COORDINADOR DE AREA', 'COORDINADOR'],
+            'idAsistenteAreaT1' => ['ASISTENTE DE SALA', 'ASISTENTE'],
+            'idAsistenteAreaT2' => ['ASISTENTE DE SALA', 'ASISTENTE'],
         ];
 
         $hayResponsable = false;
-
-        foreach ($responsables as $campoSolicitud => $campoPrograma) {
-            $idResponsable = $request->input($campoSolicitud);
-
-            if ($idResponsable === null || $idResponsable === '') {
+        foreach ($campos as $campo => $rolesPermitidos) {
+            $idPersonal = $request->input($campo);
+            if ($idPersonal === null || $idPersonal === '') {
                 continue;
             }
 
             $hayResponsable = true;
+            $asignado = Usuario::query()
+                ->where('usuarios.idPersonal', (int) $idPersonal)
+                ->where('usuarios.st_registro', true)
+                ->whereHas('personal', fn ($q) => $q->where('st_registro', true))
+                ->whereHas('rol', function ($q) use ($rolesPermitidos) {
+                    $q->where('st_registro', true)->whereIn('nombreRol', $rolesPermitidos);
+                })
+                ->whereHas('usuarioProgramaEstudios', function ($q) use ($idPrograma) {
+                    $q->where('idProgramaEstudio', $idPrograma)->where('acceso', true);
+                })
+                ->exists();
 
-            if ((int) $idResponsable !== (int) ($programa->{$campoPrograma} ?? 0)) {
-                abort(422, 'Los responsables seleccionados no corresponden al programa de estudio.');
+            if (!$asignado) {
+                abort(422, 'El responsable seleccionado debe tener un usuario activo, el rol correspondiente y acceso al programa de estudio.');
             }
         }
 
