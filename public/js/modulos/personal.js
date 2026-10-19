@@ -41,16 +41,20 @@ $(document).ready(function () {
                 if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
                 return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idPersonal', orderable: false, render: function (id) {
+            { data: 'idPersonal', orderable: false, render: function (id, type, row) {
+                const botonDetalle = '<button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="' + id + '" title="Ver detalles"><i class="bi bi-list-ul"></i></button>';
                 if (!puedeEditar) {
-                    return '<span class="text-muted small">Solo lectura</span>';
+                    return '<div class="d-flex justify-content-center gap-2">' + botonDetalle + '<span class="text-muted small">Solo lectura</span></div>';
                 }
 
-                return `
-                    <div class="d-flex justify-content-center gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
-                    </div>`;
+                const botonEditar = row.st_registro
+                    ? '<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="' + id + '" title="Editar"><i class="bi bi-pencil"></i></button>'
+                    : '';
+                const botonEstado = row.st_registro
+                    ? '<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="' + id + '" title="Desactivar"><i class="bi bi-trash"></i></button>'
+                    : '<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="' + id + '" title="Activar"><i class="bi bi-check-lg"></i></button>';
+
+                return '<div class="d-flex justify-content-center gap-2">' + botonDetalle + botonEditar + botonEstado + '</div>';
             } }
         ]
     });
@@ -131,6 +135,22 @@ $(document).ready(function () {
         });
     });
 
+    $('#dtPersonal tbody').on('click', '.btnDetalle', function () {
+        const id = $(this).data('id');
+        $.get(window.urlObtenerId, { id_personal: id }, function (response) {
+            const personal = response.personal || {};
+            $('#detallePersonalNombre').text([personal.apellido, personal.nombre].filter(Boolean).join(' ') || 'Sin nombre');
+            $('#detallePersonalDni').text(personal.dni || 'Sin DNI');
+            $('#detallePersonalEmail').text(personal.email || 'Sin correo');
+            $('#detallePersonalTelefono').text(personal.telefono || 'Sin teléfono');
+            $('#detallePersonalDireccion').text(personal.direccion || 'Sin dirección');
+            $('#detallePersonalEstado').text(personal.st_registro ? 'Activo' : 'Inactivo');
+            new bootstrap.Modal(document.getElementById('detallePersonal')).show();
+        }).fail(function () {
+            mostrarNotyf('error', 'No se pudieron cargar los detalles del personal.');
+        });
+    });
+
     $('#dtPersonal tbody').on('click', '.btnEditar', function () {
         if (!puedeEditar) {
             return;
@@ -157,13 +177,13 @@ $(document).ready(function () {
         }
 
         const id = $(this).data('id');
-        Mconfirmar('Eliminar personal', '¿Deseas desactivar este registro de personal?', function () {
+        Mconfirmar('Cambiar estado del personal', '¿Deseas cambiar el estado de este registro? Si lo desactivas, también se desactivará su usuario vinculado.', function () {
             $.ajax({
                 type: 'POST',
                 url: window.urlEliminar,
                 data: { id_personal: id },
                 success: function (response) {
-                    mostrarNotyf('success', response.men || 'Personal desactivado.');
+                    mostrarNotyf('success', response.men || 'Estado del personal actualizado.');
                     listarPersonales();
                 },
                 error: function (xhr) {
