@@ -33,6 +33,26 @@
 
 @section('modales')
     @include('modales.modalPersonal')
+    <div class="modal fade" id="detallePersonal" tabindex="-1" aria-labelledby="detallePersonalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content modal-panel">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title" id="detallePersonalLabel">Detalle del personal</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Apellidos y nombres</dt><dd class="col-sm-8" id="detallePersonalNombre">—</dd>
+                        <dt class="col-sm-4">DNI</dt><dd class="col-sm-8" id="detallePersonalDni">—</dd>
+                        <dt class="col-sm-4">Correo</dt><dd class="col-sm-8" id="detallePersonalEmail">—</dd>
+                        <dt class="col-sm-4">Teléfono</dt><dd class="col-sm-8" id="detallePersonalTelefono">—</dd>
+                        <dt class="col-sm-4">Dirección</dt><dd class="col-sm-8" id="detallePersonalDireccion">—</dd>
+                        <dt class="col-sm-4">Estado</dt><dd class="col-sm-8" id="detallePersonalEstado">—</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @push('scripts')
