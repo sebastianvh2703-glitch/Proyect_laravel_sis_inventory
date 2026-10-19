@@ -87,7 +87,7 @@ $(document).ready(function () {
             { data: null, render: function (data, type, row) { const persona = row.coordinador_area || row.coordinadorArea; const nombre = persona ? `${persona.nombre || ''} ${persona.apellido || ''}`.trim() : ''; return escaparHtml(nombre || 'No asignado'); } },
             { data: 'fechaEntrega', render: function (data) { return formatearFechaLista(data); } },
             { data: 'st_inventario', render: function (data, type, row) { return row.st_registro ? estadoBadge(data) : '<span class="badge bg-secondary">Desactivado · ' + escaparHtml(data || 'Sin estado') + '</span>'; } },
-            { data: 'st_registro', visible: false, searchable: false, render: function (data, type) { if (type !== 'display' && type !== 'filter') return data === true || data === 1 || data === '1' ? 0 : 1; return ''; } },
+            { data: null, visible: false, searchable: false, orderable: true, render: function (data, type, row) { if (type === 'display') return ''; if (!row.st_registro) return 3; if (row.st_inventario === 'ANULADO') return 2; if (row.st_inventario === 'CERRADO') return 1; return 0; } },
             { data: 'idInventario', orderable: false, render: function (id, type, row) {
                 const btnDetalle = `<button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="${id}" title="Detalle"><i class="bi bi-list-ul"></i></button>`;
                 if (!row.st_registro) {
