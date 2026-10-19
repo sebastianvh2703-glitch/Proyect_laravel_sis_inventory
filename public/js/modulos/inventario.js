@@ -190,9 +190,9 @@ $(document).ready(function () {
 
         return $.get(window.urlListarPersonalesInventario, params, function (response) {
             const personal = response.listar || [];
-            poblarSelect('#idCoordinadorAreaInventario', personal, 'idPersonal', 'nombre', 'Seleccione un coordinador');
-            poblarSelect('#idAsistenteAreaT1Inventario', personal, 'idPersonal', 'nombre', 'Seleccione un asistente T1');
-            poblarSelect('#idAsistenteAreaT2Inventario', personal, 'idPersonal', 'nombre', 'Seleccione un asistente T2');
+            poblarSelect('#idCoordinadorAreaInventario', response.coordinadores || personal, 'idPersonal', 'nombre', 'Seleccione un coordinador');
+            poblarSelect('#idAsistenteAreaT1Inventario', response.asistentesT1 || personal, 'idPersonal', 'nombre', 'Seleccione un asistente T1');
+            poblarSelect('#idAsistenteAreaT2Inventario', response.asistentesT2 || personal, 'idPersonal', 'nombre', 'Seleccione un asistente T2');
         });
     }
 
