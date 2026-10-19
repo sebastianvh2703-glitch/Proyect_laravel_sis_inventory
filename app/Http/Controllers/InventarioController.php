@@ -421,6 +421,7 @@ class InventarioController extends Controller
             'idInventario' => ['sometimes', 'integer', 'exists:inventarios,idInventario'],
             'st_inventario' => ['required', 'string', Rule::in(['ABIERTO', 'CERRADO', 'ANULADO'])],
             'motivo_reapertura' => ['required_if:st_inventario,ABIERTO', 'nullable', 'string', 'min:10', 'max:1000'],
+            'motivo_anulacion' => ['required_if:st_inventario,ANULADO', 'nullable', 'string', 'min:5', 'max:1000'],
         ]);
 
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
@@ -471,6 +472,17 @@ class InventarioController extends Controller
 
                 $inventario->update(['st_inventario' => 'ABIERTO']);
             });
+        } elseif ($request->st_inventario === 'ANULADO') {
+            $motivoAnulacion = trim((string) $request->input('motivo_anulacion', ''));
+
+            if (mb_strlen($motivoAnulacion) < 5) {
+                return response()->json(['message' => 'Indique un motivo de anulación de al menos 5 caracteres.'], 422);
+            }
+
+            $inventario->update([
+                'st_inventario' => 'ANULADO',
+                'motivo_anulacion' => $motivoAnulacion,
+            ]);
         } else {
             $inventario->update(['st_inventario' => $request->st_inventario]);
         }
