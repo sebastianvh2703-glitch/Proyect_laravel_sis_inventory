@@ -235,11 +235,39 @@ class InventarioController extends Controller
 
         try {
             $inventario = DB::transaction(function () use ($request) {
+                // Serializa las altas de inventario para evitar calcular el mismo correlativo a la vez.
+                $programaBloqueo = Programa_Estudio::query()
+                    ->orderBy('idProgramaEstudio')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$programaBloqueo) {
+                    throw new \\RuntimeException('No hay programas de estudio para generar el correlativo.');
+                }
+
+                $serieActual = $this->obtenerSerieActual();
+
+                $ultimoInventario = Inventario::query()
+                    ->where('serie', $serieActual)
+                    ->orderByRaw('CAST(numero AS UNSIGNED) DESC')
+                    ->lockForUpdate()
+                    ->first();
+
+                $siguienteNumero = $ultimoInventario && is_numeric($ultimoInventario->numero)
+                    ? (int) $ultimoInventario->numero + 1
+                    : 1;
+
+                if ($siguienteNumero > 99999999) {
+                    throw new \\RuntimeException('Se agotó el correlativo de inventarios para la serie actual.');
+                }
+
+                $numeroActual = str_pad((string) $siguienteNumero, 8, '0', STR_PAD_LEFT);
+
                 $inventario = Inventario::create([
                     'idProgramaEstudio' => $request->idProgramaEstudio,
                     'idSala' => $request->idSala,
-                    'serie' => strtoupper(trim($request->serie)),
-                    'numero' => trim($request->numero),
+                    'serie' => $serieActual,
+                    'numero' => $numeroActual,
                     'inventarioDRELM' => (bool) $request->boolean('inventarioDRELM'),
                     'idCoordinadorArea' => $request->idCoordinadorArea,
                     'idAsistenteAreaT1' => $request->idAsistenteAreaT1,
