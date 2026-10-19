@@ -42,13 +42,13 @@
                         </div>
                         <div class="col-md-3">
                             <label for="idCoordinadorAreaInventario" class="form-label">Coordinador</label>
-                            <select id="idCoordinadorAreaInventario" name="idCoordinadorArea" class="form-select" required>
+                            <select id="idCoordinadorAreaInventario" name="idCoordinadorArea" class="form-select">
                                 <option value="">Seleccione un coordinador</option>
                             </select>
                         </div>
                         <div class="col-md-3">
                             <label for="idAsistenteAreaT1Inventario" class="form-label">Asistente T1</label>
-                            <select id="idAsistenteAreaT1Inventario" name="idAsistenteAreaT1" class="form-select" required>
+                            <select id="idAsistenteAreaT1Inventario" name="idAsistenteAreaT1" class="form-select">
                                 <option value="">Seleccione un asistente</option>
                             </select>
                         </div>
