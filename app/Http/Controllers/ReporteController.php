@@ -243,8 +243,8 @@ class ReporteController extends Controller
 
         $sheet->mergeCells('B2:E5');
         $sheet->mergeCells('G2:L5');
-        $sheet->setCellValue('B2', $nombreInstitucion);
-        $sheet->setCellValue('G2', 'INVENTARIO DE ' . strtoupper($nombreSala));
+        $this->setTextoSeguro($sheet, 'B2', $nombreInstitucion);
+        $this->setTextoSeguro($sheet, 'G2', 'INVENTARIO DE ' . strtoupper($nombreSala));
         $sheet->getStyle('B2:E5')->applyFromArray([
             'font' => ['bold' => true, 'size' => 12],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
@@ -258,33 +258,33 @@ class ReporteController extends Controller
         $sheet->setCellValue('D8', 'Cargo');
         $sheet->setCellValue('E8', 'Coordinador de área');
         $sheet->mergeCells('E8:H8');
-        $sheet->setCellValue('E8', $coordinador);
+        $this->setTextoSeguro($sheet, 'E8', $coordinador);
         $sheet->setCellValue('J8', 'Cargo');
         $sheet->mergeCells('J8:L8');
-        $sheet->setCellValue('J8', 'Responsable entrega');
+        $this->setTextoSeguro($sheet, 'J8', 'Responsable entrega');
 
         $sheet->setCellValue('B10', 'Responsable entrega');
         $sheet->setCellValue('D10', 'Cargo');
         $sheet->mergeCells('E10:H10');
-        $sheet->setCellValue('E10', $responsableEntrega);
+        $this->setTextoSeguro($sheet, 'E10', $responsableEntrega);
         $sheet->setCellValue('J10', 'Fecha de entrega');
         $sheet->mergeCells('K10:L10');
-        $sheet->setCellValue('K10', $fechaEntrega);
+        $this->setTextoSeguro($sheet, 'K10', $fechaEntrega);
 
         $sheet->setCellValue('B11', 'Asistente T2');
         $sheet->mergeCells('C11:H11');
-        $sheet->setCellValue('C11', $asistenteT2);
+        $this->setTextoSeguro($sheet, 'C11', $asistenteT2);
 
         $sheet->setCellValue('B12', 'Sala');
         $sheet->mergeCells('C12:D12');
-        $sheet->setCellValue('C12', $nombreSala);
+        $this->setTextoSeguro($sheet, 'C12', $nombreSala);
         $sheet->setCellValue('F12', 'Programa');
         $sheet->mergeCells('G12:L12');
-        $sheet->setCellValue('G12', $programa);
+        $this->setTextoSeguro($sheet, 'G12', $programa);
 
         if (!empty($inventario['observacion'] ?? '')) {
             $sheet->mergeCells('B13:L13');
-            $sheet->setCellValue('B13', 'Observación: ' . $inventario['observacion']);
+            $this->setTextoSeguro($sheet, 'B13', 'Observación: ' . $inventario['observacion']);
             $sheet->getStyle('B13:L13')->applyFromArray([
                 'font' => ['italic' => true, 'size' => 9],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFF5F5F5']],
@@ -311,7 +311,7 @@ class ReporteController extends Controller
         foreach ($agrupado as $grupo => $items) {
             if ($grupo !== 'OTROS BIENES') {
                 $sheet->mergeCells('G' . $fila . ':J' . $fila);
-                $sheet->setCellValue('G' . $fila, strtoupper($grupo));
+                $this->setTextoSeguro($sheet, 'G' . $fila, strtoupper($grupo));
                 $sheet->getStyle('G' . $fila . ':J' . $fila)->applyFromArray([
                     'font' => ['bold' => true],
                     'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFFBD4B4']],
@@ -322,13 +322,13 @@ class ReporteController extends Controller
 
             foreach ($items as $indice => $detalle) {
                 $sheet->setCellValue('A' . $fila, $indice + 1);
-                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
-                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
-                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
-                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
-                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
-                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
-                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
+                $this->setTextoSeguro($sheet, 'B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
+                $this->setTextoSeguro($sheet, 'C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
+                $this->setTextoSeguro($sheet, 'D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
+                $this->setTextoSeguro($sheet, 'E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
+                $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
+                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
+                $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
                 $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
@@ -339,7 +339,7 @@ class ReporteController extends Controller
 
         if ($agrupado->has('OTROS BIENES')) {
             $sheet->mergeCells('G' . $fila . ':J' . $fila);
-            $sheet->setCellValue('G' . $fila, 'OTROS BIENES');
+            $this->setTextoSeguro($sheet, 'G' . $fila, 'OTROS BIENES');
             $sheet->getStyle('G' . $fila . ':J' . $fila)->applyFromArray([
                 'font' => ['bold' => true],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFFBD4B4']],
@@ -349,13 +349,13 @@ class ReporteController extends Controller
 
             foreach ($agrupado['OTROS BIENES'] as $indice => $detalle) {
                 $sheet->setCellValue('A' . $fila, $indice + 1);
-                $sheet->setCellValue('B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
-                $sheet->setCellValue('C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
-                $sheet->setCellValue('D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
-                $sheet->setCellValue('E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
-                $sheet->setCellValue('F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
-                $sheet->setCellValue('G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
-                $sheet->setCellValue('H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
+                $this->setTextoSeguro($sheet, 'B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
+                $this->setTextoSeguro($sheet, 'C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
+                $this->setTextoSeguro($sheet, 'D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
+                $this->setTextoSeguro($sheet, 'E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
+                $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
+                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
+                $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
                 $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
@@ -369,6 +369,14 @@ class ReporteController extends Controller
         ]);
 
         return $spreadsheet;
+    }
+
+    /**
+     * Fuerza el contenido a texto para impedir que valores del usuario se interpreten como fórmulas de Excel.
+     */
+    protected function setTextoSeguro(\\PhpOffice\\PhpSpreadsheet\\Worksheet\\Worksheet $sheet, string $celda, $valor): void
+    {
+        $sheet->setCellValueExplicit($celda, (string) $valor, DataType::TYPE_STRING);
     }
 
     protected function valorReporte($valor, string $fallback = 'Sin dato'): string
