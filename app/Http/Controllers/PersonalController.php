@@ -30,9 +30,9 @@ class PersonalController extends Controller
             'apellido' => trim($request->apellido),
             'nombre' => trim($request->nombre),
             'dni' => trim($request->dni),
-            'email' => trim($request->email ?? ''),
-            'telefono' => trim($request->telefono ?? ''),
-            'direccion' => trim($request->direccion ?? ''),
+            'email' => ($email = trim((string) $request->email)) !== '' ? $email : null,
+            'telefono' => ($telefono = trim((string) $request->telefono)) !== '' ? $telefono : null,
+            'direccion' => ($direccion = trim((string) $request->direccion)) !== '' ? $direccion : null,
             'st_registro' => true,
         ]);
 
