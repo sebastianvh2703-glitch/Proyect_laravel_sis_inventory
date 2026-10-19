@@ -26,6 +26,7 @@ class Inventario extends Model
         'idAsistenteAreaT2',
         'fechaEntrega',
         'observacion',
+        'motivo_anulacion',
         'st_inventario',
         'st_registro',
         'idUsuarioCrea',
