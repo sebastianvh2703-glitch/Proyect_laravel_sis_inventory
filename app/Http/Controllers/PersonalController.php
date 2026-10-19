@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Personal\StorePersonalRequest;
 use App\Http\Requests\Personal\UpdatePersonalRequest;
 use App\Models\Personal;
+use App\Models\Usuario;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PersonalController extends Controller
 {
@@ -60,9 +62,28 @@ class PersonalController extends Controller
 
     public function eliminarPersonal(Request $request)
     {
-        $personal = Personal::findOrFail($request->id_personal);
-        $personal->update(['st_registro' => false]);
+        $request->validate([
+            'id_personal' => ['required', 'integer', 'exists:personales,idPersonal'],
+        ]);
 
-        return response()->json(['men' => 'Personal desactivado con éxito.']);
+        $personal = Personal::findOrFail($request->id_personal);
+        $nuevoEstado = !$personal->st_registro;
+
+        DB::transaction(function () use ($personal, $nuevoEstado) {
+            $personal->update(['st_registro' => $nuevoEstado]);
+
+            // Desactivar personal también bloquea su usuario vinculado.
+            // Reactivar personal no reactiva automáticamente el usuario.
+            if (!$nuevoEstado) {
+                Usuario::where('idPersonal', $personal->idPersonal)
+                    ->where('st_registro', true)
+                    ->update(['st_registro' => false]);
+            }
+        });
+
+        return response()->json([
+            'men' => $nuevoEstado ? 'Personal activado con éxito.' : 'Personal desactivado; su usuario vinculado también fue desactivado.',
+            'activo' => $nuevoEstado,
+        ]);
     }
 }
