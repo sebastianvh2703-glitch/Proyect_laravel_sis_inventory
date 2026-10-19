@@ -238,7 +238,7 @@ class ReporteController extends Controller
         $responsableEntrega = $this->nombreCompleto($inventario['asistente_area_t1'] ?? $inventario['asistenteAreaT1'] ?? null);
         $asistenteT2 = $this->nombreCompleto($inventario['asistente_area_t2'] ?? $inventario['asistenteAreaT2'] ?? null);
         $fechaEntrega = !empty($inventario['fechaEntrega'])
-            ? \\Carbon\\Carbon::parse($inventario['fechaEntrega'])->format('Y-m-d')
+            ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('Y-m-d')
             : now()->toDateString();
 
         $sheet->mergeCells('B2:E5');
@@ -401,7 +401,7 @@ class ReporteController extends Controller
         $sala = $inventario['sala']['nombre'] ?? 'inventario';
         $numero = $inventario['numero'] ?? '00000000';
         $fecha = !empty($inventario['fechaEntrega'])
-            ? \\Carbon\\Carbon::parse($inventario['fechaEntrega'])->format('Y-m-d')
+            ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('Y-m-d')
             : now()->toDateString();
 
         return sprintf('Inventario_%s_%s_%s.xlsx', preg_replace('/[^A-Za-z0-9]+/', '_', $sala), str_replace('-', '', $fecha), $numero);
