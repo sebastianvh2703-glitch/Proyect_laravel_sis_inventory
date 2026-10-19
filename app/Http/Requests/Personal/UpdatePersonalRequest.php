@@ -17,8 +17,8 @@ class UpdatePersonalRequest extends FormRequest
         return [
             'apellido' => ['required', 'string', 'max:60'],
             'nombre' => ['required', 'string', 'max:60'],
-            'dni' => ['required', 'string', 'regex:/^[0-9]{8}$/', Rule::unique('personales', 'dni')->ignore($this->id)],
-            'email' => ['nullable', 'email', 'max:100', Rule::unique('personales', 'email')->ignore($this->id)],
+            'dni' => ['required', 'string', 'regex:/^[0-9]{8}$/', Rule::unique('personales', 'dni')->ignore($this->input('id'), 'idPersonal')],
+            'email' => ['nullable', 'email', 'max:100', Rule::unique('personales', 'email')->ignore($this->input('id'), 'idPersonal')],
             'telefono' => ['nullable', 'string', 'max:20'],
             'direccion' => ['nullable', 'string', 'max:100'],
         ];
