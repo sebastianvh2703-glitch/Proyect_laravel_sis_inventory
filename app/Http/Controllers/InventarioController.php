@@ -376,43 +376,42 @@ class InventarioController extends Controller
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
         $idSala = $request->input('id_sala', $request->input('idSala'));
 
-        $programaId = null;
-        if ($idPrograma !== null && $idPrograma !== '') {
-            $programaId = (int) $idPrograma;
-        } elseif ($idSala !== null && $idSala !== '') {
+        if (($idPrograma === null || $idPrograma === '') && $idSala !== null && $idSala !== '') {
             $sala = Sala::query()->where('st_registro', true)->find((int) $idSala);
-            $programaId = $sala?->idProgramaEstudio;
+            $idPrograma = $sala?->idProgramaEstudio;
         }
 
-        $programa = null;
+        $programaId = $idPrograma !== null && $idPrograma !== '' ? (int) $idPrograma : null;
         if ($programaId) {
-            $this->asegurarAccesoPrograma((int) $programaId);
-            $programa = Programa_Estudio::query()->where('st_registro', true)->find($programaId);
+            $this->asegurarAccesoPrograma($programaId);
         }
 
-        $idsPorCampo = [
-            'coordinadores' => $programa?->idCoordinadorArea,
-            'asistentesT1' => $programa?->idAsistenteAreaT1,
-            'asistentesT2' => $programa?->idAsistenteAreaT2,
-        ];
+        $usuarios = Usuario::query()
+            ->with(['personal', 'rol'])
+            ->where('usuarios.st_registro', true)
+            ->whereHas('personal', fn ($q) => $q->where('st_registro', true))
+            ->whereHas('rol', fn ($q) => $q->where('st_registro', true))
+            ->when($programaId, function ($query) use ($programaId) {
+                $query->whereHas('usuarioProgramaEstudios', function ($q) use ($programaId) {
+                    $q->where('idProgramaEstudio', $programaId)->where('acceso', true);
+                });
+            }, function ($query) {
+                $query->whereRaw('1 = 0');
+            })
+            ->get();
 
-        $personalesPorCampo = [];
-        foreach ($idsPorCampo as $campo => $idPersonal) {
-            $personalesPorCampo[$campo] = $idPersonal
-                ? Personal::query()->where('st_registro', true)->where('idPersonal', $idPersonal)->get()
-                : collect();
-        }
-
-        $todosIds = collect($idsPorCampo)->filter()->unique()->values();
-        $personales = $todosIds->isEmpty()
-            ? collect()
-            : Personal::query()->where('st_registro', true)->whereIn('idPersonal', $todosIds)->orderBy('apellido')->orderBy('nombre')->get();
+        $normalizar = fn ($valor) => mb_strtoupper(trim((string) $valor));
+        $coordinadores = $usuarios->filter(fn ($u) => in_array($normalizar($u->rol?->nombreRol), ['COORDINADOR DE AREA', 'COORDINADOR DE ÁREA', 'COORDINADOR'], true))
+            ->pluck('personal')->filter()->unique('idPersonal')->values();
+        $asistentes = $usuarios->filter(fn ($u) => in_array($normalizar($u->rol?->nombreRol), ['ASISTENTE DE SALA', 'ASISTENTE'], true))
+            ->pluck('personal')->filter()->unique('idPersonal')->values();
+        $todos = $coordinadores->concat($asistentes)->unique('idPersonal')->values();
 
         return response()->json([
-            'listar' => $personales,
-            'coordinadores' => $personalesPorCampo['coordinadores'],
-            'asistentesT1' => $personalesPorCampo['asistentesT1'],
-            'asistentesT2' => $personalesPorCampo['asistentesT2'],
+            'listar' => $todos,
+            'coordinadores' => $coordinadores,
+            'asistentesT1' => $asistentes,
+            'asistentesT2' => $asistentes,
         ]);
     }
 
