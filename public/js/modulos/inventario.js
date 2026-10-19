@@ -216,14 +216,15 @@ $(document).ready(function () {
         });
     }
 
-    function cambiarEstadoInventario(idInventario, nuevoEstado, mensaje) {
+    function cambiarEstadoInventario(idInventario, nuevoEstado, mensaje, motivoReapertura = null) {
         Mconfirmar('Actualizar estado', mensaje, function () {
             $.ajax({
                 type: 'POST',
                 url: window.urlCambiarEstado,
                 data: {
                     id_inventario: idInventario,
-                    st_inventario: nuevoEstado
+                    st_inventario: nuevoEstado,
+                    motivo_reapertura: motivoReapertura
                 },
                 success: function (response) {
                     mostrarNotyf('success', response.men || 'Estado actualizado.');
@@ -441,7 +442,19 @@ $(document).ready(function () {
 
     $('#dtInventario tbody').on('click', '.btnReabrir', function () {
         const id = $(this).data('id');
-        cambiarEstadoInventario(id, 'ABIERTO', '¿Deseas reabrir este inventario?');
+        const motivo = window.prompt('Indica el motivo de la reapertura (mínimo 10 caracteres):');
+
+        if (motivo === null) {
+            return;
+        }
+
+        const motivoLimpio = motivo.trim();
+        if (motivoLimpio.length < 10) {
+            mostrarNotyf('warning', 'El motivo debe tener al menos 10 caracteres.');
+            return;
+        }
+
+        cambiarEstadoInventario(id, 'ABIERTO', '¿Confirmas la reapertura del inventario? Se guardará el motivo en el historial.', motivoLimpio);
     });
 
     $('#dtInventario tbody').on('click', '.btnAnular', function () {
