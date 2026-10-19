@@ -168,6 +168,9 @@ $(document).ready(function () {
             $('#direccionPersonal').val(personal.direccion || '');
             $('#btnGuardarPersonal').text('Actualizar');
             modalPersonal.show();
+        }).fail(function (xhr) {
+            const mensaje = xhr.responseJSON?.message || 'No se pudieron cargar los datos para editar este personal.';
+            mostrarNotyf('error', mensaje);
         });
     });
 
