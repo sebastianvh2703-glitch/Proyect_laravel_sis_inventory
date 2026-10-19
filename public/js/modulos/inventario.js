@@ -247,13 +247,18 @@ $(document).ready(function () {
             const inventario = inventarioResponse.inventario || {};
             const correlativo = [inventario.serie, inventario.numero].filter(Boolean).join('-') || 'Sin correlativo';
             $('#detalleInventarioTitulo').text('Acta ' + correlativo);
-            $('#detalleInventarioPrograma').text(inventario.programaEstudio?.nombre || 'No asignado');
-            $('#detalleInventarioSala').text(inventario.sala?.nombre || 'No asignada');
-            $('#detalleInventarioCoordinador').text(inventario.coordinadorArea ? `${inventario.coordinadorArea.nombre || ''} ${inventario.coordinadorArea.apellido || ''}`.trim() || 'No asignado' : 'No asignado');
+            const programa = inventario.programa_estudio || inventario.programaEstudio;
+            const sala = inventario.sala;
+            const coordinador = inventario.coordinador_area || inventario.coordinadorArea;
+            const asistenteT1 = inventario.asistente_area_t1 || inventario.asistenteAreaT1;
+            const asistenteT2 = inventario.asistente_area_t2 || inventario.asistenteAreaT2;
+            $('#detalleInventarioPrograma').text(programa?.nombre || 'No asignado');
+            $('#detalleInventarioSala').text(sala?.nombre || 'No asignada');
+            $('#detalleInventarioCoordinador').text(coordinador ? `${coordinador.nombre || ''} ${coordinador.apellido || ''}`.trim() || 'No asignado' : 'No asignado');
 
             const asistentes = [
-                inventario.asistenteAreaT1 ? `${inventario.asistenteAreaT1.nombre || ''} ${inventario.asistenteAreaT1.apellido || ''}`.trim() : '',
-                inventario.asistenteAreaT2 ? `${inventario.asistenteAreaT2.nombre || ''} ${inventario.asistenteAreaT2.apellido || ''}`.trim() : ''
+                asistenteT1 ? `${asistenteT1.nombre || ''} ${asistenteT1.apellido || ''}`.trim() : '',
+                asistenteT2 ? `${asistenteT2.nombre || ''} ${asistenteT2.apellido || ''}`.trim() : ''
             ].filter(Boolean);
             $('#detalleInventarioAsistentes').text(asistentes.join(' / ') || 'No asignados');
             $('#detalleInventarioFechaEntrega').text(formatearFechaLista(inventario.fechaEntrega));
