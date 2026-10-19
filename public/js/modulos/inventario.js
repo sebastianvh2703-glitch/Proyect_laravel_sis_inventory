@@ -370,13 +370,8 @@ $(document).ready(function () {
             return;
         }
 
-        if (!payload.idCoordinadorArea) {
-            mostrarNotyf('warning', 'Debe seleccionar un coordinador de área.');
-            return;
-        }
-
-        if (!payload.idAsistenteAreaT1) {
-            mostrarNotyf('warning', 'Debe seleccionar un asistente de área T1.');
+        if (!payload.idCoordinadorArea && !payload.idAsistenteAreaT1 && !payload.idAsistenteAreaT2) {
+            mostrarNotyf('warning', 'Debe seleccionar al menos un responsable: coordinador, asistente T1 o asistente T2.');
             return;
         }
 
