@@ -14,6 +14,7 @@ class PersonalController extends Controller
     public function listarPersonales(Request $request)
     {
         $consulta = Personal::query()
+            ->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('apellido')
             ->orderBy('nombre');
 
