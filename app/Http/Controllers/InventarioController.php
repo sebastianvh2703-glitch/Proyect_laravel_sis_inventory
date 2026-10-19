@@ -420,6 +420,7 @@ class InventarioController extends Controller
             'id_inventario' => ['sometimes', 'integer', 'exists:inventarios,idInventario'],
             'idInventario' => ['sometimes', 'integer', 'exists:inventarios,idInventario'],
             'st_inventario' => ['required', 'string', Rule::in(['ABIERTO', 'CERRADO', 'ANULADO'])],
+            'motivo_reapertura' => ['required_if:st_inventario,ABIERTO', 'nullable', 'string', 'min:10', 'max:1000'],
         ]);
 
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
@@ -445,7 +446,34 @@ class InventarioController extends Controller
             ], 422);
         }
 
-        $inventario->update(['st_inventario' => $request->st_inventario]);
+        if ($inventario->st_inventario === 'CERRADO' && $request->st_inventario === 'ABIERTO') {
+            $usuario = $this->usuarioAutorizado();
+            $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+            if (!in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+                abort(403, 'Solo el administrador o coordinador puede reabrir un inventario cerrado.');
+            }
+
+            $motivo = trim((string) $request->input('motivo_reapertura', ''));
+            if (mb_strlen($motivo) < 10) {
+                return response()->json(['message' => 'Indique un motivo de reapertura de al menos 10 caracteres.'], 422);
+            }
+
+            DB::transaction(function () use ($inventario, $motivo) {
+                DB::table('inventario_reaperturas')->insert([
+                    'idInventario' => $inventario->idInventario,
+                    'idUsuario' => session('idUsuario'),
+                    'estadoAnterior' => $inventario->st_inventario,
+                    'motivo' => $motivo,
+                    'fechaReapertura' => now(),
+                    'pcTerminal' => request()->ip(),
+                ]);
+
+                $inventario->update(['st_inventario' => 'ABIERTO']);
+            });
+        } else {
+            $inventario->update(['st_inventario' => $request->st_inventario]);
+        }
 
         $mensaje = match ($request->st_inventario) {
             'ABIERTO' => 'Inventario reabierto correctamente.',
