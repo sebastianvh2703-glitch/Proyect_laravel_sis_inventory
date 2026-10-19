@@ -120,26 +120,38 @@ class UsuarioController extends Controller
 
     private function sincronizarProgramas(Usuario $usuario, array $idsProgramas): void
     {
-        $idsProgramas = array_values(array_unique(array_map('intval', $idsProgramas)));
+        $idsProgramas = array_values(array_unique(array_filter(
+            array_map('intval', $idsProgramas),
+            fn ($id) => $id > 0
+        )));
 
-        foreach ($idsProgramas as $idPrograma) {
-            $asignacion = Usuario_Programaestudio::withTrashed()->firstOrNew([
-                'idUsuario' => $usuario->idUsuario,
-                'idProgramaEstudio' => $idPrograma,
-            ]);
+        $asignacionesExistentes = Usuario_Programaestudio::withTrashed()
+            ->where('idUsuario', $usuario->idUsuario)
+            ->get()
+            ->keyBy('idProgramaEstudio');
 
-            $asignacion->acceso = true;
+        foreach ($asignacionesExistentes as $idPrograma => $asignacion) {
+            $asignacion->acceso = in_array((int) $idPrograma, $idsProgramas, true);
 
-            if ($asignacion->exists && $asignacion->trashed()) {
+            // Mantener el registro de unión y expresar la deselección con acceso = 0.
+            // Si existía como borrado lógico, restaurarlo para que el estado de acceso sea explícito.
+            if ($asignacion->trashed()) {
                 $asignacion->restore();
-            } else {
-                $asignacion->save();
             }
+            $asignacion->save();
         }
 
-        Usuario_Programaestudio::where('idUsuario', $usuario->idUsuario)
-            ->whereNotIn('idProgramaEstudio', $idsProgramas)
-            ->delete();
+        foreach ($idsProgramas as $idPrograma) {
+            if ($asignacionesExistentes->has($idPrograma)) {
+                continue;
+            }
+
+            Usuario_Programaestudio::create([
+                'idUsuario' => $usuario->idUsuario,
+                'idProgramaEstudio' => $idPrograma,
+                'acceso' => true,
+            ]);
+        }
     }
 
     public function eliminarUsuario(Request $request)
