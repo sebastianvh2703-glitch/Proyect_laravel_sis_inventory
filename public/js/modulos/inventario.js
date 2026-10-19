@@ -216,7 +216,7 @@ $(document).ready(function () {
         });
     }
 
-    function cambiarEstadoInventario(idInventario, nuevoEstado, mensaje, motivoReapertura = null) {
+    function cambiarEstadoInventario(idInventario, nuevoEstado, mensaje, motivoReapertura = null, motivoAnulacion = null) {
         Mconfirmar('Actualizar estado', mensaje, function () {
             $.ajax({
                 type: 'POST',
@@ -224,7 +224,8 @@ $(document).ready(function () {
                 data: {
                     id_inventario: idInventario,
                     st_inventario: nuevoEstado,
-                    motivo_reapertura: motivoReapertura
+                    motivo_reapertura: motivoReapertura,
+                    motivo_anulacion: motivoAnulacion
                 },
                 success: function (response) {
                     mostrarNotyf('success', response.men || 'Estado actualizado.');
@@ -454,7 +455,25 @@ $(document).ready(function () {
 
     $('#dtInventario tbody').on('click', '.btnAnular', function () {
         const id = $(this).data('id');
-        cambiarEstadoInventario(id, 'ANULADO', '¿Deseas anular este inventario?');
+        const motivo = window.prompt('Indica el motivo de la anulación (mínimo 5 caracteres):');
+
+        if (motivo === null) {
+            return;
+        }
+
+        const motivoLimpio = motivo.trim();
+        if (motivoLimpio.length < 5) {
+            mostrarNotyf('warning', 'El motivo de anulación debe tener al menos 5 caracteres.');
+            return;
+        }
+
+        cambiarEstadoInventario(
+            id,
+            'ANULADO',
+            '¿Confirmas la anulación del inventario? Esta acción no se puede deshacer.',
+            null,
+            motivoLimpio
+        );
     });
 
     $('#dtInventario tbody').on('click', '.btnEliminar', function () {
