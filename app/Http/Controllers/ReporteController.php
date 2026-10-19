@@ -375,7 +375,7 @@ class ReporteController extends Controller
     /**
      * Fuerza el contenido a texto para impedir que valores del usuario se interpreten como fórmulas de Excel.
      */
-    protected function setTextoSeguro(\\PhpOffice\\PhpSpreadsheet\\Worksheet\\Worksheet $sheet, string $celda, $valor): void
+    protected function setTextoSeguro(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, string $celda, $valor): void
     {
         $sheet->setCellValueExplicit($celda, (string) $valor, DataType::TYPE_STRING);
     }
