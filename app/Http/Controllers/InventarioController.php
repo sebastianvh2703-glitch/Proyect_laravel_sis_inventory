@@ -369,7 +369,6 @@ class InventarioController extends Controller
         $idSala = $request->input('id_sala', $request->input('idSala'));
 
         $programaId = null;
-
         if ($idPrograma !== null && $idPrograma !== '') {
             $programaId = (int) $idPrograma;
         } elseif ($idSala !== null && $idSala !== '') {
@@ -377,32 +376,36 @@ class InventarioController extends Controller
             $programaId = $sala?->idProgramaEstudio;
         }
 
-        $idsPersonales = [];
-
+        $programa = null;
         if ($programaId) {
             $this->asegurarAccesoPrograma((int) $programaId);
             $programa = Programa_Estudio::query()->where('st_registro', true)->find($programaId);
-            if ($programa) {
-                foreach (['idCoordinadorArea', 'idAsistenteAreaT1', 'idAsistenteAreaT2'] as $campo) {
-                    if (!empty($programa->{$campo})) {
-                        $idsPersonales[] = (int) $programa->{$campo};
-                    }
-                }
-            }
         }
 
-        $personales = Personal::query()
-            ->where('st_registro', true)
-            ->when($idsPersonales !== [], function ($query) use ($idsPersonales) {
-                $query->whereIn('idPersonal', array_values(array_unique($idsPersonales)));
-            }, function ($query) {
-                $query->whereIn('idPersonal', [0]);
-            })
-            ->orderBy('apellido')
-            ->orderBy('nombre')
-            ->get();
+        $idsPorCampo = [
+            'coordinadores' => $programa?->idCoordinadorArea,
+            'asistentesT1' => $programa?->idAsistenteAreaT1,
+            'asistentesT2' => $programa?->idAsistenteAreaT2,
+        ];
 
-        return response()->json(['listar' => $personales]);
+        $personalesPorCampo = [];
+        foreach ($idsPorCampo as $campo => $idPersonal) {
+            $personalesPorCampo[$campo] = $idPersonal
+                ? Personal::query()->where('st_registro', true)->where('idPersonal', $idPersonal)->get()
+                : collect();
+        }
+
+        $todosIds = collect($idsPorCampo)->filter()->unique()->values();
+        $personales = $todosIds->isEmpty()
+            ? collect()
+            : Personal::query()->where('st_registro', true)->whereIn('idPersonal', $todosIds)->orderBy('apellido')->orderBy('nombre')->get();
+
+        return response()->json([
+            'listar' => $personales,
+            'coordinadores' => $personalesPorCampo['coordinadores'],
+            'asistentesT1' => $personalesPorCampo['asistentesT1'],
+            'asistentesT2' => $personalesPorCampo['asistentesT2'],
+        ]);
     }
 
     public function correlativoInventario(Request $request)
