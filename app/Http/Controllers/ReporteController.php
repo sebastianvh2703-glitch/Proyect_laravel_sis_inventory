@@ -10,6 +10,7 @@ use App\Models\Sala;
 use App\Models\Usuario;
 use App\Models\Usuario_Programaestudio;
 use Illuminate\Http\Request;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
