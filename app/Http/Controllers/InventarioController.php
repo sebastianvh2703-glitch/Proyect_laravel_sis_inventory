@@ -110,11 +110,30 @@ class InventarioController extends Controller
             ->where('st_registro', true)
             ->findOrFail((int) $request->idProgramaEstudio);
 
-        if ((int) $request->idCoordinadorArea !== (int) $programa->idCoordinadorArea
-            || (int) $request->idAsistenteAreaT1 !== (int) $programa->idAsistenteAreaT1
-            || ($request->filled('idAsistenteAreaT2')
-                && (int) $request->idAsistenteAreaT2 !== (int) $programa->idAsistenteAreaT2)) {
-            abort(422, 'Los responsables seleccionados no corresponden al programa de estudio.');
+        $responsables = [
+            'idCoordinadorArea' => 'idCoordinadorArea',
+            'idAsistenteAreaT1' => 'idAsistenteAreaT1',
+            'idAsistenteAreaT2' => 'idAsistenteAreaT2',
+        ];
+
+        $hayResponsable = false;
+
+        foreach ($responsables as $campoSolicitud => $campoPrograma) {
+            $idResponsable = $request->input($campoSolicitud);
+
+            if ($idResponsable === null || $idResponsable === '') {
+                continue;
+            }
+
+            $hayResponsable = true;
+
+            if ((int) $idResponsable !== (int) ($programa->{$campoPrograma} ?? 0)) {
+                abort(422, 'Los responsables seleccionados no corresponden al programa de estudio.');
+            }
+        }
+
+        if (!$hayResponsable) {
+            abort(422, 'Debe seleccionar al menos un responsable: coordinador, asistente T1 o asistente T2.');
         }
     }
 
