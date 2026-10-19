@@ -78,7 +78,8 @@ class PersonalController extends Controller
             if (!$nuevoEstado) {
                 Usuario::where('idPersonal', $personal->idPersonal)
                     ->where('st_registro', true)
-                    ->update(['st_registro' => false]);
+                    ->get()
+                    ->each(fn (Usuario $usuario) => $usuario->update(['st_registro' => false]));
             }
         });
 
