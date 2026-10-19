@@ -242,7 +242,7 @@ class InventarioController extends Controller
                     ->first();
 
                 if (!$programaBloqueo) {
-                    throw new \\RuntimeException('No hay programas de estudio para generar el correlativo.');
+                    throw new \RuntimeException('No hay programas de estudio para generar el correlativo.');
                 }
 
                 $serieActual = $this->obtenerSerieActual();
@@ -258,7 +258,7 @@ class InventarioController extends Controller
                     : 1;
 
                 if ($siguienteNumero > 99999999) {
-                    throw new \\RuntimeException('Se agotó el correlativo de inventarios para la serie actual.');
+                    throw new \RuntimeException('Se agotó el correlativo de inventarios para la serie actual.');
                 }
 
                 $numeroActual = str_pad((string) $siguienteNumero, 8, '0', STR_PAD_LEFT);
