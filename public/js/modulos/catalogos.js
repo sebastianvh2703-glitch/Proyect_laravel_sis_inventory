@@ -2,8 +2,20 @@ $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
     const esAsistente = !!window.esAsistente;
     let activeCatalog = 'tipo';
+    const escaparHtml = function (valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
+            return {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[caracter];
+        });
+    };
+
     const formatearCatalogo = function (valor) {
-        return valor === null || valor === undefined || valor === '' ? 'S/M' : valor;
+        return valor === null || valor === undefined || valor === '' ? 'S/M' : escaparHtml(valor);
     };
 
     function aplicarAccesoCatalogo() {
@@ -166,7 +178,7 @@ $(document).ready(function () {
                         const select = $('#idMarcaModelo');
                         select.empty().append('<option value="">Seleccione una marca</option>');
                         (response.listar || []).forEach(function (marca) {
-                            select.append(`<option value="${marca.idMarca}">${marca.nombre}</option>`);
+                            select.append(`<option value="${escaparHtml(marca.idMarca)}">${escaparHtml(marca.nombre)}</option>`);
                         });
                     });
                 }
@@ -289,15 +301,40 @@ $(document).ready(function () {
 
     function cargarCatalogo(key) {
         const config = catalogDefinitions[key];
-        $.get(config.listUrl, function (response) {
-            const items = response.listar || [];
-            $('#catalogMeta').text(items.length + ' ' + config.meta);
-            const tbody = $('#catalogTableBody');
-            tbody.empty();
-            items.forEach(function (item) {
-                tbody.append(config.rowBuilder(item));
+        const tbody = $('#catalogTableBody');
+        tbody.html('<tr><td colspan="' + config.headers.length + '" class="text-center text-muted">Cargando registros...</td></tr>');
+
+        $.get(config.listUrl)
+            .done(function (response) {
+                if (activeCatalog !== key) {
+                    return;
+                }
+
+                const items = Array.isArray(response.listar) ? response.listar : [];
+                const activos = items.filter(function (item) {
+                    return item.st_registro === true || item.st_registro === 1 || item.st_registro === '1';
+                }).length;
+
+                $('#catalogMeta').text(activos + ' ' + config.meta);
+                tbody.empty();
+
+                if (items.length === 0) {
+                    tbody.html('<tr><td colspan="' + config.headers.length + '" class="text-center text-muted">No hay registros para mostrar.</td></tr>');
+                    return;
+                }
+
+                items.forEach(function (item) {
+                    tbody.append(config.rowBuilder(item));
+                });
+            })
+            .fail(function () {
+                if (activeCatalog !== key) {
+                    return;
+                }
+
+                $('#catalogMeta').text('No se pudieron cargar los registros');
+                tbody.html('<tr><td colspan="' + config.headers.length + '" class="text-center text-danger">Ocurrió un error al cargar este catálogo. Actualiza la página o inténtalo nuevamente.</td></tr>');
             });
-        });
     }
 
     function abrirModalCatalogo(key) {
@@ -470,7 +507,7 @@ $(document).ready(function () {
                 const select = $('#idMarcaModelo');
                 select.empty().append('<option value="">Seleccione una marca</option>');
                 (response.listar || []).forEach(function (item) {
-                    select.append(`<option value="${item.idMarca}">${item.nombre}</option>`);
+                    select.append(`<option value="${escaparHtml(item.idMarca)}">${escaparHtml(item.nombre)}</option>`);
                 });
             });
         },
