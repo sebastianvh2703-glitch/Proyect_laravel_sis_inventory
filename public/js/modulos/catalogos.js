@@ -266,8 +266,6 @@ $(document).ready(function () {
         }
     };
 
-    let activeCatalog = 'tipo';
-
     function setActiveCatalog(key) {
         if (!puedeEditar && key === 'rol') {
             key = 'tipo';
