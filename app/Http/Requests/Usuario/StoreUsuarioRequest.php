@@ -18,9 +18,9 @@ class StoreUsuarioRequest extends FormRequest
             'nickname' => ['required', 'string', 'max:20', 'unique:usuarios,nickname'],
             'password' => ['required', 'string', 'min:6'],
             'idPersonal' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), 'unique:usuarios,idPersonal'],
-            'idRol' => ['required', 'integer', 'exists:roles,idRol'],
+            'idRol' => ['required', 'integer', Rule::exists('roles', 'idRol')->where(fn ($query) => $query->where('st_registro', true))],
             'programas' => ['required', 'array', 'min:1'],
-            'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio'],
+            'programas.*' => ['integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where(fn ($query) => $query->where('st_registro', true))],
         ];
     }
 
