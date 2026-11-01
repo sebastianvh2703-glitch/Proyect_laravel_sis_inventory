@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Usuario\StoreUsuarioRequest;
 use App\Http\Requests\Usuario\UpdateUsuarioRequest;
+use App\Helpers\Permisos;
+use Illuminate\Validation\Rule;
 use App\Models\Usuario;
 use App\Models\Usuario_Programaestudio;
 use Illuminate\Http\Request;
@@ -69,6 +71,11 @@ class UsuarioController extends Controller
 
     public function guardarUsuario(StoreUsuarioRequest $request)
     {
+        $permisosCatalogos = $request->validate([
+            'permisosCatalogos' => ['present', 'array'],
+            'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
+        ])['permisosCatalogos'];
+
         $usuario = DB::transaction(function () use ($request) {
             $usuario = Usuario::create([
                 'nickname' => trim($request->nickname),
@@ -79,6 +86,7 @@ class UsuarioController extends Controller
             ]);
 
             $this->sincronizarProgramas($usuario, $request->input('programas', []));
+            $this->sincronizarPermisosCatalogos($usuario, $permisosCatalogos);
 
             return $usuario;
         });
@@ -93,11 +101,20 @@ class UsuarioController extends Controller
     {
         $usuario = Usuario::with(['usuarioProgramaEstudios.programaEstudio'])->findOrFail($request->id_usuario);
 
+        $permisosGuardados = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->where('puede_editar', true)->pluck('catalogo')->all();
+        $tieneConfiguracion = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->exists();
+        $usuario->permisosCatalogos = $tieneConfiguracion ? $permisosGuardados : Permisos::catalogosDisponibles();
+
         return response()->json(['usuario' => $usuario]);
     }
 
     public function actualizarUsuario(UpdateUsuarioRequest $request)
     {
+        $permisosCatalogos = $request->validate([
+            'permisosCatalogos' => ['present', 'array'],
+            'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
+        ])['permisosCatalogos'];
+
         DB::transaction(function () use ($request) {
             $usuario = Usuario::findOrFail($request->id);
 
@@ -113,9 +130,27 @@ class UsuarioController extends Controller
 
             $usuario->update($data);
             $this->sincronizarProgramas($usuario, $request->input('programas', []));
+            $this->sincronizarPermisosCatalogos($usuario, $permisosCatalogos);
         });
 
         return response()->json(['men' => 'Usuario actualizado con éxito.']);
+    }
+
+    private function sincronizarPermisosCatalogos(Usuario $usuario, array $permisosSeleccionados): void
+    {
+        $seleccionados = array_values(array_unique($permisosSeleccionados));
+        foreach (Permisos::catalogosDisponibles() as $catalogo) {
+            $existe = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->where('catalogo', $catalogo)->exists();
+            DB::table('usuario_catalogos')->updateOrInsert(
+                ['idUsuario' => $usuario->idUsuario, 'catalogo' => $catalogo],
+                [
+                    'puede_editar' => in_array($catalogo, $seleccionados, true),
+                    $existe ? 'idUsuarioModifica' : 'idUsuarioCrea' => session('idUsuario'),
+                    $existe ? 'fechaModifica' : 'fechaCrea' => now(),
+                    $existe ? 'pcTerminalModifica' : 'pcTerminalCrea' => request()->ip(),
+                ]
+            );
+        }
     }
 
     private function sincronizarProgramas(Usuario $usuario, array $idsProgramas): void
