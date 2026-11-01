@@ -76,7 +76,7 @@ class UsuarioController extends Controller
             'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
         ])['permisosCatalogos'] ?? [];
 
-        $usuario = DB::transaction(function () use ($request) {
+        $usuario = DB::transaction(function () use ($request, $permisosCatalogos) {
             $usuario = Usuario::create([
                 'nickname' => trim($request->nickname),
                 'password' => Hash::make($request->password),
@@ -111,7 +111,7 @@ class UsuarioController extends Controller
     public function actualizarUsuario(UpdateUsuarioRequest $request)
     {
         $permisosCatalogos = $request->validate([
-            'permisosCatalogos' => ['present', 'array'],
+            'permisosCatalogos' => ['sometimes', 'array'],
             'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
         ])['permisosCatalogos'];
 
