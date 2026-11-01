@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::controller(UsuarioController::class)->group(function () {
     Route::get('/', 'mostrarVistaAcceso')->name('acceso.index');
-    Route::post('login-usuario', 'iniciarSesion')->name('login.usuario');
+    Route::post('login-usuario', 'iniciarSesion')->middleware('throttle:5,1')->name('login.usuario');
 });
 
 Route::middleware('sesion')->group(function () {
