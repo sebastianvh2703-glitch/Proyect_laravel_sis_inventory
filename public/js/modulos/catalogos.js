@@ -1,5 +1,6 @@
 $(document).ready(function () {
     const permisosCatalogos = window.permisosCatalogos || {};
+    const puedeGestionarRoles = !!window.puedeEditar;
     const puedeEditarCatalogo = function (catalogo) { return permisosCatalogos[catalogo] === true; };
     const esAsistente = !!window.esAsistente;
     let activeCatalog = 'tipo';
@@ -21,7 +22,7 @@ $(document).ready(function () {
 
     function aplicarAccesoCatalogo() {
         const tabRoles = $('.catalog-tab[data-catalog="rol"]');
-        if (esAsistente || !puedeEditarCatalogo('rol')) {
+        if (esAsistente || !puedeGestionarRoles) {
             tabRoles.hide();
             if (activeCatalog === 'rol') {
                 setActiveCatalog('tipo');
@@ -280,7 +281,7 @@ $(document).ready(function () {
     };
 
     function setActiveCatalog(key) {
-        if (key === 'rol' && !puedeEditarCatalogo('rol')) {
+        if (key === 'rol' && !puedeGestionarRoles) {
             key = 'tipo';
         }
 
