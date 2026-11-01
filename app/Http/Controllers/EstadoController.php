@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Http\Requests\Estado\StoreEstadoRequest;
 use App\Http\Requests\Estado\UpdateEstadoRequest;
 use App\Models\Estado;
@@ -18,6 +19,7 @@ class EstadoController extends Controller
 
     public function guardarEstado(StoreEstadoRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('estado'), 403, 'No tienes permiso para modificar este catálogo.');
         Estado::create(['nombre' => trim($request->nombre), 'st_registro' => true]);
         return response()->json(['men' => 'Estado registrado con éxito.']);
     }
@@ -31,6 +33,7 @@ class EstadoController extends Controller
 
     public function actualizarEstado(UpdateEstadoRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('estado'), 403, 'No tienes permiso para modificar este catálogo.');
         $id = $request->input('idEstado', $request->input('id_estado', $request->input('id')));
         $estado = Estado::findOrFail($id);
         $estado->update(['nombre' => trim($request->nombre)]);
@@ -39,6 +42,7 @@ class EstadoController extends Controller
 
     public function eliminarEstado(Request $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('estado'), 403, 'No tienes permiso para modificar este catálogo.');
         try {
             $id = $request->input('idEstado', $request->input('id_estado', $request->input('id')));
             $estado = Estado::findOrFail($id);
