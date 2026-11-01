@@ -115,7 +115,7 @@ class UsuarioController extends Controller
             'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
         ])['permisosCatalogos'];
 
-        DB::transaction(function () use ($request) {
+        DB::transaction(function () use ($request, $permisosCatalogos) {
             $usuario = Usuario::findOrFail($request->id);
 
             $data = [
