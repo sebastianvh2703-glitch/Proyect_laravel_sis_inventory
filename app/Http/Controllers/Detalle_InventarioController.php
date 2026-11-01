@@ -8,6 +8,7 @@ use App\Models\Inventario;
 use App\Models\Usuario;
 use App\Helpers\Permisos;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class Detalle_InventarioController extends Controller
 {
@@ -63,55 +64,61 @@ class Detalle_InventarioController extends Controller
             'idBien' => 'required|exists:bienes,idBien',
         ]);
 
-        $inventario = $this->obtenerInventarioAutorizado((int) $request->idInventario);
-        if ($inventario->st_inventario !== 'ABIERTO') {
-            return response()->json(['message' => 'Solo se pueden agregar bienes a inventarios abiertos.'], 422);
-        }
+        return DB::transaction(function () use ($request) {
+            // Serializar altas del mismo inventario evita que dos solicitudes agreguen el mismo bien simultáneamente.
+            $inventario = Inventario::query()
+                ->where('st_registro', true)
+                ->lockForUpdate()
+                ->findOrFail((int) $request->idInventario);
+            $this->asegurarAccesoInventario($inventario);
 
-        $bien = Bien::with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])
-            ->where('st_registro', true)
-            ->findOrFail($request->idBien);
+            if ($inventario->st_inventario !== 'ABIERTO') {
+                return response()->json(['message' => 'Solo se pueden agregar bienes a inventarios abiertos.'], 422);
+            }
 
-        if ((int) $bien->idSala !== (int) $inventario->idSala) {
-            return response()->json(['message' => 'El bien seleccionado no pertenece a la sala de este inventario.'], 422);
-        }
+            $bien = Bien::with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])
+                ->where('st_registro', true)
+                ->findOrFail($request->idBien);
 
-        $yaExiste = Detalle_Inventario::where('idInventario', $request->idInventario)
-            ->where('idBien', $request->idBien)
-            ->where('st_registro', true)
-            ->exists();
+            if ((int) $bien->idSala !== (int) $inventario->idSala) {
+                return response()->json(['message' => 'El bien seleccionado no pertenece a la sala de este inventario.'], 422);
+            }
 
-        if ($yaExiste) {
+            $yaExiste = Detalle_Inventario::where('idInventario', $inventario->idInventario)
+                ->where('idBien', $bien->idBien)
+                ->where('st_registro', true)
+                ->exists();
+
+            if ($yaExiste) {
+                return response()->json(['men' => 'Este bien ya fue agregado al inventario.'], 422);
+            }
+
+            $detalle = Detalle_Inventario::create([
+                'idInventario' => $inventario->idInventario,
+                'idBien' => $bien->idBien,
+                'idGrupo' => $bien->idGrupo,
+                'nombreGrupo' => $bien->grupo?->nombre,
+                'idTipo' => $bien->idTipo,
+                'nombreTipo' => $bien->tipo?->nombre,
+                'cbi' => $bien->cbi,
+                'nroDRELM' => $request->nroDRELM ?: null,
+                'descripcion' => $bien->descripcion,
+                'idMarca' => $bien->idMarca,
+                'nombreMarca' => $bien->marca?->nombre,
+                'idModelo' => $bien->idModelo,
+                'nombreModelo' => $bien->modelo?->nombre,
+                'serieMedida' => $bien->serieMedida,
+                'idEstado' => $bien->idEstado,
+                'nombreEstado' => $bien->estado?->nombre,
+                'otrasEspecificaciones' => $request->otrasEspecificaciones ?: $bien->otrasEspecificaciones,
+                'st_registro' => true,
+            ]);
+
             return response()->json([
-                'men' => 'Este bien ya fue agregado al inventario.'
-            ], 422);
-        }
-
-        $detalle = Detalle_Inventario::create([
-            'idInventario' => $request->idInventario,
-            'idBien' => $bien->idBien,
-            'idGrupo' => $bien->idGrupo,
-            'nombreGrupo' => $bien->grupo?->nombre,
-            'idTipo' => $bien->idTipo,
-            'nombreTipo' => $bien->tipo?->nombre,
-            'cbi' => $bien->cbi,
-            'nroDRELM' => $request->nroDRELM ?: null,
-            'descripcion' => $bien->descripcion,
-            'idMarca' => $bien->idMarca,
-            'nombreMarca' => $bien->marca?->nombre,
-            'idModelo' => $bien->idModelo,
-            'nombreModelo' => $bien->modelo?->nombre,
-            'serieMedida' => $bien->serieMedida,
-            'idEstado' => $bien->idEstado,
-            'nombreEstado' => $bien->estado?->nombre,
-            'otrasEspecificaciones' => $request->otrasEspecificaciones ?: $bien->otrasEspecificaciones,
-            'st_registro' => true,
-        ]);
-
-        return response()->json([
-            'men' => 'Detalle de inventario registrado con éxito.',
-            'detalle' => $detalle,
-        ]);
+                'men' => 'Detalle de inventario registrado con éxito.',
+                'detalle' => $detalle,
+            ]);
+        });
     }
 
     public function obtenerDetalleInventarioPorId(Request $request)
