@@ -22,7 +22,7 @@ $(document).ready(function () {
 
     function aplicarAccesoCatalogo() {
         const tabRoles = $('.catalog-tab[data-catalog="rol"]');
-        if (esAsistente || !puedeGestionarRoles) {
+        if (!esAsistente && !puedeGestionarRoles) {
             tabRoles.hide();
             if (activeCatalog === 'rol') {
                 setActiveCatalog('tipo');
@@ -281,7 +281,7 @@ $(document).ready(function () {
     };
 
     function setActiveCatalog(key) {
-        if (key === 'rol' && !puedeGestionarRoles) {
+        if (key === 'rol' && !puedeGestionarRoles && !esAsistente) {
             key = 'tipo';
         }
 
@@ -387,7 +387,7 @@ $(document).ready(function () {
 
     $('.catalog-tab').on('click', function () {
         const key = $(this).data('catalog');
-        if (key === 'rol' && !puedeGestionarRoles) {
+        if (key === 'rol' && !puedeGestionarRoles && !esAsistente) {
             return;
         }
         setActiveCatalog(key);
