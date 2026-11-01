@@ -2,6 +2,8 @@
 
 namespace App\Helpers;
 
+use Illuminate\Support\Facades\DB;
+
 class Permisos
 {
     public static function normalizarRol(?string $rol): string
