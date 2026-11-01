@@ -39,6 +39,18 @@
                             <div id="programasUsuario" class="programas-usuario-list" aria-label="Programas de estudio"></div>
                             <div class="form-text">Selecciona al menos un programa para que el usuario pueda acceder al sistema.</div>
                         </div>
+                        <div class="col-12">
+                            <hr class="my-2">
+                            <h6 class="mb-1">Permisos de Catálogos</h6>
+                            <p class="form-text mb-2">Selecciona en qué catálogos este usuario podrá registrar, editar o desactivar información. Si no marcas uno, tendrá acceso de solo lectura.</p>
+                            <div id="permisosCatalogosUsuario" class="row g-2">
+                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="tipo" checked> Tipos de bien</label></div>
+                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="marca" checked> Marcas</label></div>
+                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="modelo" checked> Modelos</label></div>
+                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="estado" checked> Estados</label></div>
+                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="rol" checked> Roles</label></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
