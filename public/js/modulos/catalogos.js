@@ -387,7 +387,7 @@ $(document).ready(function () {
 
     $('.catalog-tab').on('click', function () {
         const key = $(this).data('catalog');
-        if (key === 'rol' && !puedeEditarCatalogo('rol')) {
+        if (key === 'rol' && !puedeGestionarRoles) {
             return;
         }
         setActiveCatalog(key);
