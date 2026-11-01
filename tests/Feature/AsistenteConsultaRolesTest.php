@@ -1,13 +1,13 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\Personal;
-use App\\Models\\Rol;
-use App\\Models\\Usuario;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Hash;
-use Tests\\TestCase;
+use App\Models\Personal;
+use App\Models\Rol;
+use App\Models\Usuario;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
 
 class AsistenteConsultaRolesTest extends TestCase
 {
@@ -65,7 +65,7 @@ class AsistenteConsultaRolesTest extends TestCase
             'descripcion' => 'No debe registrarse',
         ])->assertForbidden();
 
-        $this->assertDatabaseMissing('rols', [
+        $this->assertDatabaseMissing('roles', [
             'nombreRol' => 'Rol no permitido',
         ]);
     }
