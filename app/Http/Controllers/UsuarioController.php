@@ -113,7 +113,7 @@ class UsuarioController extends Controller
         $permisosCatalogos = $request->validate([
             'permisosCatalogos' => ['sometimes', 'array'],
             'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
-        ])['permisosCatalogos'];
+        ])['permisosCatalogos'] ?? [];
 
         DB::transaction(function () use ($request, $permisosCatalogos) {
             $usuario = Usuario::findOrFail($request->id);
