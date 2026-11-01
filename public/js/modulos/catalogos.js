@@ -1,5 +1,6 @@
 $(document).ready(function () {
-    const puedeEditar = !!window.puedeEditar;
+    const permisosCatalogos = window.permisosCatalogos || {};
+    const puedeEditarCatalogo = function (catalogo) { return permisosCatalogos[catalogo] === true; };
     const esAsistente = !!window.esAsistente;
     let activeCatalog = 'tipo';
     const escaparHtml = function (valor) {
@@ -20,7 +21,7 @@ $(document).ready(function () {
 
     function aplicarAccesoCatalogo() {
         const tabRoles = $('.catalog-tab[data-catalog="rol"]');
-        if (esAsistente) {
+        if (esAsistente || !puedeEditarCatalogo('rol')) {
             tabRoles.hide();
             if (activeCatalog === 'rol') {
                 setActiveCatalog('tipo');
@@ -47,7 +48,7 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarTipo,
             headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
-                const acciones = puedeEditar
+                const acciones = puedeEditarCatalogo('tipo')
                     ? `
                         <div class="catalog-actions">
                             <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="tipo" data-id="${item.idTipo}"><i class="bi bi-pencil"></i></button>
@@ -93,7 +94,7 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarMarca,
             headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
-                const acciones = puedeEditar
+                const acciones = puedeEditarCatalogo('marca')
                     ? `
                         <div class="catalog-actions">
                             <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="marca" data-id="${item.idMarca}"><i class="bi bi-pencil"></i></button>
@@ -136,7 +137,7 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarModelo,
             headers: ['NOMBRE', 'MARCA', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
-                const acciones = puedeEditar
+                const acciones = puedeEditarCatalogo('modelo')
                     ? `
                         <div class="catalog-actions">
                             <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="modelo" data-id="${item.idModelo}"><i class="bi bi-pencil"></i></button>
@@ -196,7 +197,7 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarEstado,
             headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
-                const acciones = puedeEditar
+                const acciones = puedeEditarCatalogo('estado')
                     ? `
                         <div class="catalog-actions">
                             <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="estado" data-id="${item.idEstado}"><i class="bi bi-pencil"></i></button>
@@ -239,7 +240,7 @@ $(document).ready(function () {
             deleteUrl: window.urlEliminarRol,
             headers: ['NOMBRE', 'DESCRIPCIÓN', 'REGISTRO', 'ACCIONES'],
             rowBuilder: function (item) {
-                const acciones = puedeEditar
+                const acciones = puedeEditarCatalogo('rol')
                     ? `
                         <div class="catalog-actions">
                             <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="rol" data-id="${item.idRol}"><i class="bi bi-pencil"></i></button>
@@ -279,7 +280,7 @@ $(document).ready(function () {
     };
 
     function setActiveCatalog(key) {
-        if (!puedeEditar && key === 'rol') {
+        if (key === 'rol' && !puedeEditarCatalogo('rol')) {
             key = 'tipo';
         }
 
@@ -290,7 +291,7 @@ $(document).ready(function () {
         const config = catalogDefinitions[key];
         $('#catalogTitle').text(config.title);
         $('#catalogAddBtn').text('+ Añadir');
-        $('#catalogAddBtn').toggle(puedeEditar && activeCatalog !== 'rol');
+        $('#catalogAddBtn').toggle(puedeEditarCatalogo(activeCatalog));
         renderHeader(config.headers);
         cargarCatalogo(key);
     }
@@ -377,7 +378,7 @@ $(document).ready(function () {
     }
 
     $('#catalogAddBtn').on('click', function () {
-        if (!puedeEditar) {
+        if (!puedeEditarCatalogo(activeCatalog)) {
             return;
         }
         abrirModalCatalogo(activeCatalog);
@@ -385,14 +386,14 @@ $(document).ready(function () {
 
     $('.catalog-tab').on('click', function () {
         const key = $(this).data('catalog');
-        if (!puedeEditar && key === 'rol') {
+        if (key === 'rol' && !puedeEditarCatalogo('rol')) {
             return;
         }
         setActiveCatalog(key);
     });
 
     $('#catalogTableBody').on('click', '.btnEditarCatalogo', function () {
-        if (!puedeEditar) {
+        if (!puedeEditarCatalogo($(this).data('kind'))) {
             return;
         }
         const key = $(this).data('kind');
@@ -401,7 +402,7 @@ $(document).ready(function () {
     });
 
     $('#catalogTableBody').on('click', '.btnEliminarCatalogo', function () {
-        if (!puedeEditar) {
+        if (!puedeEditarCatalogo($(this).data('kind'))) {
             return;
         }
         const key = $(this).data('kind');
