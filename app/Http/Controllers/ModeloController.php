@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Http\Requests\Modelo\StoreModeloRequest;
 use App\Http\Requests\Modelo\UpdateModeloRequest;
 use App\Models\Modelo;
@@ -18,6 +19,7 @@ class ModeloController extends Controller
 
     public function guardarModelo(StoreModeloRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('modelo'), 403, 'No tienes permiso para modificar este catálogo.');
         Modelo::create([
             'idMarca' => $request->idMarca,
             'nombre' => trim($request->nombre),
@@ -36,6 +38,7 @@ class ModeloController extends Controller
 
     public function actualizarModelo(UpdateModeloRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('modelo'), 403, 'No tienes permiso para modificar este catálogo.');
         $id = $request->input('idModelo', $request->input('id_modelo', $request->input('id')));
         $modelo = Modelo::findOrFail($id);
         $modelo->update([
@@ -48,6 +51,7 @@ class ModeloController extends Controller
 
     public function eliminarModelo(Request $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('modelo'), 403, 'No tienes permiso para modificar este catálogo.');
         try {
             $id = $request->input('idModelo', $request->input('id_modelo', $request->input('id')));
             $modelo = Modelo::findOrFail($id);
