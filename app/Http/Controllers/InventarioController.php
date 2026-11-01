@@ -236,13 +236,15 @@ class InventarioController extends Controller
         $this->validarResponsablesDelPrograma($request);
 
         // Todo inventario nuevo inicia abierto; el cierre/anulación son acciones explícitas.
-        $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
-        if ($respuesta) {
-            return $respuesta;
-        }
-
         try {
             $inventario = DB::transaction(function () use ($request) {
+                // Bloquear la sala y volver a comprobar dentro de la transacción evita dos inventarios abiertos simultáneos.
+                Sala::query()->where('idSala', $request->idSala)->lockForUpdate()->firstOrFail();
+                $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
+                if ($respuesta) {
+                    return $respuesta;
+                }
+
                 // Serializa las altas de inventario para evitar calcular el mismo correlativo a la vez.
                 $programaBloqueo = Programa_Estudio::query()
                     ->orderBy('idProgramaEstudio')
@@ -291,6 +293,10 @@ class InventarioController extends Controller
                 return $inventario;
             });
 
+            if ($inventario instanceof \Illuminate\Http\JsonResponse) {
+                return $inventario;
+            }
+
             return response()->json([
                 'men' => 'Inventario registrado con éxito.',
                 'inventario' => $inventario,
@@ -299,7 +305,9 @@ class InventarioController extends Controller
             $mensaje = 'No se pudo guardar el inventario.';
             $texto = $e->getMessage();
 
-            if (str_contains(strtolower($texto), 'data too long') || str_contains(strtolower($texto), 'serie')) {
+            if (str_contains($texto, 'Ya existe un inventario abierto')) {
+                $mensaje = $texto;
+            } elseif (str_contains(strtolower($texto), 'data too long') || str_contains(strtolower($texto), 'serie')) {
                 $mensaje = 'La serie del inventario es inválida. Debe tener el formato YYYY-I o YYYY-II.';
             } elseif (str_contains(strtolower($texto), 'duplicate') || str_contains(strtolower($texto), 'unique')) {
                 $mensaje = 'Ya existe este correlativo de inventario.';
