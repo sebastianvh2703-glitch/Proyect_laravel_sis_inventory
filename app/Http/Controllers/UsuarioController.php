@@ -72,9 +72,9 @@ class UsuarioController extends Controller
     public function guardarUsuario(StoreUsuarioRequest $request)
     {
         $permisosCatalogos = $request->validate([
-            'permisosCatalogos' => ['present', 'array'],
+            'permisosCatalogos' => ['sometimes', 'array'],
             'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
-        ])['permisosCatalogos'];
+        ])['permisosCatalogos'] ?? [];
 
         $usuario = DB::transaction(function () use ($request) {
             $usuario = Usuario::create([
