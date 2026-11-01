@@ -141,14 +141,23 @@ class UsuarioController extends Controller
         $seleccionados = array_values(array_unique($permisosSeleccionados));
         foreach (Permisos::catalogosDisponibles() as $catalogo) {
             $existe = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->where('catalogo', $catalogo)->exists();
+            $auditoria = $existe
+                ? [
+                    'idUsuarioModifica' => session('idUsuario'),
+                    'fechaModifica' => now(),
+                    'pcTerminalModifica' => request()->ip(),
+                ]
+                : [
+                    'idUsuarioCrea' => session('idUsuario'),
+                    'fechaCrea' => now(),
+                    'pcTerminalCrea' => request()->ip(),
+                ];
+
             DB::table('usuario_catalogos')->updateOrInsert(
                 ['idUsuario' => $usuario->idUsuario, 'catalogo' => $catalogo],
-                [
+                array_merge([
                     'puede_editar' => in_array($catalogo, $seleccionados, true),
-                    $existe ? 'idUsuarioModifica' : 'idUsuarioCrea' => session('idUsuario'),
-                    $existe ? 'fechaModifica' : 'fechaCrea' => now(),
-                    $existe ? 'pcTerminalModifica' : 'pcTerminalCrea' => request()->ip(),
-                ]
+                ], $auditoria)
             );
         }
     }
