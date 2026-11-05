@@ -22,23 +22,24 @@ class SalaController extends Controller
         return $usuario;
     }
 
-    private function esAdministradorOCoordinador(Usuario $usuario): bool
+    private function esAdministrador(Usuario $usuario): bool
     {
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-        return in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
+        return $rol === 'ADMINISTRADOR';
     }
 
-    private function asegurarAccesoSala(Sala $sala): void
+    private function asegurarAccesoSala(Sala $sala, bool $operacion = false): void
     {
         $usuario = $this->usuarioAutorizado();
 
-        if ($this->esAdministradorOCoordinador($usuario)) {
-            return;
+        $idPrograma = (int) ($sala->idProgramaEstudio ?? 0);
+        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
+        if (!$this->esAdministrador($usuario) && (!$idPrograma || !in_array($idPrograma, $idsPermitidos, true))) {
+            abort(403, 'No tienes permisos para acceder a esta sala.');
         }
 
-        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-        if (!$sala->idProgramaEstudio || !in_array((int) $sala->idProgramaEstudio, $idsPermitidos, true)) {
-            abort(403, 'No tienes permisos para acceder a esta sala.');
+        if ($operacion && $idPrograma && !in_array($idPrograma, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true)) {
+            abort(422, 'No se permiten operaciones en salas de un programa inactivo.');
         }
     }
 
@@ -55,7 +56,7 @@ class SalaController extends Controller
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
 
-        if (!$this->esAdministradorOCoordinador($usuario)) {
+        if (!$this->esAdministrador($usuario)) {
             $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
             $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
         }
@@ -64,11 +65,24 @@ class SalaController extends Controller
             $query->where('idProgramaEstudio', $idPrograma);
         }
 
+        if ($request->boolean('operativas')) {
+            $query->whereIn('idProgramaEstudio', Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario));
+        }
+
         return response()->json(['listar' => $query->get()]);
     }
 
     public function guardarSala(StoreSalaRequest $request)
     {
+        $usuario = $this->usuarioAutorizado();
+        if (!$request->filled('idProgramaEstudio') && !$this->esAdministrador($usuario)) {
+            abort(403, 'Debes asignar la sala a un programa autorizado.');
+        }
+
+        if ($request->filled('idProgramaEstudio') && !in_array((int) $request->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+            abort(422, 'No se permiten operaciones en un programa inactivo o no autorizado.');
+        }
+
         Sala::create([
             'idProgramaEstudio' => $request->idProgramaEstudio ?: null,
             'nombre' => trim($request->nombre),
@@ -91,7 +105,10 @@ class SalaController extends Controller
     public function actualizarSala(UpdateSalaRequest $request)
     {
         $sala = Sala::query()->where('st_registro', true)->findOrFail($request->id);
-        $this->asegurarAccesoSala($sala);
+        $this->asegurarAccesoSala($sala, true);
+        if (!$request->filled('idProgramaEstudio') && !$this->esAdministrador($this->usuarioAutorizado())) {
+            abort(403, 'Debes asignar la sala a un programa autorizado.');
+        }
         $sala->update([
             'idProgramaEstudio' => $request->idProgramaEstudio ?: null,
             'nombre' => trim($request->nombre),
@@ -109,7 +126,7 @@ class SalaController extends Controller
         ]);
 
         $sala = Sala::query()->findOrFail($request->id_sala);
-        $this->asegurarAccesoSala($sala);
+        $this->asegurarAccesoSala($sala, true);
 
         if (!$sala->st_registro) {
             $sala->update(['st_registro' => true]);

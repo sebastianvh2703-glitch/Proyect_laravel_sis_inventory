@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Models\Programa_Estudio;
 use App\Models\Usuario;
 use App\Models\Usuario_Programaestudio;
@@ -18,7 +19,11 @@ class Usuario_ProgramaestudioController extends Controller
         ]);
 
         $usuario = Usuario::with('usuarioProgramaEstudios.programaEstudio')->findOrFail($request->id_usuario);
-        $programas = Programa_Estudio::orderBy('nombre')->get();
+        $this->asegurarPuedeGestionarUsuario($usuario);
+        $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) session('idUsuario'));
+        $programas = Programa_Estudio::whereIn('idProgramaEstudio', $idsProgramas ?: [0])
+            ->orderBy('nombre')
+            ->get();
 
         return response()->json([
             'usuario' => $usuario,
@@ -28,18 +33,41 @@ class Usuario_ProgramaestudioController extends Controller
 
     public function guardarProgramasUsuario(Request $request)
     {
-        $request->validate([
+        $datos = $request->validate([
             'id_usuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],
-            'programas' => ['present', 'array'],
-            'programas.*.id_programa_estudio' => ['required', 'integer', 'exists:programa_estudios,idProgramaEstudio'],
+            'programas' => ['required', 'array', 'min:1'],
+            'programas.*.id_programa_estudio' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:programa_estudios,idProgramaEstudio,st_registro,1',
+                Rule::in(Usuario::idsProgramasPermitidosParaSesion((int) session('idUsuario'))),
+            ],
             'programas.*.acceso' => ['required', 'boolean'],
+        ], [
+            'programas.*.id_programa_estudio.distinct' => 'No repitas el mismo programa en la lista.',
         ]);
 
-        DB::transaction(function () use ($request) {
-            $usuario = Usuario::findOrFail($request->id_usuario);
+        $hayProgramaActivo = collect($datos['programas'])->contains(function ($programa) {
+            return filter_var($programa['acceso'], FILTER_VALIDATE_BOOLEAN);
+        });
+
+        if (!$hayProgramaActivo) {
+            return response()->json([
+                'message' => 'Cada usuario debe tener al menos un programa activo.',
+                'errors' => ['programas' => ['Debe dejar al menos un programa con acceso.']],
+            ], 422);
+        }
+
+        $usuarioDestino = Usuario::with('rol')->findOrFail($datos['id_usuario']);
+        $this->asegurarPuedeGestionarUsuario($usuarioDestino);
+        $idsProgramasGestionables = Usuario::idsProgramasPermitidosParaSesion((int) session('idUsuario'));
+
+        DB::transaction(function () use ($datos, $usuarioDestino, $idsProgramasGestionables) {
+            $usuario = Usuario::query()->lockForUpdate()->findOrFail($usuarioDestino->idUsuario);
             $idsRecibidos = [];
 
-            foreach ($request->programas as $programa) {
+            foreach ($datos['programas'] as $programa) {
                 $idPrograma = (int) $programa['id_programa_estudio'];
                 $idsRecibidos[] = $idPrograma;
 
@@ -57,13 +85,32 @@ class Usuario_ProgramaestudioController extends Controller
             }
 
             Usuario_Programaestudio::where('idUsuario', $usuario->idUsuario)
-                ->when(
-                    !empty($idsRecibidos),
-                    fn ($query) => $query->whereNotIn('idProgramaEstudio', $idsRecibidos)
-                )
+                ->whereIn('idProgramaEstudio', $idsProgramasGestionables ?: [0])
+                ->whereNotIn('idProgramaEstudio', $idsRecibidos)
                 ->delete();
         });
 
         return response()->json(['men' => 'Programas actualizados con éxito.']);
+    }
+
+    private function asegurarPuedeGestionarUsuario(Usuario $usuarioDestino): void
+    {
+        $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
+
+        if (!$usuarioActual || !$usuarioActual->st_registro || !$usuarioActual->rol || !$usuarioActual->rol->st_registro) {
+            abort(403, 'La sesión no es válida.');
+        }
+
+        $rolActual = Permisos::normalizarRol((string) $usuarioActual->rol->nombreRol);
+
+        if ($rolActual === 'ADMINISTRADOR') {
+            return;
+        }
+
+        $rolDestino = Permisos::normalizarRol((string) ($usuarioDestino->rol?->nombreRol ?? ''));
+
+        if ($rolActual !== 'COORDINADOR' || !in_array($rolDestino, ['ASISTENTE', 'CONSULTA'], true)) {
+            abort(403, 'No tienes permisos para gestionar este usuario.');
+        }
     }
 }

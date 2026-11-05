@@ -8,7 +8,6 @@ use App\Models\Inventario;
 use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use App\Models\Usuario;
-use App\Models\Usuario_Programaestudio;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -37,16 +36,11 @@ class ReporteController extends Controller
         $usuario = $this->usuarioAutorizado();
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if (!$usuario || in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol === 'ADMINISTRADOR') {
             return [];
         }
 
-        return Usuario_Programaestudio::query()
-            ->where('idUsuario', $usuario->idUsuario)
-            ->where('acceso', true)
-            ->pluck('idProgramaEstudio')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        return Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
     }
 
     protected function queryProgramasPermitidos()
@@ -55,7 +49,7 @@ class ReporteController extends Controller
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
         $query = Programa_Estudio::query()->orderBy('nombre');
 
-        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol !== 'ADMINISTRADOR') {
             $ids = $this->idsProgramasPermitidos();
             $query->whereIn('idProgramaEstudio', $ids ?: [0]);
         }
@@ -78,7 +72,7 @@ class ReporteController extends Controller
         $usuario = $this->usuarioAutorizado();
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol !== 'ADMINISTRADOR') {
             $idsPermitidos = $this->idsProgramasPermitidos();
             $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
         }
@@ -124,7 +118,7 @@ class ReporteController extends Controller
         $usuario = $this->usuarioAutorizado();
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if ($usuario && !in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol !== 'ADMINISTRADOR') {
             $idsPermitidos = $this->idsProgramasPermitidos();
             $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
         }

@@ -30,7 +30,7 @@ class GrupoController extends Controller
     protected function esAdministradorOCoordinador(Usuario $usuario): bool
     {
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-        return in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
+        return $rol === 'ADMINISTRADOR';
     }
 
     protected function programasPermitidos(Usuario $usuario): array
@@ -42,11 +42,11 @@ class GrupoController extends Controller
         return Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
     }
 
-    protected function validarAccesoSala(?int $idSala): void
+    protected function validarAccesoSala(?int $idSala, bool $operacion = false): void
     {
         $usuario = $this->usuarioAutorizado();
 
-        if ($this->esAdministradorOCoordinador($usuario)) {
+        if ($this->esAdministradorOCoordinador($usuario) && !$idSala) {
             return;
         }
 
@@ -54,11 +54,15 @@ class GrupoController extends Controller
             abort(403, 'No tienes permisos para gestionar grupos sin sala.');
         }
 
-        $sala = Sala::query()->where('st_registro', true)->find($idSala);
+        $sala = Sala::query()->find($idSala);
         $programasPermitidos = $this->programasPermitidos($usuario);
 
-        if (!$sala || !in_array((int) $sala->idProgramaEstudio, $programasPermitidos, true)) {
+        if (!$sala || (!$this->esAdministradorOCoordinador($usuario) && !in_array((int) $sala->idProgramaEstudio, $programasPermitidos, true))) {
             abort(403, 'La sala seleccionada no corresponde a tus programas permitidos.');
+        }
+
+        if ($operacion && (!$sala->st_registro || !in_array((int) $sala->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true))) {
+            abort(422, 'No se permiten operaciones en grupos de un programa inactivo o una sala inactiva.');
         }
     }
 
@@ -75,7 +79,7 @@ class GrupoController extends Controller
 
         if (!$this->esAdministradorOCoordinador($usuario)) {
             $query->whereHas('sala', function ($q) use ($programasPermitidos) {
-                $q->where('st_registro', true)->whereIn('idProgramaEstudio', $programasPermitidos ?: [0]);
+                $q->whereIn('idProgramaEstudio', $programasPermitidos ?: [0]);
             });
         }
 
@@ -89,7 +93,7 @@ class GrupoController extends Controller
 
     public function guardarGrupo(StoreGrupoRequest $request)
     {
-        $this->validarAccesoSala($request->idSala ? (int) $request->idSala : null);
+        $this->validarAccesoSala($request->idSala ? (int) $request->idSala : null, true);
 
         Grupo::create([
             'idSala' => $request->idSala ?: null,
@@ -122,8 +126,8 @@ class GrupoController extends Controller
     public function actualizarGrupo(UpdateGrupoRequest $request)
     {
         $grupo = Grupo::query()->where('st_registro', true)->findOrFail($request->id);
-        $this->validarAccesoGrupo($grupo);
-        $this->validarAccesoSala($request->idSala ? (int) $request->idSala : null);
+        $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, true);
+        $this->validarAccesoSala($request->idSala ? (int) $request->idSala : null, true);
 
         $grupo->update([
             'idSala' => $request->idSala ?: null,
@@ -149,7 +153,7 @@ class GrupoController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                $this->validarAccesoGrupo($grupo);
+                $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, true);
 
                 // El mismo botón permite reactivar; los bienes no se reasignan automáticamente.
                 if (!$grupo->st_registro) {

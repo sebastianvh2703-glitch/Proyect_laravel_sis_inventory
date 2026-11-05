@@ -46,6 +46,7 @@
         window.urlListarRoles = "{{ route('rol.lista') }}";
         window.urlListarProgramas = "{{ route('programaestudio.lista') }}";
         window.urlGuardarProgramas = "{{ route('usuario.programa.guardar') }}";
+        window.usuarioPuedeAsignarRolesPrivilegiados = @json($puedeAsignarRolesPrivilegiados);
     </script>
     <script src="{{ asset('js/modulos/usuario.js') }}"></script>
 @endpush

@@ -133,7 +133,7 @@ $(document).ready(function () {
     }
 
     function llenarSelectProgramas() {
-        return $.get(window.urlListarProgramas, function (response) {
+        return $.get(window.urlListarProgramas, { operativos: 1 }, function (response) {
             poblarSelect('#idProgramaEstudioInventario', response.listar || [], 'idProgramaEstudio', 'nombre', 'Seleccione un programa');
         });
     }
@@ -146,7 +146,7 @@ $(document).ready(function () {
             return;
         }
 
-        return $.get(window.urlListarSalas, { id_programa_estudio: idProgramaEstudio }, function (response) {
+        return $.get(window.urlListarSalas, { id_programa_estudio: idProgramaEstudio, operativas: 1 }, function (response) {
             const salas = response.listar || [];
             salas.forEach(function (sala) {
                 select.append($('<option>', { value: sala.idSala, text: sala.nombre || 'Sala' }));
@@ -177,7 +177,7 @@ $(document).ready(function () {
     }
 
     function llenarSelectSalas() {
-        return $.get(window.urlListarSalas, function (response) {
+        return $.get(window.urlListarSalas, { operativas: 1 }, function (response) {
             poblarSelect('#idSalaInventario', response.listar || [], 'idSala', 'nombre', 'Seleccione una sala');
         });
     }

@@ -3,6 +3,18 @@ $(document).ready(function () {
         return $('<div>').text(valor ?? '').html();
     }
 
+    function normalizarRol(nombre) {
+        return String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
+    }
+
+    function rolAsignablePorCoordinador(nombre) {
+        return ['ASISTENTE', 'ASISTENTE DE SALA', 'CONSULTA'].includes(normalizarRol(nombre));
+    }
+
+    function esAdministrador(nombre) {
+        return normalizarRol(nombre) === 'ADMINISTRADOR';
+    }
+
     const modalUsuario = new bootstrap.Modal(document.getElementById('agregarUsuario'));
     const table = $('#dtUsuario').DataTable({
         paging: true,
@@ -26,10 +38,23 @@ $(document).ready(function () {
                 return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idUsuario', orderable: false, render: function (id, type, row) {
-                const botonEstado = row.st_registro
-                    ? '<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="' + id + '" title="Desactivar"><i class="bi bi-trash"></i></button>'
-                    : '<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="' + id + '" title="Activar"><i class="bi bi-check-lg"></i></button>';
-                const botonEditar = row.st_registro
+                const puedeGestionarUsuario = window.usuarioPuedeAsignarRolesPrivilegiados || rolAsignablePorCoordinador(row.rol?.nombreRol);
+                let botonEstado = '';
+
+                if (puedeGestionarUsuario) {
+                    if (row.st_registro) {
+                        const esUltimoAdministradorActivo = esAdministrador(row.rol?.nombreRol)
+                            && !window.hayMasDeUnAdministradorActivo;
+
+                        if (!esUltimoAdministradorActivo) {
+                            botonEstado = '<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="' + id + '" title="Desactivar"><i class="bi bi-trash"></i></button>';
+                        }
+                    } else {
+                        botonEstado = '<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="' + id + '" title="Activar"><i class="bi bi-check-lg"></i></button>';
+                    }
+                }
+
+                const botonEditar = row.st_registro && puedeGestionarUsuario
                     ? '<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="' + id + '" title="Editar"><i class="bi bi-pencil"></i></button>' : '';
                 return '<div class="d-flex justify-content-center gap-2">' + botonEditar + botonEstado + '</div>';
             } }
@@ -55,6 +80,8 @@ $(document).ready(function () {
             const select = $('#rolUsuario');
             select.empty().append($('<option>', { value: '', text: 'Seleccione un rol' }));
             (response.listar || []).forEach(function (rol) {
+                if (!(rol.st_registro === true || rol.st_registro === 1 || rol.st_registro === '1')) return;
+                if (!window.usuarioPuedeAsignarRolesPrivilegiados && !rolAsignablePorCoordinador(rol.nombreRol)) return;
                 select.append($('<option>', {
                     value: rol.idRol,
                     text: rol.nombreRol || 'Rol sin nombre'
@@ -65,7 +92,14 @@ $(document).ready(function () {
 
     function listarUsuarios() {
         $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
+            const usuarios = response.listar || [];
+            const administradoresActivos = usuarios.filter(function (usuario) {
+                return esAdministrador(usuario.rol?.nombreRol)
+                    && (usuario.st_registro === true || usuario.st_registro === 1 || usuario.st_registro === '1');
+            });
+
+            window.hayMasDeUnAdministradorActivo = administradoresActivos.length > 1;
+            table.clear().rows.add(usuarios).draw();
         });
     }
 

@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Usuario;
 
+use App\Models\Rol;
+use App\Models\Usuario;
+use App\Helpers\Permisos;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +12,15 @@ class StoreUsuarioRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $usuario = Usuario::with('rol')->find((int) session('idUsuario'));
+
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+            return false;
+        }
+
+        $rolActual = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+        return in_array($rolActual, ['ADMINISTRADOR', 'COORDINADOR'], true);
     }
 
     public function rules(): array
@@ -18,10 +29,45 @@ class StoreUsuarioRequest extends FormRequest
             'nickname' => ['required', 'string', 'max:20', 'unique:usuarios,nickname'],
             'password' => ['required', 'string', 'min:6'],
             'idPersonal' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), 'unique:usuarios,idPersonal'],
-            'idRol' => ['required', 'integer', 'exists:roles,idRol'],
+            'idRol' => ['required', 'integer', 'exists:roles,idRol', Rule::in($this->idsRolesAsignables())],
             'programas' => ['required', 'array', 'min:1'],
-            'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio'],
+            'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio,st_registro,1', Rule::in($this->idsProgramasAsignables())],
         ];
+    }
+
+    private function idsRolesAsignables(): array
+    {
+        $idUsuario = (int) session('idUsuario');
+
+        if ($idUsuario <= 0) {
+            return [];
+        }
+
+        $usuario = Usuario::with('rol')->find($idUsuario);
+        $rolActual = Permisos::normalizarRol((string) ($usuario?->rol?->nombreRol ?? ''));
+        $roles = Rol::query()->where('st_registro', true)->get();
+
+        if ($rolActual === 'ADMINISTRADOR') {
+            return $roles->pluck('idRol')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return $roles
+            ->filter(fn ($rol) => in_array(Permisos::normalizarRol($rol->nombreRol), ['ASISTENTE', 'CONSULTA'], true))
+            ->pluck('idRol')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    private function idsProgramasAsignables(): array
+    {
+        $idUsuario = (int) session('idUsuario', 0);
+        if ($idUsuario <= 0) {
+            return [];
+        }
+
+        $usuario = Usuario::with('rol')->find($idUsuario);
+
+        return Usuario::idsProgramasPermitidosParaSesion((int) ($usuario?->idUsuario ?? 0));
     }
 
     public function messages(): array
@@ -46,6 +92,7 @@ class StoreUsuarioRequest extends FormRequest
             'programas.min' => 'Debe seleccionar al menos un programa de estudio.',
             'programas.*.integer' => 'Uno de los programas seleccionados es inválido.',
             'programas.*.exists' => 'Uno de los programas seleccionados no existe.',
+            'programas.*.in' => 'No tienes permiso para asignar uno de los programas seleccionados.',
         ];
     }
 }

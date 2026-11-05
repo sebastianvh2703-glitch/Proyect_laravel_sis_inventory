@@ -37,7 +37,11 @@ Route::middleware('sesion')->group(function () {
         Route::post('usuario/editar', 'actualizarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.editar');
         Route::post('usuario/eliminar', 'eliminarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.eliminar');
         Route::get('modulo/usuarios', function () {
-            return view('paginas.Musuario');
+            $usuario = \App\Models\Usuario::with('rol')->find((int) session('idUsuario'));
+            $puedeAsignarRolesPrivilegiados = $usuario
+                && \App\Helpers\Permisos::normalizarRol($usuario->rol?->nombreRol) === 'ADMINISTRADOR';
+
+            return view('paginas.Musuario', compact('puedeAsignarRolesPrivilegiados'));
         })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.index');
     });
 

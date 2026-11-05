@@ -107,7 +107,7 @@
     <div class="sidebar-footer">
         <div class="stat-pill">
             <span class="stat-pill__label">Bienes</span>
-            <strong>{{ number_format(App\Models\Bien::count(), 0, ',', '.') }}</strong>
+            <strong>{{ number_format($totalBienesAccesibles, 0, ',', '.') }}</strong>
         </div>
     </div>
 </aside>

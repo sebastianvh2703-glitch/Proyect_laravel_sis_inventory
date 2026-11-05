@@ -28,17 +28,259 @@ class UsuarioProgramasTest extends TestCase
             'nombre' => 'Programa de prueba',
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->get('/modulo/usuarios')
             ->assertOk()
             ->assertSee('id="programasUsuario"', false);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->getJson('/programaestudio/listar')
             ->assertOk()
             ->assertJsonPath('listar.0.idProgramaEstudio', $programa->idProgramaEstudio)
             ->assertJsonPath('listar.0.nombre', 'Programa de prueba')
             ->assertJsonPath('listar.0.institucion.nombre', 'Institución de prueba');
+    }
+
+    public function test_administrador_puede_consultar_un_programa_sin_asignacion_y_los_ids_inexistentes_siguen_en_404(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678913',
+            'nombre' => 'Institución de consulta por ID',
+        ]);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa sin asignación individual',
+        ]);
+
+        $administrador = $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+
+        $administrador->getJson('/programaestudio/obtener?id_programa_estudio=' . $programa->idProgramaEstudio)
+            ->assertOk()
+            ->assertJsonPath('programa.idProgramaEstudio', $programa->idProgramaEstudio);
+
+        $administrador->getJson('/programaestudio/obtener?id_programa_estudio=999999')
+            ->assertNotFound();
+    }
+
+    public function test_coordinador_asistente_y_consulta_solo_consultan_programas_con_acceso_habilitado(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678914',
+            'nombre' => 'Institución de alcance por ID',
+        ]);
+        $programaAsignado = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa asignado por ID',
+        ]);
+        $programaAjeno = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa ajeno por ID',
+        ]);
+
+        foreach (['Coordinador de Area', 'Asistente de Sala', 'Consulta'] as $indice => $nombreRol) {
+            $personal = Personal::create([
+                'apellido' => 'Prueba',
+                'nombre' => $nombreRol,
+                'dni' => (string) (12345679 + $indice),
+            ]);
+            $usuario = $this->createUserForPersonal(
+                $personal,
+                $nombreRol,
+                [$programaAsignado->idProgramaEstudio]
+            );
+            Usuario_Programaestudio::create([
+                'idUsuario' => $usuario->idUsuario,
+                'idProgramaEstudio' => $programaAjeno->idProgramaEstudio,
+                'acceso' => false,
+            ]);
+
+            $sesion = $this->withAuthenticatedSession(['idUsuario' => $usuario->idUsuario]);
+
+            $sesion->getJson('/programaestudio/obtener?id_programa_estudio=' . $programaAsignado->idProgramaEstudio)
+                ->assertOk()
+                ->assertJsonPath('programa.idProgramaEstudio', $programaAsignado->idProgramaEstudio);
+
+            $sesion->getJson('/programaestudio/obtener?id_programa_estudio=' . $programaAjeno->idProgramaEstudio)
+                ->assertForbidden();
+        }
+    }
+
+    public function test_desactivar_y_reactivar_programa_conserva_los_estados_de_asignacion(): void
+    {
+        $institucion = Institucion::create(['ruc' => '12345678915', 'nombre' => 'Institución conservación']);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa conservación de accesos',
+        ]);
+        $usuarioActivo = $this->crearUsuarioConAsignacion('Asistente de Sala', $programa->idProgramaEstudio, true, '12345710');
+        $usuarioDeshabilitado = $this->crearUsuarioConAsignacion('Consulta', $programa->idProgramaEstudio, false, '12345711');
+
+        $admin = $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $admin->postJson('/programaestudio/eliminar', ['id_programa_estudio' => $programa->idProgramaEstudio])
+            ->assertOk();
+
+        $this->assertDatabaseHas('programa_estudios', ['idProgramaEstudio' => $programa->idProgramaEstudio, 'st_registro' => false]);
+        $this->assertDatabaseHas('usuario_programaestudios', ['idUsuario' => $usuarioActivo->idUsuario, 'idProgramaEstudio' => $programa->idProgramaEstudio, 'acceso' => true]);
+        $this->assertDatabaseHas('usuario_programaestudios', ['idUsuario' => $usuarioDeshabilitado->idUsuario, 'idProgramaEstudio' => $programa->idProgramaEstudio, 'acceso' => false]);
+
+        $admin->postJson('/programaestudio/eliminar', ['id_programa_estudio' => $programa->idProgramaEstudio])
+            ->assertOk();
+
+        $this->assertDatabaseHas('programa_estudios', ['idProgramaEstudio' => $programa->idProgramaEstudio, 'st_registro' => true]);
+        $this->assertDatabaseHas('usuario_programaestudios', ['idUsuario' => $usuarioActivo->idUsuario, 'idProgramaEstudio' => $programa->idProgramaEstudio, 'acceso' => true]);
+        $this->assertDatabaseHas('usuario_programaestudios', ['idUsuario' => $usuarioDeshabilitado->idUsuario, 'idProgramaEstudio' => $programa->idProgramaEstudio, 'acceso' => false]);
+    }
+
+    public function test_no_se_puede_desactivar_un_programa_con_inventario_abierto(): void
+    {
+        $institucion = Institucion::create(['ruc' => '12345678916', 'nombre' => 'Institución inventario abierto']);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa con inventario abierto',
+        ]);
+        $sala = \App\Models\Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala inventario abierto',
+        ]);
+        $coordinador = Personal::create(['apellido' => 'Coord', 'nombre' => 'Inventario', 'dni' => '12345712']);
+        $asistente = Personal::create(['apellido' => 'Asist', 'nombre' => 'Inventario', 'dni' => '12345713']);
+        \App\Models\Inventario::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idSala' => $sala->idSala,
+            'serie' => '2026-I',
+            'numero' => '00000991',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+            'st_inventario' => 'ABIERTO',
+            'st_registro' => true,
+        ]);
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/programaestudio/eliminar', ['id_programa_estudio' => $programa->idProgramaEstudio])
+            ->assertStatus(409)
+            ->assertJsonPath('men', 'No se puede desactivar el programa porque tiene inventarios abiertos. Cierra o anula esos inventarios primero.');
+
+        $this->assertDatabaseHas('programa_estudios', ['idProgramaEstudio' => $programa->idProgramaEstudio, 'st_registro' => true]);
+    }
+
+    public function test_programa_inactivo_no_aparece_en_selectores_operativos_ni_permite_escrituras_por_id(): void
+    {
+        $institucion = Institucion::create(['ruc' => '12345678917', 'nombre' => 'Institución programa inactivo']);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa inactivo para operaciones',
+        ]);
+        $admin = $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $admin->postJson('/programaestudio/eliminar', ['id_programa_estudio' => $programa->idProgramaEstudio])->assertOk();
+
+        // Simula registros heredados que aún estén activos dentro de un programa ya suspendido.
+        $sala = \App\Models\Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala heredada activa',
+        ]);
+        $admin->getJson('/programaestudio/listar?operativos=1')->assertOk()
+            ->assertJsonMissing(['idProgramaEstudio' => $programa->idProgramaEstudio]);
+        $admin->getJson('/sala/listar?operativas=1')->assertOk()
+            ->assertJsonMissing(['idSala' => $sala->idSala]);
+
+        $admin->postJson('/sala/agregar', [
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala manipulada',
+        ])->assertStatus(422);
+        $admin->postJson('/grupo/agregar', [
+            'idSala' => $sala->idSala,
+            'nombre' => 'Grupo manipulado',
+        ])->assertStatus(422);
+
+        $tipo = \App\Models\Tipo::create(['nombre' => 'Tipo programa inactivo']);
+        $estado = \App\Models\Estado::create(['nombre' => 'Estado programa inactivo']);
+        $admin->postJson('/bien/agregar', [
+            'idSala' => $sala->idSala,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'descripcion' => 'Bien manipulado',
+        ])->assertStatus(422);
+
+        $personal = Personal::create(['apellido' => 'Coord', 'nombre' => 'Inventario', 'dni' => '12345720']);
+        $admin->postJson('/inventario/agregar', [
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idSala' => $sala->idSala,
+            'serie' => '2026-I',
+            'idCoordinadorArea' => $personal->idPersonal,
+        ])->assertStatus(422)->assertJsonValidationErrors('idProgramaEstudio');
+    }
+
+    public function test_usuarios_asignados_consultan_historial_inactivo_en_solo_lectura_y_los_ajenos_no(): void
+    {
+        $institucion = Institucion::create(['ruc' => '12345678918', 'nombre' => 'Institución historial inactivo']);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa historial inactivo',
+            'st_registro' => false,
+        ]);
+        $sala = \App\Models\Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala historial',
+        ]);
+        $coordinador = Personal::create(['apellido' => 'Coord', 'nombre' => 'Historial', 'dni' => '12345714']);
+        $asistente = Personal::create(['apellido' => 'Asist', 'nombre' => 'Historial', 'dni' => '12345715']);
+        $inventario = \App\Models\Inventario::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idSala' => $sala->idSala,
+            'serie' => '2026-I',
+            'numero' => '00000992',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+            'st_inventario' => 'CERRADO',
+            'st_registro' => true,
+        ]);
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->getJson('/inventario/obtener?id_inventario=' . $inventario->idInventario)
+            ->assertOk()
+            ->assertJsonPath('inventario.idProgramaEstudio', $programa->idProgramaEstudio);
+
+        foreach (['Coordinador de Area', 'Asistente de Sala', 'Consulta'] as $indice => $nombreRol) {
+            $usuario = $this->crearUsuarioConAsignacion($nombreRol, $programa->idProgramaEstudio, true, (string) (12345716 + $indice));
+            $sesion = $this->withAuthenticatedSession(['idUsuario' => $usuario->idUsuario]);
+
+            $sesion->getJson('/inventario/obtener?id_inventario=' . $inventario->idInventario)
+                ->assertOk()
+                ->assertJsonPath('inventario.idProgramaEstudio', $programa->idProgramaEstudio);
+            $respuestaEdicion = $sesion->postJson('/inventario/estado', [
+                'id_inventario' => $inventario->idInventario,
+                'st_inventario' => 'ABIERTO',
+                'motivo_reapertura' => 'Reapertura histórica de prueba',
+            ]);
+
+            if ($nombreRol === 'Consulta') {
+                $respuestaEdicion->assertForbidden();
+            } else {
+                $respuestaEdicion->assertStatus(422);
+            }
+        }
+
+        $usuarioAjeno = $this->crearUsuarioConAsignacion('Consulta', $programa->idProgramaEstudio, false, '12345719');
+        $this->withAuthenticatedSession(['idUsuario' => $usuarioAjeno->idUsuario])
+            ->getJson('/inventario/obtener?id_inventario=' . $inventario->idInventario)
+            ->assertForbidden();
+    }
+
+    private function crearUsuarioConAsignacion(string $nombreRol, int $idPrograma, bool $acceso, string $dni): Usuario
+    {
+        $personal = Personal::create([
+            'apellido' => 'Prueba',
+            'nombre' => $nombreRol,
+            'dni' => $dni,
+        ]);
+        $usuario = $this->createUserForPersonal($personal, $nombreRol, []);
+        Usuario_Programaestudio::create([
+            'idUsuario' => $usuario->idUsuario,
+            'idProgramaEstudio' => $idPrograma,
+            'acceso' => $acceso,
+        ]);
+
+        return $usuario;
     }
 
     public function test_se_puede_registrar_un_usuario_con_los_campos_del_formulario(): void
@@ -58,7 +300,7 @@ class UsuarioProgramasTest extends TestCase
             'nombre' => 'Programa de prueba 2',
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/usuario/agregar', [
                 'nickname' => 'usuario-prueba',
                 'password' => 'clave-segura',
@@ -69,6 +311,355 @@ class UsuarioProgramasTest extends TestCase
             ->assertOk()
             ->assertJsonPath('men', 'Usuario registrado con éxito.')
             ->assertJsonPath('usuario.nickname', 'usuario-prueba');
+    }
+
+    public function test_un_coordinador_no_puede_asignar_roles_privilegiados_al_crear_o_editar_usuarios(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678911',
+            'nombre' => 'Institución de permisos de usuario',
+        ]);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa de permisos de usuario',
+        ]);
+        $rolAdministrador = Rol::create(['nombreRol' => 'Administrador']);
+        $rolCoordinador = Rol::create(['nombreRol' => 'Coordinador de Area']);
+        $rolAsistente = Rol::create(['nombreRol' => 'Asistente de Sala']);
+        $rolConsulta = Rol::create(['nombreRol' => 'Consulta']);
+
+        $personalDestino = Personal::create([
+            'apellido' => 'Destino',
+            'nombre' => 'Asistente',
+            'dni' => '12345673',
+        ]);
+        $usuarioDestino = Usuario::create([
+            'nickname' => 'asistente-editable',
+            'password' => Hash::make('clave-segura'),
+            'idPersonal' => $personalDestino->idPersonal,
+            'idRol' => $rolAsistente->idRol,
+            'st_registro' => true,
+        ]);
+        Usuario_Programaestudio::create([
+            'idUsuario' => $usuarioDestino->idUsuario,
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'acceso' => true,
+        ]);
+
+        $personalNuevoAdministrador = Personal::create([
+            'apellido' => 'Nuevo', 'nombre' => 'Administrador', 'dni' => '12345674',
+        ]);
+        $personalNuevoCoordinador = Personal::create([
+            'apellido' => 'Nuevo', 'nombre' => 'Coordinador', 'dni' => '12345675',
+        ]);
+        $personalNuevoAsistente = Personal::create([
+            'apellido' => 'Nuevo', 'nombre' => 'Asistente', 'dni' => '12345678',
+        ]);
+
+        $coordinador = $this->withAuthenticatedSession([
+            'nomRol' => 'Coordinador de Area',
+            'programas' => [$programa->idProgramaEstudio],
+        ]);
+
+        $coordinador->postJson('/usuario/agregar', [
+            'nickname' => 'nuevo-administrador',
+            'password' => 'clave-segura',
+            'idPersonal' => $personalNuevoAdministrador->idPersonal,
+            'idRol' => $rolAdministrador->idRol,
+            'programas' => [$programa->idProgramaEstudio],
+        ])->assertStatus(422)->assertJsonValidationErrors('idRol');
+
+        $coordinador->postJson('/usuario/agregar', [
+            'nickname' => 'nuevo-coordinador',
+            'password' => 'clave-segura',
+            'idPersonal' => $personalNuevoCoordinador->idPersonal,
+            'idRol' => $rolCoordinador->idRol,
+            'programas' => [$programa->idProgramaEstudio],
+        ])->assertStatus(422)->assertJsonValidationErrors('idRol');
+
+        $coordinador->postJson('/usuario/editar', [
+            'id' => $usuarioDestino->idUsuario,
+            'nickname' => $usuarioDestino->nickname,
+            'idPersonal' => $personalDestino->idPersonal,
+            'idRol' => $rolAdministrador->idRol,
+            'programas' => [$programa->idProgramaEstudio],
+        ])->assertStatus(422)->assertJsonValidationErrors('idRol');
+
+        $this->assertDatabaseHas('usuarios', [
+            'idUsuario' => $usuarioDestino->idUsuario,
+            'idRol' => $rolAsistente->idRol,
+        ]);
+
+        $coordinador->postJson('/usuario/agregar', [
+            'nickname' => 'nuevo-asistente',
+            'password' => 'clave-segura',
+            'idPersonal' => $personalNuevoAsistente->idPersonal,
+            'idRol' => $rolAsistente->idRol,
+            'programas' => [$programa->idProgramaEstudio],
+        ])->assertOk();
+
+        $coordinador->postJson('/usuario/editar', [
+            'id' => $usuarioDestino->idUsuario,
+            'nickname' => $usuarioDestino->nickname,
+            'idPersonal' => $personalDestino->idPersonal,
+            'idRol' => $rolConsulta->idRol,
+            'programas' => [$programa->idProgramaEstudio],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('usuarios', [
+            'idUsuario' => $usuarioDestino->idUsuario,
+            'idRol' => $rolConsulta->idRol,
+        ]);
+    }
+
+    public function test_un_administrador_puede_asignar_cualquier_rol_al_crear_usuarios(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678912',
+            'nombre' => 'Institución de creación administrativa',
+        ]);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa de creación administrativa',
+        ]);
+        $rolAdministrador = Rol::create(['nombreRol' => 'Administrador']);
+        $rolCoordinador = Rol::create(['nombreRol' => 'Coordinador']);
+
+        foreach ([
+            ['nickname' => 'admin-creado', 'nombre' => 'Administrador', 'dni' => '12345676', 'idRol' => $rolAdministrador->idRol],
+            ['nickname' => 'coord-creado', 'nombre' => 'Coordinador', 'dni' => '12345677', 'idRol' => $rolCoordinador->idRol],
+        ] as $datos) {
+            $personal = Personal::create([
+                'apellido' => 'Nuevo',
+                'nombre' => $datos['nombre'],
+                'dni' => $datos['dni'],
+            ]);
+
+            $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+                ->postJson('/usuario/agregar', [
+                    'nickname' => $datos['nickname'],
+                    'password' => 'clave-segura',
+                    'idPersonal' => $personal->idPersonal,
+                    'idRol' => $datos['idRol'],
+                    'programas' => [$programa->idProgramaEstudio],
+                ])
+                ->assertOk();
+        }
+    }
+
+    public function test_administrador_puede_cambiar_el_estado_de_cualquier_usuario_y_no_desactivar_al_ultimo_administrador(): void
+    {
+        $personalAdministrador = Personal::create([
+            'apellido' => 'Administrador', 'nombre' => 'Principal', 'dni' => '12345683',
+        ]);
+        $personalCoordinador = Personal::create([
+            'apellido' => 'Coordinador', 'nombre' => 'Destino', 'dni' => '12345684',
+        ]);
+        $personalAsistente = Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Destino', 'dni' => '12345685',
+        ]);
+
+        $administrador = $this->createUserForPersonal($personalAdministrador, 'Administrador', []);
+        $coordinador = $this->createUserForPersonal($personalCoordinador, 'Coordinador', []);
+        $asistente = $this->createUserForPersonal($personalAsistente, 'Asistente de Sala', []);
+        $sesion = $this->withAuthenticatedSession(['idUsuario' => $administrador->idUsuario]);
+
+        $sesion->postJson('/usuario/eliminar', ['id_usuario' => $coordinador->idUsuario])
+            ->assertOk()
+            ->assertJsonPath('activo', false);
+        $this->assertDatabaseHas('usuarios', [
+            'idUsuario' => $coordinador->idUsuario,
+            'st_registro' => false,
+        ]);
+
+        $sesion->postJson('/usuario/eliminar', ['id_usuario' => $coordinador->idUsuario])
+            ->assertOk()
+            ->assertJsonPath('activo', true);
+        $sesion->postJson('/usuario/eliminar', ['id_usuario' => $asistente->idUsuario])
+            ->assertOk()
+            ->assertJsonPath('activo', false);
+
+        $sesion->postJson('/usuario/eliminar', ['id_usuario' => $administrador->idUsuario])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'No se puede desactivar el último Administrador activo.');
+
+        $this->assertDatabaseHas('usuarios', [
+            'idUsuario' => $administrador->idUsuario,
+            'st_registro' => true,
+        ]);
+        $this->assertDatabaseHas('usuarios', [
+            'idUsuario' => $asistente->idUsuario,
+            'st_registro' => false,
+        ]);
+    }
+
+    public function test_coordinador_solo_cambia_estado_de_asistente_y_consulta(): void
+    {
+        $personalCoordinador = Personal::create([
+            'apellido' => 'Coordinador', 'nombre' => 'Actual', 'dni' => '12345686',
+        ]);
+        $personalOtroCoordinador = Personal::create([
+            'apellido' => 'Coordinador', 'nombre' => 'Protegido', 'dni' => '12345687',
+        ]);
+        $personalAdministrador = Personal::create([
+            'apellido' => 'Administrador', 'nombre' => 'Protegido', 'dni' => '12345688',
+        ]);
+        $personalAsistente = Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Permitido', 'dni' => '12345689',
+        ]);
+        $personalConsulta = Personal::create([
+            'apellido' => 'Consulta', 'nombre' => 'Permitido', 'dni' => '12345690',
+        ]);
+
+        $coordinador = $this->createUserForPersonal($personalCoordinador, 'Coordinador', []);
+        $otroCoordinador = $this->createUserForPersonal($personalOtroCoordinador, 'Coordinador', []);
+        $administrador = $this->createUserForPersonal($personalAdministrador, 'Administrador', []);
+        $asistente = $this->createUserForPersonal($personalAsistente, 'Asistente de Sala', []);
+        $consulta = $this->createUserForPersonal($personalConsulta, 'Consulta', []);
+        $sesion = $this->withAuthenticatedSession(['idUsuario' => $coordinador->idUsuario]);
+
+        $sesion->get('/modulo/usuarios')
+            ->assertOk()
+            ->assertSee('window.usuarioPuedeAsignarRolesPrivilegiados = false;', false);
+
+        foreach ([$asistente, $consulta] as $usuarioPermitido) {
+            $sesion->postJson('/usuario/eliminar', ['id_usuario' => $usuarioPermitido->idUsuario])
+                ->assertOk()
+                ->assertJsonPath('activo', false);
+            $sesion->postJson('/usuario/eliminar', ['id_usuario' => $usuarioPermitido->idUsuario])
+                ->assertOk()
+                ->assertJsonPath('activo', true);
+        }
+
+        foreach ([$administrador, $otroCoordinador] as $usuarioPrivilegiado) {
+            $sesion->postJson('/usuario/eliminar', ['id_usuario' => $usuarioPrivilegiado->idUsuario])
+                ->assertForbidden();
+            $this->assertDatabaseHas('usuarios', [
+                'idUsuario' => $usuarioPrivilegiado->idUsuario,
+                'st_registro' => true,
+            ]);
+        }
+    }
+
+    public function test_asistente_y_consulta_no_pueden_cambiar_el_estado_de_usuarios(): void
+    {
+        $personalAdministrador = Personal::create([
+            'apellido' => 'Administrador', 'nombre' => 'Objetivo', 'dni' => '12345691',
+        ]);
+        $personalAsistente = Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Actor', 'dni' => '12345692',
+        ]);
+        $personalConsulta = Personal::create([
+            'apellido' => 'Consulta', 'nombre' => 'Actor', 'dni' => '12345693',
+        ]);
+
+        $administrador = $this->createUserForPersonal($personalAdministrador, 'Administrador', []);
+        $asistente = $this->createUserForPersonal($personalAsistente, 'Asistente de Sala', []);
+        $consulta = $this->createUserForPersonal($personalConsulta, 'Consulta', []);
+
+        foreach ([$asistente, $consulta] as $usuarioActual) {
+            $this->withAuthenticatedSession(['idUsuario' => $usuarioActual->idUsuario])
+                ->postJson('/usuario/eliminar', ['id_usuario' => $administrador->idUsuario])
+                ->assertForbidden();
+        }
+
+        $this->assertDatabaseHas('usuarios', [
+            'idUsuario' => $administrador->idUsuario,
+            'st_registro' => true,
+        ]);
+    }
+
+    public function test_el_panel_y_el_contador_del_menu_respetan_los_programas_del_asistente(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678913',
+            'nombre' => 'Institución del panel',
+        ]);
+        $programaPermitido = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa del panel permitido',
+        ]);
+        $programaAjeno = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa del panel ajeno',
+        ]);
+        $salaPermitida = \App\Models\Sala::create([
+            'idProgramaEstudio' => $programaPermitido->idProgramaEstudio,
+            'nombre' => 'Sala del panel permitida',
+            'ubicacion' => 'Piso 1',
+        ]);
+        $salaAjena = \App\Models\Sala::create([
+            'idProgramaEstudio' => $programaAjeno->idProgramaEstudio,
+            'nombre' => 'Sala del panel ajena',
+            'ubicacion' => 'Piso 2',
+        ]);
+        $tipo = \App\Models\Tipo::create(['nombre' => 'Equipo del panel']);
+        $estado = \App\Models\Estado::create(['nombre' => 'Bueno del panel']);
+
+        \App\Models\Bien::create([
+            'idSala' => $salaPermitida->idSala,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'descripcion' => 'Bien del panel permitido',
+        ]);
+        \App\Models\Bien::create([
+            'idSala' => $salaAjena->idSala,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'descripcion' => 'Bien del panel ajeno',
+        ]);
+
+        $coordinador = Personal::create([
+            'apellido' => 'Coordinador', 'nombre' => 'Panel', 'dni' => '12345678',
+        ]);
+        $asistente = Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Panel', 'dni' => '12345679',
+        ]);
+
+        \App\Models\Inventario::create([
+            'idProgramaEstudio' => $programaPermitido->idProgramaEstudio,
+            'idSala' => $salaPermitida->idSala,
+            'serie' => '2026-II',
+            'numero' => '00000001',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+            'fechaEntrega' => now()->toDateString(),
+            'observacion' => 'Inventario visible en panel',
+            'st_inventario' => 'ABIERTO',
+            'st_registro' => true,
+        ]);
+        \App\Models\Inventario::create([
+            'idProgramaEstudio' => $programaAjeno->idProgramaEstudio,
+            'idSala' => $salaAjena->idSala,
+            'serie' => '2026-II',
+            'numero' => '00000002',
+            'idCoordinadorArea' => $coordinador->idPersonal,
+            'idAsistenteAreaT1' => $asistente->idPersonal,
+            'fechaEntrega' => now()->toDateString(),
+            'observacion' => 'Inventario ajeno al panel',
+            'st_inventario' => 'ABIERTO',
+            'st_registro' => true,
+        ]);
+
+        $usuario = $this->createUserForPersonal($asistente, 'ASISTENTE DE SALA', [$programaPermitido->idProgramaEstudio]);
+        $response = $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->get('/home?id_programa_estudio=' . $programaAjeno->idProgramaEstudio)->assertOk();
+
+        $response->assertSee('Programa del panel permitido')
+            ->assertSee('Sala del panel permitida')
+            ->assertSee('2026-II-00000001')
+            ->assertDontSee('Programa del panel ajeno')
+            ->assertDontSee('Sala del panel ajena')
+            ->assertDontSee('Inventario ajeno al panel')
+            ->assertDontSee('Bien del panel ajeno');
+
+        preg_match_all('/<h3>([^<]*)<\/h3>/', $response->getContent(), $totalesVisibles);
+        $this->assertSame(['1', '1', '1', '1'], $totalesVisibles[1]);
+
+        preg_match('/<span class="stat-pill__label">Bienes<\/span>\s*<strong>(.*?)<\/strong>/s', $response->getContent(), $contadorMenu);
+        $this->assertSame('1', strip_tags($contadorMenu[1] ?? ''));
     }
 
     public function test_se_puede_quitar_y_volver_a_asignar_un_programa_a_un_usuario(): void
@@ -93,23 +684,37 @@ class UsuarioProgramasTest extends TestCase
             'idInstitucion' => $institucion->idInstitucion,
             'nombre' => 'Programa de prueba',
         ]);
-        $sesion = $this->withSession(['usuario' => 'admin']);
+        $otroPrograma = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Otro programa de prueba',
+        ]);
+        $sesion = $this->withAuthenticatedSession(['usuario' => 'admin']);
 
         $sesion->postJson('/usuario-programa/asignar', [
             'id_usuario' => $usuario->idUsuario,
             'programas' => [
                 ['id_programa_estudio' => $programa->idProgramaEstudio, 'acceso' => true],
+                ['id_programa_estudio' => $otroPrograma->idProgramaEstudio, 'acceso' => true],
             ],
         ])->assertOk();
 
         $sesion->postJson('/usuario-programa/asignar', [
             'id_usuario' => $usuario->idUsuario,
             'programas' => [],
-        ])->assertOk();
+        ])->assertStatus(422);
 
-        $this->assertSoftDeleted('usuario_programaestudios', [
+        $sesion->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuario->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programa->idProgramaEstudio, 'acceso' => false],
+                ['id_programa_estudio' => $otroPrograma->idProgramaEstudio, 'acceso' => false],
+            ],
+        ])->assertStatus(422);
+
+        $this->assertDatabaseHas('usuario_programaestudios', [
             'idUsuario' => $usuario->idUsuario,
             'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'acceso' => true,
         ]);
 
         $sesion->postJson('/usuario-programa/asignar', [
@@ -119,12 +724,168 @@ class UsuarioProgramasTest extends TestCase
             ],
         ])->assertOk();
 
+        $this->assertSoftDeleted('usuario_programaestudios', [
+            'idUsuario' => $usuario->idUsuario,
+            'idProgramaEstudio' => $otroPrograma->idProgramaEstudio,
+        ]);
+
+        $sesion->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuario->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programa->idProgramaEstudio, 'acceso' => true],
+                ['id_programa_estudio' => $otroPrograma->idProgramaEstudio, 'acceso' => true],
+            ],
+        ])->assertOk();
+
         $this->assertDatabaseHas('usuario_programaestudios', [
             'idUsuario' => $usuario->idUsuario,
-            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idProgramaEstudio' => $otroPrograma->idProgramaEstudio,
             'acceso' => true,
             'deleted_at' => null,
         ]);
+    }
+
+    public function test_rechaza_programas_duplicados_y_preserva_asignaciones_hasta_una_lista_valida(): void
+    {
+        $rol = Rol::create(['nombreRol' => 'Consulta']);
+        $personal = Personal::create([
+            'apellido' => 'Prueba',
+            'nombre' => 'Asignaciones duplicadas',
+            'dni' => '12345682',
+        ]);
+        $usuario = Usuario::create([
+            'nickname' => 'asignaciones-duplicadas',
+            'password' => Hash::make('clave-segura'),
+            'idPersonal' => $personal->idPersonal,
+            'idRol' => $rol->idRol,
+        ]);
+        $institucion = Institucion::create([
+            'ruc' => '12345678915',
+            'nombre' => 'Institución para duplicados',
+        ]);
+        $programaUno = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa duplicado uno',
+        ]);
+        $programaDos = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa duplicado dos',
+        ]);
+
+        foreach ([$programaUno, $programaDos] as $programa) {
+            Usuario_Programaestudio::create([
+                'idUsuario' => $usuario->idUsuario,
+                'idProgramaEstudio' => $programa->idProgramaEstudio,
+                'acceso' => true,
+            ]);
+        }
+
+        $sesion = $this->withAuthenticatedSession(['usuario' => 'admin']);
+        $comprobarAsignacionesOriginales = function () use ($usuario, $programaUno, $programaDos): void {
+            foreach ([$programaUno, $programaDos] as $programa) {
+                $this->assertDatabaseHas('usuario_programaestudios', [
+                    'idUsuario' => $usuario->idUsuario,
+                    'idProgramaEstudio' => $programa->idProgramaEstudio,
+                    'acceso' => true,
+                    'deleted_at' => null,
+                ]);
+            }
+        };
+
+        $sesion->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuario->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programaUno->idProgramaEstudio, 'acceso' => true],
+                ['id_programa_estudio' => $programaUno->idProgramaEstudio, 'acceso' => false],
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('programas.1.id_programa_estudio');
+        $comprobarAsignacionesOriginales();
+
+        $sesion->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuario->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programaUno->idProgramaEstudio, 'acceso' => false],
+                ['id_programa_estudio' => $programaUno->idProgramaEstudio, 'acceso' => true],
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('programas.1.id_programa_estudio');
+        $comprobarAsignacionesOriginales();
+
+        $sesion->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuario->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programaUno->idProgramaEstudio, 'acceso' => false],
+                ['id_programa_estudio' => $programaDos->idProgramaEstudio, 'acceso' => false],
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('programas');
+        $comprobarAsignacionesOriginales();
+
+        $sesion->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuario->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programaUno->idProgramaEstudio, 'acceso' => true],
+                ['id_programa_estudio' => $programaDos->idProgramaEstudio, 'acceso' => false],
+            ],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('usuario_programaestudios', [
+            'idUsuario' => $usuario->idUsuario,
+            'idProgramaEstudio' => $programaUno->idProgramaEstudio,
+            'acceso' => true,
+            'deleted_at' => null,
+        ]);
+        $this->assertDatabaseHas('usuario_programaestudios', [
+            'idUsuario' => $usuario->idUsuario,
+            'idProgramaEstudio' => $programaDos->idProgramaEstudio,
+            'acceso' => false,
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_un_coordinador_solo_gestiona_asignaciones_de_asistentes_y_consulta(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678914',
+            'nombre' => 'Institución para asignaciones',
+        ]);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa para asignaciones',
+        ]);
+        $personalAsistente = Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Asignable', 'dni' => '12345680',
+        ]);
+        $personalAdministrador = Personal::create([
+            'apellido' => 'Administrador', 'nombre' => 'Protegido', 'dni' => '12345681',
+        ]);
+        $usuarioAsistente = $this->createUserForPersonal(
+            $personalAsistente,
+            'ASISTENTE DE SALA',
+            [$programa->idProgramaEstudio]
+        );
+        $usuarioAdministrador = $this->createUserForPersonal(
+            $personalAdministrador,
+            'Administrador',
+            [$programa->idProgramaEstudio]
+        );
+
+        $coordinador = $this->withAuthenticatedSession([
+            'nomRol' => 'Coordinador',
+            'programas' => [$programa->idProgramaEstudio],
+        ]);
+
+        $coordinador->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuarioAsistente->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programa->idProgramaEstudio, 'acceso' => true],
+            ],
+        ])->assertOk();
+
+        $coordinador->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $usuarioAdministrador->idUsuario,
+            'programas' => [
+                ['id_programa_estudio' => $programa->idProgramaEstudio, 'acceso' => true],
+            ],
+        ])->assertForbidden();
     }
 
     public function test_un_coordinador_puede_acceder_a_los_modulos_con_el_rol_real_del_sistema(): void
@@ -143,7 +904,7 @@ class UsuarioProgramasTest extends TestCase
             'idRol' => $rol->idRol,
         ]);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'coordinador',
             'idUsuario' => 1,
             'nomRol' => 'Coordinador',
@@ -155,7 +916,7 @@ class UsuarioProgramasTest extends TestCase
 
     public function test_un_asistente_no_puede_acceder_a_los_modulos_de_programas(): void
     {
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',
@@ -201,7 +962,7 @@ class UsuarioProgramasTest extends TestCase
             'acceso' => true,
         ]);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => $usuario->idUsuario,
             'nomRol' => 'Asistente de Sala',
@@ -241,7 +1002,7 @@ class UsuarioProgramasTest extends TestCase
             'ubicacion' => 'Piso 1',
         ]);
 
-        \App\Models\Sala::create([
+        $salaNoPermitida = \App\Models\Sala::create([
             'idProgramaEstudio' => $programaNoPermitido->idProgramaEstudio,
             'nombre' => 'Sala no permitida',
             'ubicacion' => 'Piso 2',
@@ -266,7 +1027,7 @@ class UsuarioProgramasTest extends TestCase
             'acceso' => true,
         ]);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => $usuario->idUsuario,
             'nomRol' => 'Asistente de Sala',
@@ -276,6 +1037,18 @@ class UsuarioProgramasTest extends TestCase
             ->assertJsonCount(1, 'listar')
             ->assertJsonPath('listar.0.idProgramaEstudio', $programaPermitido->idProgramaEstudio)
             ->assertJsonPath('listar.0.nombre', 'Sala permitida');
+
+        $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->getJson('/sala/obtener?id_sala=' . $salaNoPermitida->idSala)->assertForbidden();
+
+        $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->getJson('/reporte/salas?id_programa_estudio=' . $programaNoPermitido->idProgramaEstudio)
+            ->assertOk()
+            ->assertJsonCount(0, 'listar');
     }
 
     public function test_un_asistente_de_sala_solo_ve_los_inventarios_permitidos_en_reportes(): void
@@ -333,7 +1106,7 @@ class UsuarioProgramasTest extends TestCase
             'acceso' => true,
         ]);
 
-        \App\Models\Inventario::create([
+        $inventarioPermitido = \App\Models\Inventario::create([
             'idProgramaEstudio' => $programaPermitido->idProgramaEstudio,
             'idSala' => $salaPermitida->idSala,
             'serie' => '2026-I',
@@ -347,7 +1120,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        \App\Models\Inventario::create([
+        $inventarioNoPermitido = \App\Models\Inventario::create([
             'idProgramaEstudio' => $programaNoPermitido->idProgramaEstudio,
             'idSala' => $salaNoPermitida->idSala,
             'serie' => '2026-I',
@@ -361,7 +1134,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => $usuario->idUsuario,
             'nomRol' => 'Asistente de Sala',
@@ -371,6 +1144,18 @@ class UsuarioProgramasTest extends TestCase
             ->assertJsonCount(1, 'listar')
             ->assertJsonPath('listar.0.idProgramaEstudio', $programaPermitido->idProgramaEstudio)
             ->assertJsonPath('listar.0.observacion', 'Inventario visible en reportes');
+
+        $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->getJson('/reporte/inventarios?id_inventario=' . $inventarioNoPermitido->idInventario)
+            ->assertOk()
+            ->assertJsonCount(0, 'listar');
+
+        $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->get('/reporte/excel?id_inventario=' . $inventarioNoPermitido->idInventario)->assertNotFound();
     }
 
     public function test_un_reporte_exporta_un_archivo_xlsx_valido_con_datos_del_inventario(): void
@@ -417,7 +1202,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $response = $this->withSession(['usuario' => 'admin'])
+        $response = $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->get('/reporte/excel?id_inventario=' . $inventario->idInventario);
 
         $response->assertOk()
@@ -470,23 +1255,68 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->get('/reporte/excel?id_inventario=' . $inventario->idInventario)
             ->assertOk()
             ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
 
-    public function test_un_asistente_no_ve_el_boton_de_nuevo_inventario_en_la_pagina(): void
+    public function test_un_asistente_puede_iniciar_inventarios_pero_solo_en_programas_autorizados(): void
     {
-        $this->withSession([
-            'usuario' => 'asistente',
-            'idUsuario' => 1,
+        $institucion = Institucion::create([
+            'ruc' => '12345678910',
+            'nombre' => 'Institución para alcance de inventarios',
+        ]);
+
+        $programaAutorizado = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa autorizado',
+        ]);
+        $programaNoAutorizado = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa no autorizado',
+        ]);
+
+        $coordinador = Personal::create([
+            'apellido' => 'Responsable',
+            'nombre' => 'Coordinador',
+            'dni' => '12345671',
+        ]);
+        $asistenteResponsable = Personal::create([
+            'apellido' => 'Responsable',
+            'nombre' => 'Asistente',
+            'dni' => '12345672',
+        ]);
+        $this->createUserForPersonal($coordinador, 'COORDINADOR', [$programaNoAutorizado->idProgramaEstudio]);
+        $this->createUserForPersonal($asistenteResponsable, 'ASISTENTE DE SALA', [$programaNoAutorizado->idProgramaEstudio]);
+
+        $salaNoAutorizada = \App\Models\Sala::create([
+            'idProgramaEstudio' => $programaNoAutorizado->idProgramaEstudio,
+            'nombre' => 'Sala no autorizada',
+            'ubicacion' => 'Piso 1',
+        ]);
+
+        $this->withAuthenticatedSession([
             'nomRol' => 'Asistente de Sala',
-            'programas' => [1],
+            'programas' => [$programaAutorizado->idProgramaEstudio],
         ])
             ->get('/modulo/inventarios')
             ->assertOk()
-            ->assertDontSee('Nuevo inventario');
+            ->assertSee('Nuevo inventario');
+
+        $this->withAuthenticatedSession([
+            'nomRol' => 'Asistente de Sala',
+            'programas' => [$programaAutorizado->idProgramaEstudio],
+        ])
+            ->postJson('/inventario/agregar', [
+                'idProgramaEstudio' => $programaNoAutorizado->idProgramaEstudio,
+                'idSala' => $salaNoAutorizada->idSala,
+                'serie' => sprintf('%s-%s', now()->format('Y'), now()->month <= 6 ? 'I' : 'II'),
+                'idCoordinadorArea' => $coordinador->idPersonal,
+                'idAsistenteAreaT1' => $asistenteResponsable->idPersonal,
+                'st_inventario' => 'ABIERTO',
+            ])
+            ->assertForbidden();
     }
 
     public function test_el_formulario_de_inventario_lista_solo_el_personal_del_programa_seleccionado(): void
@@ -528,7 +1358,11 @@ class UsuarioProgramasTest extends TestCase
             'idAsistenteAreaT2' => $asistenteT2->idPersonal,
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->createUserForPersonal($coordinador, 'Coordinador', [$programa->idProgramaEstudio]);
+        $this->createUserForPersonal($asistenteT1, 'Asistente de Sala', [$programa->idProgramaEstudio]);
+        $this->createUserForPersonal($asistenteT2, 'Asistente de Sala', [$programa->idProgramaEstudio]);
+
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->getJson('/inventario/personal?id_programa_estudio=' . $programa->idProgramaEstudio)
             ->assertOk()
             ->assertJsonFragment(['idPersonal' => $coordinador->idPersonal])
@@ -609,7 +1443,7 @@ class UsuarioProgramasTest extends TestCase
             'acceso' => true,
         ]);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => $usuario->idUsuario,
             'nomRol' => 'Asistente de Sala',
@@ -676,7 +1510,7 @@ class UsuarioProgramasTest extends TestCase
             'acceso' => true,
         ]);
 
-        \App\Models\Inventario::create([
+        $inventarioPermitido = \App\Models\Inventario::create([
             'idProgramaEstudio' => $programaPermitido->idProgramaEstudio,
             'idSala' => $salaPermitida->idSala,
             'serie' => '2026-I',
@@ -690,7 +1524,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        \App\Models\Inventario::create([
+        $inventarioNoPermitido = \App\Models\Inventario::create([
             'idProgramaEstudio' => $programaNoPermitido->idProgramaEstudio,
             'idSala' => $salaNoPermitida->idSala,
             'serie' => '2026-I',
@@ -704,7 +1538,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => $usuario->idUsuario,
             'nomRol' => 'Asistente de Sala',
@@ -714,6 +1548,23 @@ class UsuarioProgramasTest extends TestCase
             ->assertJsonCount(1, 'listar')
             ->assertJsonPath('listar.0.idProgramaEstudio', $programaPermitido->idProgramaEstudio)
             ->assertJsonPath('listar.0.observacion', 'Inventario permitido');
+
+        $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->getJson('/inventario/obtener?idInventario=' . $inventarioNoPermitido->idInventario)->assertForbidden();
+
+        $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->getJson('/reporte/inventarios?id_inventario=' . $inventarioNoPermitido->idInventario)
+            ->assertOk()
+            ->assertJsonCount(0, 'listar');
+
+        $this->withAuthenticatedSession([
+            'idUsuario' => $usuario->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->get('/reporte/excel?id_inventario=' . $inventarioNoPermitido->idInventario)->assertNotFound();
     }
 
     public function test_se_calcula_el_siguiente_correlativo_por_programa_y_sala(): void
@@ -736,7 +1587,7 @@ class UsuarioProgramasTest extends TestCase
 
         $serieEsperada = sprintf('%s-%s', date('Y'), date('n') <= 6 ? 'I' : 'II');
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/inventario/correlativo', [
                 'idProgramaEstudio' => $programa->idProgramaEstudio,
                 'idSala' => $sala->idSala,
@@ -758,7 +1609,7 @@ class UsuarioProgramasTest extends TestCase
             'nombre' => 'Ingeniería de Sistemas',
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/programaestudio/editar', [
                 'id' => $programa->idProgramaEstudio,
                 'idInstitucion' => $institucion->idInstitucion,
@@ -803,7 +1654,13 @@ class UsuarioProgramasTest extends TestCase
             'dni' => '10000004',
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->createUserForPersonal($coordinador, 'COORDINADOR', [$programa->idProgramaEstudio]);
+        $this->createUserForPersonal($asistente, 'ASISTENTE DE SALA', [$programa->idProgramaEstudio]);
+
+        $this->assertDatabaseHas('usuarios', ['idPersonal' => $coordinador->idPersonal, 'st_registro' => true]);
+        $this->assertDatabaseHas('usuario_programaestudios', ['idProgramaEstudio' => $programa->idProgramaEstudio, 'acceso' => true]);
+
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/inventario/agregar', [
                 'idProgramaEstudio' => $programa->idProgramaEstudio,
                 'idSala' => $sala->idSala,
@@ -831,7 +1688,7 @@ class UsuarioProgramasTest extends TestCase
 
     public function test_un_asistente_no_puede_acceder_a_los_modulos_de_personal_roles_y_modelos(): void
     {
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',
@@ -840,7 +1697,7 @@ class UsuarioProgramasTest extends TestCase
             ->get('/modulo/personales')
             ->assertStatus(403);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',
@@ -849,7 +1706,7 @@ class UsuarioProgramasTest extends TestCase
             ->get('/modulo/roles')
             ->assertStatus(403);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',
@@ -866,7 +1723,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/tipo/editar', [
                 'idTipo' => $tipo->idTipo,
                 'nombre' => 'Laptop Actualizada',
@@ -938,7 +1795,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $response = $this->withSession([
+        $response = $this->withAuthenticatedSession([
             'usuario' => 'admin',
             'nomRol' => 'Administrador',
             'idUsuario' => 1,
@@ -1001,14 +1858,24 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        \App\Models\Grupo::create([
+        $grupoNoAutorizado = \App\Models\Grupo::create([
             'idSala' => $salaNoAutorizada->idSala,
             'nombre' => 'Grupo no autorizado',
             'observacion' => 'oculto',
             'st_registro' => true,
         ]);
 
-        $response = $this->withSession([
+        $tipo = \App\Models\Tipo::create(['nombre' => 'Tipo para prueba IDOR']);
+        $estado = \App\Models\Estado::create(['nombre' => 'Estado para prueba IDOR']);
+        $bienNoAutorizado = \App\Models\Bien::create([
+            'idSala' => $salaNoAutorizada->idSala,
+            'idGrupo' => $grupoNoAutorizado->idGrupo,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'descripcion' => 'Bien fuera del programa autorizado',
+        ]);
+
+        $response = $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',
@@ -1019,6 +1886,21 @@ class UsuarioProgramasTest extends TestCase
             ->assertJsonPath('listar.0.nombre', 'Grupo autorizado');
 
         $this->assertStringNotContainsString('Grupo no autorizado', json_encode($response->json('listar')));
+
+        $this->withAuthenticatedSession([
+            'nomRol' => 'Asistente de Sala',
+            'programas' => [$programaAutorizado->idProgramaEstudio],
+        ])->getJson('/sala/obtener?id_sala=' . $salaNoAutorizada->idSala)->assertForbidden();
+
+        $this->withAuthenticatedSession([
+            'nomRol' => 'Asistente de Sala',
+            'programas' => [$programaAutorizado->idProgramaEstudio],
+        ])->getJson('/grupo/obtener?id_grupo=' . $grupoNoAutorizado->idGrupo)->assertForbidden();
+
+        $this->withAuthenticatedSession([
+            'nomRol' => 'Asistente de Sala',
+            'programas' => [$programaAutorizado->idProgramaEstudio],
+        ])->getJson('/bien/obtener?id_bien=' . $bienNoAutorizado->idBien)->assertForbidden();
     }
 
     public function test_el_detalle_del_grupo_devuelve_los_bienes_con_sus_relaciones(): void
@@ -1081,7 +1963,7 @@ class UsuarioProgramasTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $response = $this->withSession([
+        $response = $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',
@@ -1126,7 +2008,7 @@ class UsuarioProgramasTest extends TestCase
             'dni' => '30000002',
         ]);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'admin',
             'nomRol' => 'Administrador',
             'idUsuario' => 1,
@@ -1151,7 +2033,7 @@ class UsuarioProgramasTest extends TestCase
 
     public function test_un_usuario_de_consulta_tiene_acceso_solo_de_lectura_a_los_modulos_de_catalogo_e_inventario(): void
     {
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'consulta',
             'idUsuario' => 1,
             'nomRol' => 'Consulta',
@@ -1160,7 +2042,7 @@ class UsuarioProgramasTest extends TestCase
             ->get('/modulo/catalogos')
             ->assertOk();
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'consulta',
             'idUsuario' => 1,
             'nomRol' => 'Consulta',
@@ -1169,7 +2051,7 @@ class UsuarioProgramasTest extends TestCase
             ->get('/modulo/inventarios')
             ->assertOk();
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'consulta',
             'idUsuario' => 1,
             'nomRol' => 'Consulta',
@@ -1178,7 +2060,7 @@ class UsuarioProgramasTest extends TestCase
             ->get('/modulo/programas')
             ->assertOk();
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'consulta',
             'idUsuario' => 1,
             'nomRol' => 'Consulta',
@@ -1202,7 +2084,7 @@ class UsuarioProgramasTest extends TestCase
 
     public function test_un_asistente_no_puede_modificar_roles_de_catalogo(): void
     {
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',
@@ -1211,7 +2093,7 @@ class UsuarioProgramasTest extends TestCase
             ->get('/rol/listar')
             ->assertStatus(403);
 
-        $this->withSession([
+        $this->withAuthenticatedSession([
             'usuario' => 'asistente',
             'idUsuario' => 1,
             'nomRol' => 'Asistente de Sala',

@@ -23,7 +23,7 @@ class Detalle_InventarioController extends Controller
 
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol === 'ADMINISTRADOR') {
             return;
         }
 
@@ -40,6 +40,13 @@ class Detalle_InventarioController extends Controller
         $this->asegurarAccesoInventario($inventario);
 
         return $inventario;
+    }
+
+    private function asegurarProgramaActivo(Inventario $inventario): void
+    {
+        if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+            abort(422, 'No se permiten operaciones sobre un inventario de un programa inactivo.');
+        }
     }
 
     public function listarDetallesInventario(Request $request)
@@ -67,6 +74,7 @@ class Detalle_InventarioController extends Controller
         if ($inventario->st_inventario !== 'ABIERTO') {
             return response()->json(['message' => 'Solo se pueden agregar bienes a inventarios abiertos.'], 422);
         }
+        $this->asegurarProgramaActivo($inventario);
 
         $bien = Bien::with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])
             ->where('st_registro', true)
@@ -135,6 +143,7 @@ class Detalle_InventarioController extends Controller
         if ($inventario->st_inventario !== 'ABIERTO') {
             return response()->json(['message' => 'Solo se pueden modificar detalles de inventarios abiertos.'], 422);
         }
+        $this->asegurarProgramaActivo($inventario);
 
         $detalle->update([
             'nroDRELM' => $request->nroDRELM ?: $detalle->nroDRELM,
@@ -151,6 +160,7 @@ class Detalle_InventarioController extends Controller
         if ($inventario->st_inventario !== 'ABIERTO') {
             return response()->json(['message' => 'Solo se pueden eliminar detalles de inventarios abiertos.'], 422);
         }
+        $this->asegurarProgramaActivo($inventario);
 
         $detalle->update(['st_registro' => false]);
 

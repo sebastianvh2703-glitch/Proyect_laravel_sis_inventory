@@ -80,7 +80,7 @@ class DetalleInventarioFlowTest extends TestCase
             'st_inventario' => 'ABIERTO',
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/inventario/estado', [
                 'id_inventario' => $inventario->idInventario,
                 'st_inventario' => 'CERRADO',
@@ -125,6 +125,9 @@ class DetalleInventarioFlowTest extends TestCase
             'idCoordinadorArea' => $coordinador->idPersonal,
             'idAsistenteAreaT1' => $asistente->idPersonal,
         ]);
+
+        $this->createUserForPersonal($coordinador, 'COORDINADOR', [$programa->idProgramaEstudio]);
+        $this->createUserForPersonal($asistente, 'ASISTENTE DE SALA', [$programa->idProgramaEstudio]);
 
         $sala = Sala::create([
             'idProgramaEstudio' => $programa->idProgramaEstudio,
@@ -189,7 +192,7 @@ class DetalleInventarioFlowTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $response = $this->withSession(['usuario' => 'admin'])
+        $response = $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/inventario/agregar', [
                 'idProgramaEstudio' => $programa->idProgramaEstudio,
                 'idSala' => $sala->idSala,
@@ -260,6 +263,9 @@ class DetalleInventarioFlowTest extends TestCase
             'idAsistenteAreaT1' => $asistente->idPersonal,
         ]);
 
+        $this->createUserForPersonal($coordinador, 'COORDINADOR', [$programa->idProgramaEstudio]);
+        $this->createUserForPersonal($asistente, 'ASISTENTE DE SALA', [$programa->idProgramaEstudio]);
+
         $sala = Sala::create([
             'idProgramaEstudio' => $programa->idProgramaEstudio,
             'nombre' => 'Sala inventario abierto',
@@ -281,7 +287,7 @@ class DetalleInventarioFlowTest extends TestCase
             'st_registro' => true,
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/inventario/agregar', [
                 'idProgramaEstudio' => $programa->idProgramaEstudio,
                 'idSala' => $sala->idSala,
@@ -349,7 +355,7 @@ class DetalleInventarioFlowTest extends TestCase
             'idAsistenteAreaT1' => $personal->idPersonal,
         ]);
 
-        $this->withSession(['usuario' => 'admin'])
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/usuario-programa/asignar', [
                 'id_usuario' => $usuario->idUsuario,
                 'programas' => [
@@ -410,6 +416,9 @@ class DetalleInventarioFlowTest extends TestCase
             'idAsistenteAreaT1' => $asistente->idPersonal,
         ]);
 
+        $this->createUserForPersonal($coordinador, 'COORDINADOR', [$programa->idProgramaEstudio]);
+        $this->createUserForPersonal($asistente, 'ASISTENTE DE SALA', [$programa->idProgramaEstudio]);
+
         $sala = Sala::create([
             'idProgramaEstudio' => $programa->idProgramaEstudio,
             'nombre' => 'Sala fecha por defecto',
@@ -417,11 +426,12 @@ class DetalleInventarioFlowTest extends TestCase
             'observacion' => 'Sala de prueba',
         ]);
 
-        $response = $this->withSession(['usuario' => 'admin'])
+        $response = $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/inventario/agregar', [
                 'idProgramaEstudio' => $programa->idProgramaEstudio,
                 'idSala' => $sala->idSala,
-                'serie' => '2026-II',
+                'serie' => sprintf('%s-%s', now()->format('Y'), now()->month <= 6 ? 'I' : 'II'),
+                // El servidor debe ignorar cualquier correlativo enviado por el cliente.
                 'numero' => '00000009',
                 'inventarioDRELM' => false,
                 'idCoordinadorArea' => $coordinador->idPersonal,
@@ -432,13 +442,14 @@ class DetalleInventarioFlowTest extends TestCase
 
         $response
             ->assertStatus(200)
-            ->assertJsonPath('men', 'Inventario registrado con éxito.');
+            ->assertJsonPath('men', 'Inventario registrado con éxito.')
+            ->assertJsonPath('inventario.numero', '00000001');
 
         $this->assertDatabaseHas('inventarios', [
             'idProgramaEstudio' => $programa->idProgramaEstudio,
             'idSala' => $sala->idSala,
-            'serie' => '2026-II',
-            'numero' => '00000009',
+            'serie' => sprintf('%s-%s', now()->format('Y'), now()->month <= 6 ? 'I' : 'II'),
+            'numero' => '00000001',
             'fechaEntrega' => now()->startOfDay()->toDateTimeString(),
         ]);
     }
@@ -536,7 +547,7 @@ class DetalleInventarioFlowTest extends TestCase
             'st_inventario' => 'ABIERTO',
         ]);
 
-        $response = $this->withSession(['usuario' => 'admin'])
+        $response = $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/detalleinventario/agregar', [
                 'idInventario' => $inventario->idInventario,
                 'idBien' => $bien->idBien,

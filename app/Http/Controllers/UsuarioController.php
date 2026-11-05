@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Http\Requests\Usuario\StoreUsuarioRequest;
 use App\Http\Requests\Usuario\UpdateUsuarioRequest;
+use App\Models\Rol;
 use App\Models\Usuario;
 use App\Models\Usuario_Programaestudio;
 use Illuminate\Http\Request;
@@ -129,8 +131,17 @@ class UsuarioController extends Controller
             ->where('idUsuario', $usuario->idUsuario)
             ->get()
             ->keyBy('idProgramaEstudio');
+        $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
+        $esAdministrador = Permisos::normalizarRol((string) ($usuarioActual?->rol?->nombreRol ?? '')) === 'ADMINISTRADOR';
+        $idsProgramasGestionables = $esAdministrador
+            ? []
+            : Usuario::idsProgramasPermitidosParaSesion((int) ($usuarioActual?->idUsuario ?? 0));
 
         foreach ($asignacionesExistentes as $idPrograma => $asignacion) {
+            if (!$esAdministrador && !in_array((int) $idPrograma, $idsProgramasGestionables, true)) {
+                continue;
+            }
+
             $asignacion->acceso = in_array((int) $idPrograma, $idsProgramas, true);
 
             // Mantener el registro de unión y expresar la deselección con acceso = 0.
@@ -156,10 +167,74 @@ class UsuarioController extends Controller
 
     public function eliminarUsuario(Request $request)
     {
-        $usuario = Usuario::findOrFail($request->id_usuario);
-        $nuevoEstado = !$usuario->st_registro;
-        $usuario->update(['st_registro' => $nuevoEstado]);
+        $request->validate([
+            'id_usuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],
+        ]);
 
-        return response()->json(['men' => $nuevoEstado ? 'Usuario activado con éxito.' : 'Usuario desactivado con éxito.', 'activo' => $nuevoEstado]);
+        $resultado = DB::transaction(function () use ($request) {
+            $idsRolesAdministrador = Rol::query()
+                ->get()
+                ->filter(fn ($rol) => Permisos::normalizarRol($rol->nombreRol) === 'ADMINISTRADOR')
+                ->pluck('idRol')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if ($idsRolesAdministrador !== []) {
+                Rol::query()
+                    ->whereIn('idRol', $idsRolesAdministrador)
+                    ->orderBy('idRol')
+                    ->lockForUpdate()
+                    ->get();
+            }
+
+            $usuario = Usuario::with('rol')
+                ->lockForUpdate()
+                ->findOrFail((int) $request->id_usuario);
+            $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
+
+            if (!$usuarioActual || !$usuarioActual->st_registro || !$usuarioActual->rol || !$usuarioActual->rol->st_registro) {
+                abort(403, 'La sesión no es válida.');
+            }
+
+            $rolActual = Permisos::normalizarRol($usuarioActual->rol->nombreRol);
+            $rolObjetivo = Permisos::normalizarRol($usuario->rol?->nombreRol);
+            $esAdministrador = $rolActual === 'ADMINISTRADOR';
+            $esUsuarioPermitidoParaCoordinador = in_array($rolObjetivo, ['ASISTENTE', 'CONSULTA'], true);
+
+            if (!$esAdministrador && ($rolActual !== 'COORDINADOR' || !$esUsuarioPermitidoParaCoordinador)) {
+                abort(403, 'No tienes permisos para activar o desactivar esta cuenta.');
+            }
+
+            $nuevoEstado = !$usuario->st_registro;
+
+            if (!$nuevoEstado && $rolObjetivo === 'ADMINISTRADOR') {
+                $administradoresActivos = Usuario::query()
+                    ->whereIn('idRol', $idsRolesAdministrador)
+                    ->where('st_registro', true)
+                    ->count();
+
+                if ($administradoresActivos <= 1) {
+                    return ['puede_cambiar' => false];
+                }
+            }
+
+            $usuario->update(['st_registro' => $nuevoEstado]);
+
+            return [
+                'puede_cambiar' => true,
+                'activo' => $nuevoEstado,
+            ];
+        });
+
+        if (!$resultado['puede_cambiar']) {
+            return response()->json([
+                'message' => 'No se puede desactivar el último Administrador activo.',
+            ], 422);
+        }
+
+        return response()->json([
+            'men' => $resultado['activo'] ? 'Usuario activado con éxito.' : 'Usuario desactivado con éxito.',
+            'activo' => $resultado['activo'],
+        ]);
     }
 }

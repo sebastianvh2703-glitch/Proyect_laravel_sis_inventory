@@ -68,7 +68,7 @@ $(document).ready(function () {
     });
 
     function llenarSelectProgramas() {
-        return $.get(window.urlListarProgramas, function (response) {
+        return $.get(window.urlListarProgramas, { operativos: 1 }, function (response) {
             const select = $('#idProgramaEstudioSala');
             select.empty().append('<option value="">Seleccione un programa</option>');
             (response.listar || []).forEach(function (programa) {

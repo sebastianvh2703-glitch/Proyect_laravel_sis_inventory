@@ -116,7 +116,7 @@ class Usuario extends Authenticatable
 
         $rol = self::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol === 'ADMINISTRADOR') {
             return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
         }
 
@@ -128,7 +128,19 @@ class Usuario extends Authenticatable
             ->all();
     }
 
-    public static function queryProgramasPermitidos(): Builder
+    public static function idsProgramasOperativosParaSesion(?int $idUsuario = null): array
+    {
+        $idsPermitidos = static::idsProgramasPermitidosParaSesion($idUsuario);
+
+        return Programa_Estudio::query()
+            ->where('st_registro', true)
+            ->whereIn('idProgramaEstudio', $idsPermitidos ?: [0])
+            ->pluck('idProgramaEstudio')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    public static function queryProgramasPermitidos(bool $soloActivos = false): Builder
     {
         $ids = static::idsProgramasPermitidosParaSesion();
         $query = Programa_Estudio::query()->orderBy('nombre');
@@ -137,14 +149,20 @@ class Usuario extends Authenticatable
             return $query->whereIn('idProgramaEstudio', [0]);
         }
 
-        return $query->whereIn('idProgramaEstudio', $ids ?: [0]);
+        $query->whereIn('idProgramaEstudio', $ids ?: [0]);
+
+        if ($soloActivos) {
+            $query->where('st_registro', true);
+        }
+
+        return $query;
     }
 
     public function tieneAccesoPrograma(int $idPrograma): bool
     {
         $rol = self::normalizarRol((string) ($this->rol?->nombreRol ?? session('nomRol', '')));
 
-        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol === 'ADMINISTRADOR') {
             return true;
         }
 

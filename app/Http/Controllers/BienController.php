@@ -30,32 +30,32 @@ class BienController extends Controller
     {
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        return in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
+        return $rol === 'ADMINISTRADOR';
     }
 
-    private function asegurarAccesoSala(?int $idSala): void
+    private function asegurarAccesoSala(?int $idSala, bool $operacion = false): void
     {
         $usuario = $this->usuarioAutorizado();
 
-        // Los bienes sin sala solo pueden administrarlos los roles globales.
+        // Los bienes sin sala solo pueden administrarlos los administradores.
         if (!$idSala) {
             if (!$this->esAdministradorOCoordinador($usuario)) {
-                abort(403, 'Debes tener permisos globales para gestionar bienes sin sala.');
+                abort(403, 'Debes tener permisos de administrador para gestionar bienes sin sala.');
             }
 
             return;
         }
 
-        $sala = Sala::query()->where('st_registro', true)->findOrFail($idSala);
-
-        if ($this->esAdministradorOCoordinador($usuario)) {
-            return;
-        }
+        $sala = Sala::query()->findOrFail($idSala);
 
         $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
-        if (!in_array((int) $sala->idProgramaEstudio, $idsPermitidos, true)) {
+        if (!$this->esAdministradorOCoordinador($usuario) && !in_array((int) $sala->idProgramaEstudio, $idsPermitidos, true)) {
             abort(403, 'No tienes permisos para acceder a los bienes de esta sala.');
+        }
+
+        if ($operacion && (!$sala->st_registro || !in_array((int) $sala->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true))) {
+            abort(422, 'No se permiten operaciones sobre bienes de un programa inactivo o una sala inactiva.');
         }
     }
 
@@ -101,8 +101,7 @@ class BienController extends Controller
         if (!$this->esAdministradorOCoordinador($usuario)) {
             $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
             $query->whereHas('sala', function ($salaQuery) use ($idsPermitidos) {
-                $salaQuery->where('st_registro', true)
-                    ->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+                $salaQuery->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
             });
         }
 
@@ -121,7 +120,7 @@ class BienController extends Controller
         $idMarca = $request->filled('idMarca') ? (int) $request->idMarca : null;
         $idModelo = $request->filled('idModelo') ? (int) $request->idModelo : null;
 
-        $this->asegurarAccesoSala($idSala);
+        $this->asegurarAccesoSala($idSala, true);
         $this->asegurarGrupoDeSala($idGrupo, $idSala);
         $this->asegurarModeloDeMarca($idModelo, $idMarca);
 
@@ -159,7 +158,8 @@ class BienController extends Controller
         $idMarca = $request->filled('idMarca') ? (int) $request->idMarca : null;
         $idModelo = $request->filled('idModelo') ? (int) $request->idModelo : null;
 
-        $this->asegurarAccesoSala($idSala);
+        $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null, true);
+        $this->asegurarAccesoSala($idSala, true);
         $this->asegurarGrupoDeSala($idGrupo, $idSala);
         $this->asegurarModeloDeMarca($idModelo, $idMarca);
 
@@ -182,6 +182,7 @@ class BienController extends Controller
     public function eliminarBien(Request $request)
     {
         $bien = $this->obtenerBienAutorizado((int) $request->id_bien);
+        $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null, true);
         $nuevoEstado = !$bien->st_registro;
         $bien->update(['st_registro' => $nuevoEstado]);
 

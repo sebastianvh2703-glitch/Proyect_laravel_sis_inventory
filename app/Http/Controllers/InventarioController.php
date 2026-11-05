@@ -43,7 +43,7 @@ class InventarioController extends Controller
 
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol === 'ADMINISTRADOR') {
             return Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all();
         }
 
@@ -60,7 +60,7 @@ class InventarioController extends Controller
 
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if (!in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol !== 'ADMINISTRADOR') {
             $ids = $this->idsProgramasPermitidos();
             $query->whereIn('idProgramaEstudio', $ids ?: [0]);
         }
@@ -79,7 +79,7 @@ class InventarioController extends Controller
 
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
-        if (in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+        if ($rol === 'ADMINISTRADOR') {
             return;
         }
 
@@ -342,6 +342,10 @@ class InventarioController extends Controller
             return response()->json(['message' => 'Solo se pueden modificar inventarios abiertos.'], 422);
         }
 
+        if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+            abort(422, 'No se permiten operaciones en un inventario de un programa inactivo.');
+        }
+
         // Autorizar también el programa destino, no solo el inventario original.
         $this->asegurarAccesoPrograma((int) $request->idProgramaEstudio);
         $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
@@ -384,6 +388,9 @@ class InventarioController extends Controller
         $programaId = $idPrograma !== null && $idPrograma !== '' ? (int) $idPrograma : null;
         if ($programaId) {
             $this->asegurarAccesoPrograma($programaId);
+            if (!in_array($programaId, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+                abort(422, 'No se permiten operaciones en un programa inactivo.');
+            }
         }
 
         $usuarios = Usuario::query()
@@ -486,6 +493,10 @@ class InventarioController extends Controller
         }
 
         if ($inventario->st_inventario === 'CERRADO' && $request->st_inventario === 'ABIERTO') {
+            if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+                abort(422, 'No se puede reabrir un inventario de un programa inactivo.');
+            }
+
             $usuario = $this->usuarioAutorizado();
             $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
@@ -540,6 +551,9 @@ class InventarioController extends Controller
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
+        if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+            abort(422, 'No se permiten operaciones en un inventario de un programa inactivo.');
+        }
         $inventario->update(['st_registro' => false]);
 
         return response()->json(['men' => 'Inventario desactivado con éxito.']);
