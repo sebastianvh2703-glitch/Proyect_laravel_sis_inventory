@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::controller(UsuarioController::class)->group(function () {
     Route::get('/', 'mostrarVistaAcceso')->name('acceso.index');
-    Route::post('login-usuario', 'iniciarSesion')->name('login.usuario');
+    Route::post('login-usuario', 'iniciarSesion')->middleware('throttle:5,1')->name('login.usuario');
 });
 
 Route::middleware('sesion')->group(function () {
@@ -128,7 +128,7 @@ Route::middleware('sesion')->group(function () {
     });
 
     Route::controller(RolController::class)->group(function () {
-        Route::get('rol/listar', 'listarRoles')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.lista');
+        Route::get('rol/listar', 'listarRoles')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('rol.lista');
         Route::post('rol/agregar', 'guardarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.agregar');
         Route::get('rol/obtener', 'obtenerRolPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.rol');
         Route::post('rol/editar', 'actualizarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.editar');

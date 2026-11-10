@@ -112,6 +112,7 @@ $(document).ready(function () {
         $('#passwordUsuario').prop('required', true);
         $('#btnGuardarUsuario').text('Guardar');
         $('#programasUsuario input[type="checkbox"]').prop('checked', false);
+        $('#permisosCatalogosUsuario .permiso-catalogo').prop('checked', true);
     }
 
     function llenarProgramasUsuario() {
@@ -147,6 +148,19 @@ $(document).ready(function () {
             window.programasUsuario = [];
             container.html('<div class="text-danger small">Error al cargar los programas.</div>');
             mostrarNotyf('error', detalle);
+        });
+    }
+
+    function obtenerPermisosCatalogosSeleccionados() {
+        return $('#permisosCatalogosUsuario .permiso-catalogo:checked').map(function () {
+            return this.value;
+        }).get();
+    }
+
+    function sincronizarPermisosCatalogos(permisos) {
+        const seleccionados = Array.isArray(permisos) ? permisos : ['tipo', 'marca', 'modelo', 'estado', 'rol'];
+        $('#permisosCatalogosUsuario .permiso-catalogo').each(function () {
+            $(this).prop('checked', seleccionados.includes(this.value));
         });
     }
 
@@ -201,7 +215,7 @@ $(document).ready(function () {
             return;
         }
 
-        const payload = { nickname, idPersonal, idRol, programas: programasSeleccionados };
+        const payload = { nickname, idPersonal, idRol, programas: programasSeleccionados, permisosCatalogos: obtenerPermisosCatalogosSeleccionados() };
         if (password) payload.password = password;
         if (id) payload.id = id;
 
@@ -237,6 +251,7 @@ $(document).ready(function () {
             $('#btnGuardarUsuario').text('Actualizar');
 
             sincronizarProgramasUsuario(usuario.usuarioProgramaEstudios || usuario.usuario_programa_estudios || []);
+            sincronizarPermisosCatalogos(usuario.permisosCatalogos);
             modalUsuario.show();
         });
     });

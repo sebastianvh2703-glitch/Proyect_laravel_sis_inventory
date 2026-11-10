@@ -2091,7 +2091,7 @@ class UsuarioProgramasTest extends TestCase
             'programas' => [1],
         ])
             ->get('/rol/listar')
-            ->assertStatus(403);
+            ->assertOk();
 
         $this->withAuthenticatedSession([
             'usuario' => 'asistente',

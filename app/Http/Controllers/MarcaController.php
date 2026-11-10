@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Http\Requests\Marca\StoreMarcaRequest;
 use App\Http\Requests\Marca\UpdateMarcaRequest;
 use App\Models\Marca;
@@ -18,6 +19,7 @@ class MarcaController extends Controller
 
     public function guardarMarca(StoreMarcaRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('marca'), 403, 'No tienes permiso para modificar este catálogo.');
         Marca::create(['nombre' => trim($request->nombre), 'st_registro' => true]);
         return response()->json(['men' => 'Marca registrada con éxito.']);
     }
@@ -31,6 +33,7 @@ class MarcaController extends Controller
 
     public function actualizarMarca(UpdateMarcaRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('marca'), 403, 'No tienes permiso para modificar este catálogo.');
         $id = $request->input('idMarca', $request->input('id_marca', $request->input('id')));
         $marca = Marca::findOrFail($id);
         $marca->update(['nombre' => trim($request->nombre)]);
@@ -39,6 +42,7 @@ class MarcaController extends Controller
 
     public function eliminarMarca(Request $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('marca'), 403, 'No tienes permiso para modificar este catálogo.');
         try {
             $id = $request->input('idMarca', $request->input('id_marca', $request->input('id')));
             $marca = Marca::findOrFail($id);

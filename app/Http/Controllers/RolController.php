@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Http\Requests\Rol\StoreRolRequest;
 use App\Http\Requests\Rol\UpdateRolRequest;
 use App\Models\Rol;
@@ -18,6 +19,7 @@ class RolController extends Controller
 
     public function guardarRol(StoreRolRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('rol'), 403, 'No tienes permiso para modificar este catálogo.');
         Rol::create([
             'nombreRol' => trim($request->nombreRol),
             'descripcion' => trim($request->descripcion ?? ''),
@@ -36,6 +38,7 @@ class RolController extends Controller
 
     public function actualizarRol(UpdateRolRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('rol'), 403, 'No tienes permiso para modificar este catálogo.');
         $id = $request->input('idRol', $request->input('id_rol', $request->input('id')));
         $rol = Rol::findOrFail($id);
         $rol->update([
@@ -48,6 +51,7 @@ class RolController extends Controller
 
     public function eliminarRol(Request $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('rol'), 403, 'No tienes permiso para modificar este catálogo.');
         try {
             $id = $request->input('idRol', $request->input('id_rol', $request->input('id')));
             $rol = Rol::findOrFail($id);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Http\Requests\Tipo\StoreTipoRequest;
 use App\Http\Requests\Tipo\UpdateTipoRequest;
 use App\Models\Tipo;
@@ -18,6 +19,7 @@ class TipoController extends Controller
 
     public function guardarTipo(StoreTipoRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('tipo'), 403, 'No tienes permiso para modificar este catálogo.');
         Tipo::create(['nombre' => trim($request->nombre), 'st_registro' => true]);
         return response()->json(['men' => 'Tipo registrado con éxito.']);
     }
@@ -31,6 +33,7 @@ class TipoController extends Controller
 
     public function actualizarTipo(UpdateTipoRequest $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('tipo'), 403, 'No tienes permiso para modificar este catálogo.');
         $id = $request->input('idTipo', $request->input('id_tipo', $request->input('id')));
         $tipo = Tipo::findOrFail($id);
         $tipo->update(['nombre' => trim($request->nombre)]);
@@ -39,6 +42,7 @@ class TipoController extends Controller
 
     public function eliminarTipo(Request $request)
     {
+        abort_unless(Permisos::puedeEditarCatalogo('tipo'), 403, 'No tienes permiso para modificar este catálogo.');
         try {
             $id = $request->input('idTipo', $request->input('id_tipo', $request->input('id')));
             $tipo = Tipo::findOrFail($id);

@@ -212,6 +212,7 @@
     <script>
         window.puedeEditar = @json(\App\Helpers\Permisos::puedeEditar());
         window.esAsistente = @json(\App\Helpers\Permisos::esAsistente());
+        window.permisosCatalogos = @json(\App\Helpers\Permisos::permisosCatalogosActuales());
         window.urlListarTipos = "{{ route('tipo.lista') }}";
         window.urlAgregarTipo = "{{ route('tipo.agregar') }}";
         window.urlObtenerTipo = "{{ route('obtener.tipo') }}";
