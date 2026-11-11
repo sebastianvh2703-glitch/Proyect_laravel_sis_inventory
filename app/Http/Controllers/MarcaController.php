@@ -13,8 +13,13 @@ class MarcaController extends Controller
 {
     public function listarMarcas(Request $request)
     {
-        $marcas = Marca::orderBy('nombre')->get();
-        return response()->json(['listar' => $marcas]);
+        $query = Marca::query()->orderBy('nombre');
+
+        if ($request->boolean('selector')) {
+            $query->where('st_registro', true);
+        }
+
+        return response()->json(['listar' => $query->get()]);
     }
 
     public function guardarMarca(StoreMarcaRequest $request)

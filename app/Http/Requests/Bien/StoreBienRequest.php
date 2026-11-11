@@ -15,12 +15,12 @@ class StoreBienRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idSala' => ['nullable', 'integer', Rule::exists('salas', 'idSala')->where('st_registro', true)],
-            'idGrupo' => ['nullable', 'integer', Rule::exists('grupos', 'idGrupo')->where('st_registro', true)],
-            'idTipo' => ['required', 'integer', Rule::exists('tipos', 'idTipo')->where('st_registro', true)],
-            'idEstado' => ['required', 'integer', Rule::exists('estados', 'idEstado')->where('st_registro', true)],
-            'idMarca' => ['nullable', 'integer', Rule::exists('marcas', 'idMarca')->where('st_registro', true)],
-            'idModelo' => ['nullable', 'integer', Rule::exists('modelos', 'idModelo')->where('st_registro', true)],
+            'idSala' => ['nullable', 'integer', Rule::exists('salas', 'idSala')->where('st_registro', true)->whereNull('deleted_at')],
+            'idGrupo' => ['nullable', 'integer', Rule::exists('grupos', 'idGrupo')->where('st_registro', true)->whereNull('deleted_at')],
+            'idTipo' => ['required', 'integer', Rule::exists('tipos', 'idTipo')->where('st_registro', true)->whereNull('deleted_at')],
+            'idEstado' => ['required', 'integer', Rule::exists('estados', 'idEstado')->where('st_registro', true)->whereNull('deleted_at')],
+            'idMarca' => ['nullable', 'integer', Rule::exists('marcas', 'idMarca')->where('st_registro', true)->whereNull('deleted_at')],
+            'idModelo' => ['nullable', 'integer', Rule::exists('modelos', 'idModelo')->where('st_registro', true)->whereNull('deleted_at')],
             'cbi' => ['nullable', 'string', 'max:20', 'unique:bienes,cbi'],
             'descripcion' => ['required', 'string', 'max:150'],
             'serieMedida' => ['nullable', 'string', 'max:100'],

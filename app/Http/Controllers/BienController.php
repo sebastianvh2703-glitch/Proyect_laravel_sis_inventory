@@ -33,7 +33,7 @@ class BienController extends Controller
         return $rol === 'ADMINISTRADOR';
     }
 
-    private function asegurarAccesoSala(?int $idSala, bool $operacion = false): void
+    private function asegurarAccesoSala(?int $idSala, bool $operacion = false, bool $incluirEliminada = false): void
     {
         $usuario = $this->usuarioAutorizado();
 
@@ -46,7 +46,8 @@ class BienController extends Controller
             return;
         }
 
-        $sala = Sala::query()->findOrFail($idSala);
+        $consultaSala = $incluirEliminada ? Sala::withTrashed() : Sala::query();
+        $sala = $consultaSala->findOrFail($idSala);
 
         $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
@@ -62,31 +63,34 @@ class BienController extends Controller
     private function obtenerBienAutorizado(int $idBien): Bien
     {
         $bien = Bien::query()->findOrFail($idBien);
-        $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null);
+        $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null, false, true);
 
         return $bien;
     }
 
-    private function asegurarGrupoDeSala(?int $idGrupo, ?int $idSala): void
+    private function asegurarGrupoDeSala(?int $idGrupo, ?int $idSala, ?int $idGrupoHistorico = null): void
     {
         if (!$idGrupo) {
             return;
         }
 
-        $grupo = Grupo::query()->where('st_registro', true)->findOrFail($idGrupo);
+        $consultaGrupo = $idGrupoHistorico === $idGrupo ? Grupo::withTrashed() : Grupo::query()->where('st_registro', true);
+        $grupo = $consultaGrupo->findOrFail($idGrupo);
 
         if ((int) ($grupo->idSala ?? 0) !== (int) ($idSala ?? 0)) {
             abort(422, 'El grupo seleccionado no pertenece a la sala indicada.');
         }
     }
 
-    private function asegurarModeloDeMarca(?int $idModelo, ?int $idMarca): void
+    private function asegurarModeloDeMarca(?int $idModelo, ?int $idMarca, ?int $idModeloHistorico = null): void
     {
         if (!$idModelo) {
             return;
         }
 
-        $modelo = Modelo::query()->where('st_registro', true)->findOrFail($idModelo);
+        $modelo = $idModeloHistorico === $idModelo
+            ? Modelo::withTrashed()->findOrFail($idModelo)
+            : Modelo::query()->where('st_registro', true)->findOrFail($idModelo);
 
         if (!$idMarca || (int) $modelo->idMarca !== $idMarca) {
             abort(422, 'El modelo seleccionado no pertenece a la marca indicada.');
@@ -96,11 +100,19 @@ class BienController extends Controller
     public function listarBienes(Request $request)
     {
         $usuario = $this->usuarioAutorizado();
-        $query = Bien::with(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo']);
+        $query = Bien::with([
+            'sala' => fn ($relacion) => $relacion->withTrashed(),
+            'grupo' => fn ($relacion) => $relacion->withTrashed(),
+            'tipo' => fn ($relacion) => $relacion->withTrashed(),
+            'estado' => fn ($relacion) => $relacion->withTrashed(),
+            'marca' => fn ($relacion) => $relacion->withTrashed(),
+            'modelo' => fn ($relacion) => $relacion->withTrashed(),
+        ]);
 
         if (!$this->esAdministradorOCoordinador($usuario)) {
             $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
             $query->whereHas('sala', function ($salaQuery) use ($idsPermitidos) {
+                $salaQuery->withTrashed();
                 $salaQuery->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
             });
         }
@@ -144,7 +156,14 @@ class BienController extends Controller
     public function obtenerBienPorId(Request $request)
     {
         $bien = $this->obtenerBienAutorizado((int) $request->id_bien);
-        $bien->load(['sala', 'grupo', 'tipo', 'estado', 'marca', 'modelo']);
+        $bien->load([
+            'sala' => fn ($relacion) => $relacion->withTrashed(),
+            'grupo' => fn ($relacion) => $relacion->withTrashed(),
+            'tipo' => fn ($relacion) => $relacion->withTrashed(),
+            'estado' => fn ($relacion) => $relacion->withTrashed(),
+            'marca' => fn ($relacion) => $relacion->withTrashed(),
+            'modelo' => fn ($relacion) => $relacion->withTrashed(),
+        ]);
 
         return response()->json(['bien' => $bien]);
     }
@@ -155,13 +174,40 @@ class BienController extends Controller
         $idSala = $request->filled('idSala') ? (int) $request->idSala : null;
         $idGrupo = $request->filled('idGrupo') ? (int) $request->idGrupo : null;
 
-        $idMarca = $request->filled('idMarca') ? (int) $request->idMarca : null;
-        $idModelo = $request->filled('idModelo') ? (int) $request->idModelo : null;
+        $datosEnviados = $request->all();
+        $idMarca = array_key_exists('idMarca', $datosEnviados)
+            ? ($request->filled('idMarca') ? (int) $request->idMarca : null)
+            : ($bien->idMarca !== null ? (int) $bien->idMarca : null);
+        $idModelo = array_key_exists('idModelo', $datosEnviados)
+            ? ($request->filled('idModelo') ? (int) $request->idModelo : null)
+            : ($bien->idModelo !== null ? (int) $bien->idModelo : null);
 
-        $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null, true);
-        $this->asegurarAccesoSala($idSala, true);
-        $this->asegurarGrupoDeSala($idGrupo, $idSala);
-        $this->asegurarModeloDeMarca($idModelo, $idMarca);
+        $idSalaActual = $bien->idSala !== null ? (int) $bien->idSala : null;
+        $idGrupoActual = $bien->idGrupo !== null ? (int) $bien->idGrupo : null;
+        $salaSinCambios = $idSala === $idSalaActual;
+        $grupoSinCambios = $idGrupo === $idGrupoActual;
+
+        $usuario = $this->usuarioAutorizado();
+        if (!$this->esAdministradorOCoordinador($usuario) && $idSalaActual !== null) {
+            $salaActual = Sala::withTrashed()->findOrFail($idSalaActual);
+            if (!in_array((int) $salaActual->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true)) {
+                abort(422, 'No se permiten operaciones sobre bienes de un programa inactivo.');
+            }
+        }
+
+        if ($salaSinCambios && $grupoSinCambios) {
+            $this->asegurarAccesoSala($idSalaActual, false, true);
+        } else {
+            $this->asegurarAccesoSala($idSalaActual, true, false);
+            $this->asegurarAccesoSala($idSala, true);
+        }
+
+        $this->asegurarGrupoDeSala($idGrupo, $idSala, $idGrupoActual);
+        $this->asegurarModeloDeMarca(
+            $idModelo,
+            $idMarca,
+            $bien->idModelo !== null ? (int) $bien->idModelo : null
+        );
 
         $bien->update([
             'idSala' => $idSala,

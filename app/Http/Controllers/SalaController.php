@@ -28,6 +28,13 @@ class SalaController extends Controller
         return $rol === 'ADMINISTRADOR';
     }
 
+    private function asegurarProgramaDestinoAutorizado(int $idPrograma): void
+    {
+        if (!in_array($idPrograma, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+            abort(422, 'No se permiten operaciones en un programa inactivo o no autorizado.');
+        }
+    }
+
     private function asegurarAccesoSala(Sala $sala, bool $operacion = false): void
     {
         $usuario = $this->usuarioAutorizado();
@@ -79,8 +86,8 @@ class SalaController extends Controller
             abort(403, 'Debes asignar la sala a un programa autorizado.');
         }
 
-        if ($request->filled('idProgramaEstudio') && !in_array((int) $request->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
-            abort(422, 'No se permiten operaciones en un programa inactivo o no autorizado.');
+        if ($request->filled('idProgramaEstudio')) {
+            $this->asegurarProgramaDestinoAutorizado((int) $request->idProgramaEstudio);
         }
 
         Sala::create([
@@ -106,11 +113,29 @@ class SalaController extends Controller
     {
         $sala = Sala::query()->where('st_registro', true)->findOrFail($request->id);
         $this->asegurarAccesoSala($sala, true);
-        if (!$request->filled('idProgramaEstudio') && !$this->esAdministrador($this->usuarioAutorizado())) {
+        if ($request->filled('idProgramaEstudio')) {
+            $this->asegurarProgramaDestinoAutorizado((int) $request->idProgramaEstudio);
+        } elseif (!$this->esAdministrador($this->usuarioAutorizado())) {
             abort(403, 'Debes asignar la sala a un programa autorizado.');
         }
+
+        $idProgramaDestino = $request->filled('idProgramaEstudio') ? (int) $request->idProgramaEstudio : null;
+        $idProgramaActual = $sala->idProgramaEstudio !== null ? (int) $sala->idProgramaEstudio : null;
+
+        if ($idProgramaDestino !== $idProgramaActual) {
+            $tieneGrupos = $sala->grupos()->withTrashed()->exists();
+            $tieneBienes = $sala->bienes()->withTrashed()->exists();
+            $tieneInventarios = $sala->inventarios()->withTrashed()->exists();
+
+            if ($tieneGrupos || $tieneBienes || $tieneInventarios) {
+                return response()->json([
+                    'men' => 'No se puede cambiar el programa de esta sala porque tiene grupos, bienes o inventarios relacionados. Para conservar el historial, debe mantenerse en su programa actual.',
+                ], 409);
+            }
+        }
+
         $sala->update([
-            'idProgramaEstudio' => $request->idProgramaEstudio ?: null,
+            'idProgramaEstudio' => $idProgramaDestino,
             'nombre' => trim($request->nombre),
             'ubicacion' => trim($request->ubicacion ?? ''),
             'observacion' => trim($request->observacion ?? ''),

@@ -13,7 +13,13 @@ class EstadoController extends Controller
 {
     public function listarEstados(Request $request)
     {
-        $estados = Estado::orderBy('nombre')->get();
+        $query = Estado::query()->orderBy('nombre');
+
+        if ($request->boolean('selector')) {
+            $query->where('st_registro', true);
+        }
+
+        $estados = $query->get();
         return response()->json(['listar' => $estados]);
     }
 

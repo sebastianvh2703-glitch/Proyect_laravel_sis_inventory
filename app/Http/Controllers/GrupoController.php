@@ -83,6 +83,19 @@ class GrupoController extends Controller
             });
         }
 
+        if ($request->boolean('selector')) {
+            $idsOperativos = Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario);
+            $query->where('grupos.st_registro', true)
+                ->whereHas('sala', function ($q) use ($idsOperativos) {
+                    $q->where('salas.st_registro', true)
+                        ->whereIn('idProgramaEstudio', $idsOperativos ?: [0]);
+                });
+
+            if ($request->filled('id_sala')) {
+                $query->where('grupos.idSala', (int) $request->input('id_sala'));
+            }
+        }
+
         // Los inactivos permanecen visibles, siempre al final de la lista.
         $grupos = $query->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('nombre')

@@ -65,39 +65,164 @@ $(document).ready(function () {
         });
     }
 
-    function llenarSelectSalas() {
-        return $.get(window.urlListarSalas, function (response) {
+    function conservarOpcionActual(selector, relacion, idActual) {
+        const select = $(selector);
+        if (relacion && idActual && !select.find('option').filter(function () {
+            return String(this.value) === String(idActual);
+        }).length) {
+            select.append($('<option>').val(idActual).text(relacion.nombre || 'Relación histórica'));
+        }
+        select.val(idActual || '');
+    }
+
+    let solicitudFormularioActual = 0;
+    let solicitudSalasActual = 0;
+    let solicitudTiposActual = 0;
+    let solicitudEstadosActual = 0;
+    let solicitudMarcasActual = 0;
+    let solicitudGruposActual = 0;
+    let solicitudModelosActual = 0;
+
+    function llenarSelectSalas(salaActual, idSalaActual, formulario = solicitudFormularioActual) {
+        const solicitud = ++solicitudSalasActual;
+
+        return $.get(window.urlListarSalas, { operativas: 1 }).done(function (response) {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudSalasActual) {
+                return;
+            }
+
             poblarSelect('#idSalaBien', response.listar || [], 'idSala', 'nombre', 'Seleccione una sala');
+            conservarOpcionActual('#idSalaBien', salaActual, idSalaActual);
         });
     }
 
-    function llenarSelectGrupos() {
-        return $.get(window.urlListarGrupos, function (response) {
+    function llenarSelectGrupos(idSala, grupoActual, idGrupoActual, formulario = solicitudFormularioActual) {
+        const salaSolicitada = String(idSala || '');
+        const salaSeleccionada = String($('#idSalaBien').val() || '');
+
+        if (formulario !== solicitudFormularioActual || salaSolicitada !== salaSeleccionada) {
+            return $.Deferred().resolve().promise();
+        }
+
+        const solicitud = ++solicitudGruposActual;
+        poblarSelect('#idGrupoBien', [], 'idGrupo', 'nombre', 'Seleccione un grupo');
+
+        if (!salaSolicitada) {
+            return $.Deferred().resolve().promise();
+        }
+
+        const peticion = $.get(window.urlListarGrupos, { selector: 1, id_sala: salaSolicitada });
+        peticion.done(function (response) {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudGruposActual || String($('#idSalaBien').val() || '') !== salaSolicitada) {
+                return;
+            }
+
             poblarSelect('#idGrupoBien', response.listar || [], 'idGrupo', 'nombre', 'Seleccione un grupo');
+            if (String(grupoActual?.idSala || idSala) === String(idSala)) {
+                conservarOpcionActual('#idGrupoBien', grupoActual, idGrupoActual);
+            }
         });
+
+        peticion.fail(function () {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudGruposActual || String($('#idSalaBien').val() || '') !== salaSolicitada) {
+                return;
+            }
+            // La carga ya no cambia el selector; se conserva el comportamiento sin aviso de error.
+        });
+
+        return peticion;
     }
 
-    function llenarSelectTipos() {
-        return $.get(window.urlListarTipos, function (response) {
+    function llenarSelectTipos(tipoActual, idTipoActual, formulario = solicitudFormularioActual) {
+        const solicitud = ++solicitudTiposActual;
+
+        return $.get(window.urlListarTipos, { selector: 1 }).done(function (response) {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudTiposActual) {
+                return;
+            }
+
             poblarSelect('#idTipoBien', response.listar || [], 'idTipo', 'nombre', 'Seleccione un tipo');
+            conservarOpcionActual('#idTipoBien', tipoActual, idTipoActual);
         });
     }
 
-    function llenarSelectEstados() {
-        return $.get(window.urlListarEstados, function (response) {
+    function llenarSelectEstados(estadoActual, idEstadoActual, formulario = solicitudFormularioActual) {
+        const solicitud = ++solicitudEstadosActual;
+
+        return $.get(window.urlListarEstados, { selector: 1 }).done(function (response) {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudEstadosActual) {
+                return;
+            }
+
             poblarSelect('#idEstadoBien', response.listar || [], 'idEstado', 'nombre', 'Seleccione un estado');
+            conservarOpcionActual('#idEstadoBien', estadoActual, idEstadoActual);
         });
     }
 
-    function llenarSelectMarcas() {
-        return $.get(window.urlListarMarcas, function (response) {
+    function llenarSelectMarcas(marcaActual, idMarcaActual, formulario = solicitudFormularioActual) {
+        const solicitud = ++solicitudMarcasActual;
+
+        return $.get(window.urlListarMarcas, { selector: 1 }).done(function (response) {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudMarcasActual) {
+                return;
+            }
+
             poblarSelect('#idMarcaBien', response.listar || [], 'idMarca', 'nombre', 'Seleccione una marca');
+            conservarOpcionActual('#idMarcaBien', marcaActual, idMarcaActual);
         });
     }
 
-    function llenarSelectModelos() {
-        return $.get(window.urlListarModelos, function (response) {
+    function llenarSelectModelos(idMarca, modeloActual, idModeloActual, idMarcaActual, formulario = solicitudFormularioActual) {
+        const marcaSolicitada = String(idMarca || '');
+        const marcaSeleccionada = String($('#idMarcaBien').val() || '');
+
+        if (formulario !== solicitudFormularioActual || marcaSolicitada !== marcaSeleccionada) {
+            return $.Deferred().resolve().promise();
+        }
+
+        const solicitud = ++solicitudModelosActual;
+        poblarSelect('#idModeloBien', [], 'idModelo', 'nombre', 'Seleccione un modelo');
+
+        if (!marcaSolicitada) {
+            return $.Deferred().resolve().promise();
+        }
+
+        const peticion = $.get(window.urlListarModelos, { selector: 1, id_marca: marcaSolicitada });
+        peticion.done(function (response) {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudModelosActual || String($('#idMarcaBien').val() || '') !== marcaSolicitada) {
+                return;
+            }
+
             poblarSelect('#idModeloBien', response.listar || [], 'idModelo', 'nombre', 'Seleccione un modelo');
+            if (String(idMarca) === String(idMarcaActual)) {
+                conservarOpcionActual('#idModeloBien', modeloActual, idModeloActual);
+            }
+        });
+
+        peticion.fail(function () {
+            if (formulario !== solicitudFormularioActual || solicitud !== solicitudModelosActual || String($('#idMarcaBien').val() || '') !== marcaSolicitada) {
+                return;
+            }
+            // La carga ya no cambia el selector; se conserva el comportamiento sin aviso de error.
+        });
+
+        return peticion;
+    }
+
+    function cargarOpcionesBase() {
+        const formulario = ++solicitudFormularioActual;
+
+        return $.when(
+            llenarSelectSalas(null, null, formulario),
+            llenarSelectTipos(null, null, formulario),
+            llenarSelectEstados(null, null, formulario),
+            llenarSelectMarcas(null, null, formulario)
+        ).then(function () {
+            if (formulario !== solicitudFormularioActual) {
+                return;
+            }
+
+            return $.when(llenarSelectGrupos('', null, null, formulario), llenarSelectModelos('', null, null, null, formulario));
         });
     }
 
@@ -122,9 +247,32 @@ $(document).ready(function () {
         $('#btnGuardarBien').text('Guardar');
     }
 
+    let envioEnCurso = false;
+
+    $('#idSalaBien').on('change', function () {
+        solicitudSalasActual++;
+        llenarSelectGrupos($(this).val(), null, null);
+    });
+
+    $('#idMarcaBien').on('change', function () {
+        solicitudMarcasActual++;
+        llenarSelectModelos($(this).val(), null, null, null);
+    });
+
+    $('#idTipoBien').on('change', function () { solicitudTiposActual++; });
+    $('#idEstadoBien').on('change', function () { solicitudEstadosActual++; });
+
+    $('#agregarBien').on('show.bs.modal', function () {
+        if (!$('#idBien').val()) {
+            cargarOpcionesBase();
+        }
+    });
+
     $('#frmBien').on('submit', function (e) {
         if (!puedeEditar) { e.preventDefault(); return; }
         e.preventDefault();
+        if (envioEnCurso) return;
+
         const id = $('#idBien').val();
         const idSala = $('#idSalaBien').val() || null;
         const idGrupo = $('#idGrupoBien').val() || null;
@@ -168,6 +316,9 @@ $(document).ready(function () {
         const url = id ? window.urlEditar : window.urlAgregar;
         if (id) payload.id = id;
 
+        envioEnCurso = true;
+        $('#btnGuardarBien').prop('disabled', true).text('Guardando...');
+
         $.ajax({
             type: 'POST',
             url,
@@ -181,6 +332,12 @@ $(document).ready(function () {
             error: function (xhr) {
                 const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || 'No se pudo guardar el bien.');
                 mostrarNotyf('error', mensaje);
+            },
+            complete: function () {
+                envioEnCurso = false;
+                $('#btnGuardarBien')
+                    .prop('disabled', false)
+                    .text($('#idBien').val() ? 'Actualizar' : 'Guardar');
             }
         });
     });
@@ -207,21 +364,32 @@ $(document).ready(function () {
     $('#dtBien tbody').on('click', '.btnEditar', function () {
         if (!puedeEditar) return;
         const id = $(this).data('id');
+        const formulario = ++solicitudFormularioActual;
         $.get(window.urlObtenerId, { id_bien: id }, function (response) {
+            if (formulario !== solicitudFormularioActual) return;
+
             const bien = response.bien;
             $('#idBien').val(bien.idBien);
-            $('#idSalaBien').val(bien.idSala || '');
-            $('#idGrupoBien').val(bien.idGrupo || '');
-            $('#idTipoBien').val(bien.idTipo || '');
-            $('#idEstadoBien').val(bien.idEstado || '');
-            $('#idMarcaBien').val(bien.idMarca || '');
-            $('#idModeloBien').val(bien.idModelo || '');
             $('#cbiBien').val(bien.cbi || '');
             $('#descripcionBien').val(bien.descripcion || '');
             $('#serieMedidaBien').val(bien.serieMedida || '');
             $('#otrasEspecificacionesBien').val(bien.otrasEspecificaciones || '');
             $('#btnGuardarBien').text('Actualizar');
-            modalBien.show();
+            $.when(
+                llenarSelectSalas(bien.sala, bien.idSala, formulario),
+                llenarSelectTipos(bien.tipo, bien.idTipo, formulario),
+                llenarSelectEstados(bien.estado, bien.idEstado, formulario),
+                llenarSelectMarcas(bien.marca, bien.idMarca, formulario)
+            ).then(function () {
+                if (formulario !== solicitudFormularioActual) return;
+
+                return $.when(
+                    llenarSelectGrupos(bien.idSala, bien.grupo, bien.idGrupo, formulario),
+                    llenarSelectModelos(bien.idMarca, bien.modelo, bien.idModelo, bien.idMarca, formulario)
+                ).then(function () {
+                    if (formulario === solicitudFormularioActual) modalBien.show();
+                });
+            });
         });
     });
 
@@ -246,13 +414,9 @@ $(document).ready(function () {
         });
     });
 
-    $('#agregarBien').on('hidden.bs.modal', limpiarFormulario);
-    $.when(
-        llenarSelectSalas(),
-        llenarSelectGrupos(),
-        llenarSelectTipos(),
-        llenarSelectEstados(),
-        llenarSelectMarcas(),
-        llenarSelectModelos()
-    ).then(listarBienes);
+    $('#agregarBien').on('hidden.bs.modal', function () {
+        limpiarFormulario();
+        cargarOpcionesBase();
+    });
+    $.when(cargarOpcionesBase()).then(listarBienes);
 });

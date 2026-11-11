@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Bien;
 
+use App\Models\Bien;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,17 +16,61 @@ class UpdateBienRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idSala' => ['nullable', 'integer', Rule::exists('salas', 'idSala')->where('st_registro', true)],
-            'idGrupo' => ['nullable', 'integer', Rule::exists('grupos', 'idGrupo')->where('st_registro', true)],
-            'idTipo' => ['required', 'integer', Rule::exists('tipos', 'idTipo')->where('st_registro', true)],
-            'idEstado' => ['required', 'integer', Rule::exists('estados', 'idEstado')->where('st_registro', true)],
-            'idMarca' => ['nullable', 'integer', Rule::exists('marcas', 'idMarca')->where('st_registro', true)],
-            'idModelo' => ['nullable', 'integer', Rule::exists('modelos', 'idModelo')->where('st_registro', true)],
+            'idSala' => $this->reglasRelacionSalaGrupo('idSala', 'salas', 'idSala'),
+            'idGrupo' => $this->reglasRelacionSalaGrupo('idGrupo', 'grupos', 'idGrupo'),
+            'idTipo' => $this->reglasCatalogo('idTipo', 'tipos', 'idTipo'),
+            'idEstado' => $this->reglasCatalogo('idEstado', 'estados', 'idEstado'),
+            'idMarca' => $this->reglasCatalogo('idMarca', 'marcas', 'idMarca', false),
+            'idModelo' => $this->reglasCatalogo('idModelo', 'modelos', 'idModelo', false),
             'cbi' => ['nullable', 'string', 'max:20', Rule::unique('bienes', 'cbi')->ignore($this->input('id'), 'idBien')],
             'descripcion' => ['required', 'string', 'max:150'],
             'serieMedida' => ['nullable', 'string', 'max:100'],
             'otrasEspecificaciones' => ['nullable', 'string', 'max:250'],
         ];
+    }
+
+    private function reglasCatalogo(string $campo, string $tabla, string $columna, bool $obligatorio = true): array
+    {
+        $reglas = $obligatorio
+            ? ['required', 'integer']
+            : ['sometimes', 'nullable', 'integer'];
+
+        $bien = Bien::query()->find((int) $this->input('id'));
+        $valorEnviado = $this->input($campo);
+        $relacionSinCambios = $bien
+            && $valorEnviado !== null
+            && $valorEnviado !== ''
+            && (int) $valorEnviado === (int) $bien->{$campo};
+
+        $existe = Rule::exists($tabla, $columna);
+
+        if (!$relacionSinCambios) {
+            $existe->where('st_registro', true)->whereNull('deleted_at');
+        }
+
+        $reglas[] = $existe;
+
+        return $reglas;
+    }
+
+    private function reglasRelacionSalaGrupo(string $campo, string $tabla, string $columna): array
+    {
+        $reglas = ['nullable', 'integer'];
+        $bien = Bien::query()->find((int) $this->input('id'));
+        $valorEnviado = $this->input($campo);
+        $relacionSinCambios = $bien
+            && (($valorEnviado === null || $valorEnviado === '')
+                ? $bien->{$campo} === null
+                : (int) $valorEnviado === (int) $bien->{$campo});
+        $existe = Rule::exists($tabla, $columna);
+
+        if (!$relacionSinCambios) {
+            $existe->where('st_registro', true)->whereNull('deleted_at');
+        }
+
+        $reglas[] = $existe;
+
+        return $reglas;
     }
 
     public function messages(): array

@@ -13,7 +13,20 @@ class ModeloController extends Controller
 {
     public function listarModelos(Request $request)
     {
-        $modelos = Modelo::with('marca')->orderBy('nombre')->get();
+        $query = Modelo::with('marca')->orderBy('nombre');
+
+        if ($request->boolean('selector')) {
+            $query->where('modelos.st_registro', true)
+                ->whereHas('marca', function ($marcaQuery) {
+                    $marcaQuery->where('st_registro', true);
+                });
+
+            if ($request->filled('id_marca')) {
+                $query->where('idMarca', (int) $request->input('id_marca'));
+            }
+        }
+
+        $modelos = $query->get();
         return response()->json(['listar' => $modelos]);
     }
 

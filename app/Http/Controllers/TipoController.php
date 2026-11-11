@@ -13,7 +13,13 @@ class TipoController extends Controller
 {
     public function listarTipos(Request $request)
     {
-        $tipos = Tipo::orderBy('nombre')->get();
+        $query = Tipo::query()->orderBy('nombre');
+
+        if ($request->boolean('selector')) {
+            $query->where('st_registro', true);
+        }
+
+        $tipos = $query->get();
         return response()->json(['listar' => $tipos]);
     }
 

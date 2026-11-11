@@ -64,7 +64,7 @@ $(document).ready(function () {
     });
 
     function llenarSelectSalas() {
-        return $.get(window.urlListarSalas, function (response) {
+        return $.get(window.urlListarSalas, { operativas: 1 }, function (response) {
             const select = $('#idSalaGrupo');
             select.empty().append('<option value="">Seleccione una sala</option>');
             (response.listar || []).forEach(function (sala) {
@@ -137,7 +137,7 @@ $(document).ready(function () {
             $('#detalleGrupoBienes').empty();
 
             if (!bienes.length) {
-                $('#detalleGrupoBienes').append('<tr><td colspan="5" class="text-muted text-center">Sin bienes registrados</td></tr>');
+                $('#detalleGrupoBienes').append('<tr><td colspan="6" class="text-muted text-center">Sin bienes registrados</td></tr>');
             } else {
                 bienes.forEach(function (bien) {
                     const descripcion = bien.descripcion || 'Sin descripción';

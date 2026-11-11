@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bien;
 use App\Models\Detalle_Inventario;
 use App\Models\Inventario;
+use App\Models\Sala;
 use App\Models\Usuario;
 use App\Helpers\Permisos;
 use Illuminate\Http\Request;
@@ -50,6 +51,15 @@ class Detalle_InventarioController extends Controller
         }
     }
 
+    private function asegurarSalaDelPrograma(Inventario $inventario): void
+    {
+        $sala = Sala::query()->findOrFail((int) $inventario->idSala);
+
+        if ((int) ($sala->idProgramaEstudio ?? 0) !== (int) $inventario->idProgramaEstudio) {
+            abort(422, 'La sala seleccionada no pertenece al programa indicado.');
+        }
+    }
+
     public function listarDetallesInventario(Request $request)
     {
         $idInventario = $request->input('id_inventario', $request->input('idInventario'));
@@ -78,6 +88,7 @@ class Detalle_InventarioController extends Controller
                 ->lockForUpdate()
                 ->findOrFail((int) $request->idInventario);
             $this->asegurarAccesoInventario($inventario);
+            $this->asegurarSalaDelPrograma($inventario);
 
             if ($inventario->st_inventario !== 'ABIERTO') {
                 return response()->json(['message' => 'Solo se pueden agregar bienes a inventarios abiertos.'], 422);
