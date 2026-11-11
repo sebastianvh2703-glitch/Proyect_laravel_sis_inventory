@@ -99,9 +99,9 @@ class ProgramaEstudioController extends Controller
             'nombre' => trim($request->nombre),
             'descripcion' => trim($request->descripcion ?? ''),
             'observacion' => trim($request->observacion ?? ''),
-            'idCoordinadorArea' => $request->idCoordinadorArea,
-            'idAsistenteAreaT1' => $request->idAsistenteAreaT1,
-            'idAsistenteAreaT2' => $request->idAsistenteAreaT2,
+            'idCoordinadorArea' => $request->exists('idCoordinadorArea') ? $request->input('idCoordinadorArea') : $programa->idCoordinadorArea,
+            'idAsistenteAreaT1' => $request->exists('idAsistenteAreaT1') ? $request->input('idAsistenteAreaT1') : $programa->idAsistenteAreaT1,
+            'idAsistenteAreaT2' => $request->exists('idAsistenteAreaT2') ? $request->input('idAsistenteAreaT2') : $programa->idAsistenteAreaT2,
         ]);
 
         return response()->json(['men' => 'Programa de estudio actualizado con éxito.']);

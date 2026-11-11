@@ -3,9 +3,13 @@
 namespace App\Http\Requests\ProgramaEstudio;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+use App\Models\Programa_Estudio;
 
 class UpdateProgramaEstudioRequest extends FormRequest
 {
+    use ValidaResponsablesPrograma;
+
     public function authorize(): bool
     {
         return true;
@@ -22,6 +26,14 @@ class UpdateProgramaEstudioRequest extends FormRequest
             'idAsistenteAreaT1' => ['nullable', 'integer', 'exists:personales,idPersonal'],
             'idAsistenteAreaT2' => ['nullable', 'integer', 'exists:personales,idPersonal'],
         ];
+    }
+
+    protected function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $programa = Programa_Estudio::find((int) $this->input('id'));
+            $this->validarResponsablesPrograma($validator, $programa);
+        });
     }
 
     public function messages(): array

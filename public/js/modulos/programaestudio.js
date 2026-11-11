@@ -70,20 +70,32 @@ $(document).ready(function () {
         });
     }
 
-    function llenarSelectPersonales() {
-        return $.get(window.urlListarPersonales, function (response) {
-            const personales = response.listar || [];
-            const selects = ['#idCoordinadorArea', '#idAsistenteAreaT1', '#idAsistenteAreaT2'];
-
-            selects.forEach(function (selector) {
-                const select = $(selector);
-                select.empty().append('<option value="">Seleccione</option>');
-                personales.forEach(function (persona) {
-                    const nombreCompleto = `${persona.apellido || ''} ${persona.nombre || ''}`.trim();
-                    select.append(`<option value="${persona.idPersonal}">${nombreCompleto || 'Sin nombre'}</option>`);
-                });
+    function llenarSelectPersonales(tipo, selector) {
+        return $.get(window.urlListarPersonales, { tipo_responsable: tipo }, function (response) {
+            const select = $(selector);
+            select.empty().append('<option value="">Sin asignar</option>');
+            (response.listar || []).forEach(function (persona) {
+                const nombreCompleto = `${persona.apellido || ''} ${persona.nombre || ''}`.trim();
+                select.append(new Option(nombreCompleto || 'Sin nombre', persona.idPersonal));
             });
         });
+    }
+
+    function conservarResponsableHistorico(selector, persona, valor) {
+        if (!valor) return;
+
+        const select = $(selector);
+        if (select.find(`option[value="${valor}"]`).length) {
+            select.val(String(valor));
+            return;
+        }
+
+        if (!persona) return;
+        const nombre = `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || `Personal #${valor}`;
+        const option = new Option(`${nombre} (histórico no elegible)`, valor, true, true);
+        option.disabled = true;
+        option.className = 'text-muted';
+        select.append(option).val(String(valor));
     }
 
     function listarProgramasEstudio() {
@@ -104,6 +116,12 @@ $(document).ready(function () {
         $('#btnGuardarProgramaEstudio').text('Guardar');
     }
 
+    function valorSelect(selector) {
+        const select = $(selector);
+        const opcion = select.find('option:selected');
+        return opcion.attr('value') || select.val() || null;
+    }
+
     $('#frmProgramaEstudio').on('submit', function (e) {
         if (!puedeEditar) {
             mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
@@ -116,9 +134,9 @@ $(document).ready(function () {
         const nombre = $('#nombreProgramaEstudio').val().trim();
         const descripcion = $('#descripcionProgramaEstudio').val().trim();
         const observacion = $('#observacionProgramaEstudio').val().trim();
-        const idCoordinadorArea = $('#idCoordinadorArea').val() || null;
-        const idAsistenteAreaT1 = $('#idAsistenteAreaT1').val() || null;
-        const idAsistenteAreaT2 = $('#idAsistenteAreaT2').val() || null;
+        const idCoordinadorArea = valorSelect('#idCoordinadorArea');
+        const idAsistenteAreaT1 = valorSelect('#idAsistenteAreaT1');
+        const idAsistenteAreaT2 = valorSelect('#idAsistenteAreaT2');
 
         if (!idInstitucion) {
             mostrarNotyf('warning', 'Debe seleccionar una institución.');
@@ -173,9 +191,9 @@ $(document).ready(function () {
             $('#nombreProgramaEstudio').val(programa.nombre);
             $('#descripcionProgramaEstudio').val(programa.descripcion || '');
             $('#observacionProgramaEstudio').val(programa.observacion || '');
-            $('#idCoordinadorArea').val(programa.idCoordinadorArea || '');
-            $('#idAsistenteAreaT1').val(programa.idAsistenteAreaT1 || '');
-            $('#idAsistenteAreaT2').val(programa.idAsistenteAreaT2 || '');
+            conservarResponsableHistorico('#idCoordinadorArea', programa.coordinador_area || programa.coordinadorArea, programa.idCoordinadorArea);
+            conservarResponsableHistorico('#idAsistenteAreaT1', programa.asistente_area_t1 || programa.asistenteAreaT1, programa.idAsistenteAreaT1);
+            conservarResponsableHistorico('#idAsistenteAreaT2', programa.asistente_area_t2 || programa.asistenteAreaT2, programa.idAsistenteAreaT2);
             $('#btnGuardarProgramaEstudio').text('Actualizar');
             modalProgramaEstudio.show();
         });
@@ -209,5 +227,10 @@ $(document).ready(function () {
 
     $('#agregarProgramaEstudio').on('hidden.bs.modal', limpiarFormulario);
 
-    $.when(llenarSelectInstituciones(), llenarSelectPersonales()).then(listarProgramasEstudio);
+    $.when(
+        llenarSelectInstituciones(),
+        llenarSelectPersonales('coordinador', '#idCoordinadorArea'),
+        llenarSelectPersonales('asistente', '#idAsistenteAreaT1'),
+        llenarSelectPersonales('asistente', '#idAsistenteAreaT2')
+    ).then(listarProgramasEstudio);
 });

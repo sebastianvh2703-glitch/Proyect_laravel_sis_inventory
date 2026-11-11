@@ -3,9 +3,12 @@
 namespace App\Http\Requests\ProgramaEstudio;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class StoreProgramaEstudioRequest extends FormRequest
 {
+    use ValidaResponsablesPrograma;
+
     public function authorize(): bool
     {
         return true;
@@ -22,6 +25,11 @@ class StoreProgramaEstudioRequest extends FormRequest
             'idAsistenteAreaT1' => ['nullable', 'integer', 'exists:personales,idPersonal'],
             'idAsistenteAreaT2' => ['nullable', 'integer', 'exists:personales,idPersonal'],
         ];
+    }
+
+    protected function withValidator(Validator $validator): void
+    {
+        $validator->after(fn (Validator $validator) => $this->validarResponsablesPrograma($validator));
     }
 
     public function messages(): array

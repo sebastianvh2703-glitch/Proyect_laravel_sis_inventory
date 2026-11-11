@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Personal\StorePersonalRequest;
 use App\Http\Requests\Personal\UpdatePersonalRequest;
 use App\Models\Personal;
+use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,26 @@ class PersonalController extends Controller
 
         if ($request->boolean('solo_activos')) {
             $consulta->where('st_registro', true);
+        }
+
+        if ($request->filled('tipo_responsable')) {
+            $rolEsperado = match ($request->input('tipo_responsable')) {
+                'coordinador' => 'COORDINADOR',
+                'asistente' => 'ASISTENTE',
+                default => [],
+            };
+
+            $idsRoles = $rolEsperado === [] ? [] : Rol::query()
+                ->where('st_registro', true)
+                ->get(['idRol', 'nombreRol'])
+                ->filter(fn (Rol $rol) => Usuario::normalizarRol($rol->nombreRol) === $rolEsperado)
+                ->pluck('idRol');
+
+            $consulta->where('st_registro', true)
+                ->whereHas('usuario', function ($query) use ($idsRoles) {
+                    $query->where('st_registro', true)
+                        ->whereIn('idRol', $idsRoles);
+                });
         }
 
         return response()->json(['listar' => $consulta->get()]);
