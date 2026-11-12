@@ -960,11 +960,15 @@ class BienSecurityIntegrityTest extends TestCase
                 'descripcion' => 'Snapshot ' . $estadoInventario,
                 'nombreTipo' => 'Tipo al inventariar',
                 'nombreEstado' => 'Bueno al inventariar',
+                'codigoPatrimonial' => 'PATRIMONIAL-SNAPSHOT-' . $indice,
+                'color' => 'COLOR-SNAPSHOT-' . $indice,
             ]);
             $inventarios[] = $inventario;
         }
         $bien->update([
             'cbi' => 'CBI-ACTUAL',
+            'codigoPatrimonial' => 'PATRIMONIAL-ACTUAL',
+            'color' => 'COLOR-ACTUAL',
             'descripcion' => 'Descripción actual del bien',
             'idEstado' => Estado::create(['nombre' => 'Malo actual'])->idEstado,
         ]);
@@ -973,7 +977,24 @@ class BienSecurityIntegrityTest extends TestCase
         $this->get('/reporte/imprimir?id_inventario=' . $inventarios[0]->idInventario)
             ->assertOk()
             ->assertSee('Snapshot CERRADO')
+            ->assertSee('PATRIMONIAL-SNAPSHOT-0')
+            ->assertSee('COLOR-SNAPSHOT-0')
+            ->assertDontSee('PATRIMONIAL-ACTUAL')
+            ->assertDontSee('COLOR-ACTUAL')
             ->assertDontSee('Descripción actual del bien');
+
+        $excel = $this->get('/reporte/excel?id_inventario=' . $inventarios[0]->idInventario)->assertOk();
+        $archivo = tempnam(sys_get_temp_dir(), 'inventario_snapshot_excel_');
+        file_put_contents($archivo, $excel->getContent());
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($archivo) === true);
+        $strings = $zip->getFromName('xl/sharedStrings.xml');
+        $zip->close();
+        unlink($archivo);
+        $this->assertStringContainsString('PATRIMONIAL-SNAPSHOT-0', (string) $strings);
+        $this->assertStringContainsString('COLOR-SNAPSHOT-0', (string) $strings);
+        $this->assertStringNotContainsString('PATRIMONIAL-ACTUAL', (string) $strings);
+        $this->assertStringNotContainsString('COLOR-ACTUAL', (string) $strings);
 
         foreach ($inventarios as $indice => $inventario) {
             $response = $this->getJson('/detalleinventario/listar?id_inventario=' . $inventario->idInventario)
@@ -985,6 +1006,75 @@ class BienSecurityIntegrityTest extends TestCase
 
             $this->assertSame('Descripción actual del bien', $response->json('listar.0.bien.descripcion'));
         }
+    }
+
+    public function test_usuario_autorizado_puede_consultar_actualizar_y_eliminar_detalle_por_id(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'DETALLE-ID-AUTORIZADO']);
+        $inventario = $this->crearInventario($this->programa, $this->sala, 'ABIERTO');
+        $detalle = $this->crearDetalleSnapshot($inventario, $bien, ['nroDRELM' => 'DRELM-ORIGINAL']);
+        $this->autenticar('Coordinador de Area', [$this->programa->idProgramaEstudio]);
+
+        $this->getJson('/detalleinventario/obtener?id_detalle_inventario=' . $detalle->idInventarioDetalle)
+            ->assertOk()
+            ->assertJsonPath('detalle.idInventarioDetalle', $detalle->idInventarioDetalle);
+        $this->postJson('/detalleinventario/editar', [
+            'id' => $detalle->idInventarioDetalle,
+            'nroDRELM' => 'DRELM-ACTUALIZADO',
+        ])->assertOk();
+        $this->postJson('/detalleinventario/eliminar', [
+            'id_detalle_inventario' => $detalle->idInventarioDetalle,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventarioDetalle' => $detalle->idInventarioDetalle,
+            'nroDRELM' => 'DRELM-ACTUALIZADO',
+            'st_registro' => false,
+        ]);
+    }
+
+    public function test_ids_ajenos_e_inexistentes_responden_404_sin_modificar_detalles(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'DETALLE-ID-AJENO']);
+        $inventario = $this->crearInventario($this->programa, $this->sala, 'ABIERTO');
+        $detalle = $this->crearDetalleSnapshot($inventario, $bien, ['nroDRELM' => 'DRELM-ORIGINAL']);
+        $this->autenticar('Coordinador de Area', [$this->otroPrograma->idProgramaEstudio]);
+
+        $this->getJson('/detalleinventario/obtener?id_detalle_inventario=' . $detalle->idInventarioDetalle)->assertNotFound();
+        $this->postJson('/detalleinventario/editar', [
+            'id' => $detalle->idInventarioDetalle,
+            'nroDRELM' => 'DRELM-AJENO',
+        ])->assertNotFound();
+        $this->postJson('/detalleinventario/eliminar', [
+            'id_detalle_inventario' => $detalle->idInventarioDetalle,
+        ])->assertNotFound();
+
+        $this->getJson('/detalleinventario/obtener?id_detalle_inventario=999999')->assertNotFound();
+        $this->postJson('/detalleinventario/editar', ['id' => 999999])->assertNotFound();
+        $this->postJson('/detalleinventario/eliminar', ['id_detalle_inventario' => 999999])->assertNotFound();
+
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventarioDetalle' => $detalle->idInventarioDetalle,
+            'nroDRELM' => 'DRELM-ORIGINAL',
+            'st_registro' => true,
+        ]);
+    }
+
+    public function test_consulta_sigue_sin_permisos_para_obtener_actualizar_o_eliminar_detalles(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'DETALLE-ID-CONSULTA']);
+        $inventario = $this->crearInventario($this->programa, $this->sala, 'ABIERTO');
+        $detalle = $this->crearDetalleSnapshot($inventario, $bien, ['nroDRELM' => 'DRELM-ORIGINAL']);
+        $this->autenticar('Consulta', [$this->programa->idProgramaEstudio]);
+
+        $this->getJson('/detalleinventario/obtener?id_detalle_inventario=' . $detalle->idInventarioDetalle)->assertForbidden();
+        $this->postJson('/detalleinventario/editar', [
+            'id' => $detalle->idInventarioDetalle,
+            'nroDRELM' => 'DRELM-CONSULTA',
+        ])->assertForbidden();
+        $this->postJson('/detalleinventario/eliminar', [
+            'id_detalle_inventario' => $detalle->idInventarioDetalle,
+        ])->assertForbidden();
     }
 
     public function test_agregar_detalle_rechaza_inventario_con_programa_distinto_al_de_sala_y_bien(): void

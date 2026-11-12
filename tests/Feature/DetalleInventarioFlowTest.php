@@ -172,6 +172,8 @@ class DetalleInventarioFlowTest extends TestCase
             'idMarca' => $marca->idMarca,
             'idModelo' => $modelo->idModelo,
             'cbi' => 'CBI-001',
+            'codigoPatrimonial' => 'PAT-SNAPSHOT-001',
+            'color' => 'NEGRO-SNAPSHOT',
             'descripcion' => 'Monitor principal',
             'serieMedida' => 'LED-21',
             'otrasEspecificaciones' => 'Pantalla 21',
@@ -217,6 +219,17 @@ class DetalleInventarioFlowTest extends TestCase
             'idInventario' => $inventario->idInventario,
             'idBien' => $bien1->idBien,
             'cbi' => 'CBI-001',
+            'codigoPatrimonial' => 'PAT-SNAPSHOT-001',
+            'color' => 'NEGRO-SNAPSHOT',
+        ]);
+
+        $bien1->update(['codigoPatrimonial' => 'PAT-ACTUALIZADO', 'color' => 'BLANCO-ACTUALIZADO']);
+
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'idBien' => $bien1->idBien,
+            'codigoPatrimonial' => 'PAT-SNAPSHOT-001',
+            'color' => 'NEGRO-SNAPSHOT',
         ]);
 
         $this->assertDatabaseHas('detalle_inventarios', [
@@ -529,6 +542,8 @@ class DetalleInventarioFlowTest extends TestCase
             'idMarca' => $marca->idMarca,
             'idModelo' => $modelo->idModelo,
             'cbi' => 'CBI-001',
+            'codigoPatrimonial' => 'PAT-MANUAL-001',
+            'color' => 'GRIS-MANUAL',
             'descripcion' => 'Laptop de prueba',
             'serieMedida' => 'SN-123',
             'otrasEspecificaciones' => '16GB RAM',
@@ -563,6 +578,30 @@ class DetalleInventarioFlowTest extends TestCase
             'idBien' => $bien->idBien,
             'descripcion' => 'Laptop de prueba',
             'nombreTipo' => 'Computo',
+            'codigoPatrimonial' => 'PAT-MANUAL-001',
+            'color' => 'GRIS-MANUAL',
+        ]);
+
+        $detalle = \App\Models\Detalle_Inventario::where('idInventario', $inventario->idInventario)
+            ->where('idBien', $bien->idBien)
+            ->firstOrFail();
+
+        $bien->update(['codigoPatrimonial' => 'PAT-MANUAL-ACTUALIZADO', 'color' => 'ROJO-ACTUALIZADO']);
+
+        $this->withAuthenticatedSession(['usuario' => 'admin'])
+            ->postJson('/detalleinventario/editar', [
+                'id' => $detalle->idInventarioDetalle,
+                'nroDRELM' => 'DRELM-001',
+                'otrasEspecificaciones' => 'Especificaciones actualizadas',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventarioDetalle' => $detalle->idInventarioDetalle,
+            'codigoPatrimonial' => 'PAT-MANUAL-001',
+            'color' => 'GRIS-MANUAL',
+            'nroDRELM' => 'DRELM-001',
+            'otrasEspecificaciones' => 'Especificaciones actualizadas',
         ]);
     }
 }

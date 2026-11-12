@@ -23,6 +23,8 @@
                         <th>Tipo</th>
                         <th>Estado</th>
                         <th>CBI</th>
+                        <th>Código patrimonial</th>
+                        <th>Color</th>
                         <th>Descripción</th>
                         <th class="text-center">Estado</th>
                         <th class="text-center">Acciones</th>
@@ -47,6 +49,7 @@
         window.urlObtenerId = "{{ route('obtener.bien') }}";
         window.urlEditar = "{{ route('bien.editar') }}";
         window.urlEliminar = "{{ route('bien.eliminar') }}";
+        window.urlAgregarReferenciaHistorica = "{{ route('bien.referencia-historica.agregar') }}";
         window.urlListarSalas = "{{ route('sala.lista') }}";
         window.urlListarGrupos = "{{ route('grupo.lista') }}";
         window.urlListarTipos = "{{ route('tipo.lista') }}";

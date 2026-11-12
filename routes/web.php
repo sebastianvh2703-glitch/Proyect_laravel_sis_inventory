@@ -67,6 +67,7 @@ Route::middleware('sesion')->group(function () {
         Route::get('bien/obtener', 'obtenerBienPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.bien');
         Route::post('bien/editar', 'actualizarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('bien.editar');
         Route::post('bien/eliminar', 'eliminarBien')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('bien.eliminar');
+        Route::post('bien/referencia-historica/agregar', 'guardarReferenciaHistorica')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('bien.referencia-historica.agregar');
         Route::get('modulo/bienes', function () {
             return view('paginas.Mbien');
         })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('bien.index');
@@ -74,6 +75,7 @@ Route::middleware('sesion')->group(function () {
 
     Route::controller(InventarioController::class)->group(function () {
         Route::get('inventario/listar', 'listarInventarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.lista');
+        Route::post('inventario/preferencia-anulados', 'guardarPreferenciaAnulados')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.preferencia-anulados');
         Route::get('inventario/personal', 'listarPersonalInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.personal');
         Route::post('inventario/agregar', 'guardarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('inventario.agregar');
         Route::get('inventario/obtener', 'obtenerInventarioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.inventario');

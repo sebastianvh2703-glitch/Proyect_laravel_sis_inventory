@@ -24,7 +24,12 @@ class Inventario extends Model
         'idCoordinadorArea',
         'idAsistenteAreaT1',
         'idAsistenteAreaT2',
+        'nombreCoordinadorArea',
+        'nombreAsistenteAreaT1',
+        'nombreAsistenteAreaT2',
         'fechaEntrega',
+        'fechaCierre',
+        'fechaAnulacion',
         'observacion',
         'motivo_anulacion',
         'st_inventario',
@@ -40,6 +45,8 @@ class Inventario extends Model
 
     protected $casts = [
         'fechaEntrega' => 'date',
+        'fechaCierre' => 'datetime',
+        'fechaAnulacion' => 'datetime',
     ];
 
     public function programaEstudio()

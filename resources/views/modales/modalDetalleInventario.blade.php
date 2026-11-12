@@ -33,6 +33,14 @@
                         <div id="detalleInventarioFechaEntrega" class="fw-semibold">—</div>
                     </div>
                     <div class="col-md-6">
+                        <div class="text-muted small">Fecha de cierre</div>
+                        <div id="detalleInventarioFechaCierre" class="fw-semibold">No registrada</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted small">Fecha de anulación</div>
+                        <div id="detalleInventarioFechaAnulacion" class="fw-semibold">No registrada</div>
+                    </div>
+                    <div class="col-md-6">
                         <div class="text-muted small">Estado</div>
                         <div id="detalleInventarioEstado" class="fw-semibold">—</div>
                     </div>

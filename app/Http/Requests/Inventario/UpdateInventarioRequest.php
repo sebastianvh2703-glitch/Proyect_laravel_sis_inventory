@@ -14,17 +14,13 @@ class UpdateInventarioRequest extends FormRequest
 
     public function rules(): array
     {
-        $id = $this->input('idInventario', $this->input('id_inventario', $this->input('id')));
-
         return [
             'idProgramaEstudio' => ['required', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where(fn ($query) => $query->where('st_registro', true))],
             'idSala' => ['required', 'integer', Rule::exists('salas', 'idSala')->where(fn ($query) => $query->where('st_registro', true))],
-            'serie' => ['required', 'string', 'regex:/^\d{4}-(I|II)$/'],
-            'numero' => ['required', 'string', 'size:8', 'regex:/^[0-9]+$/', Rule::unique('inventarios', 'numero')->ignore($id, 'idInventario')->where(fn ($query) => $query->where('serie', strtoupper(trim($this->serie))))],
             'inventarioDRELM' => ['nullable', 'boolean'],
-            'idCoordinadorArea' => ['nullable', 'required_without_all:idAsistenteAreaT1,idAsistenteAreaT2', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true))],
-            'idAsistenteAreaT1' => ['nullable', 'required_without_all:idCoordinadorArea,idAsistenteAreaT2', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true))],
-            'idAsistenteAreaT2' => ['nullable', 'required_without_all:idCoordinadorArea,idAsistenteAreaT1', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), 'different:idAsistenteAreaT1'],
+            'idCoordinadorArea' => ['sometimes', 'nullable', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true))],
+            'idAsistenteAreaT1' => ['sometimes', 'nullable', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true))],
+            'idAsistenteAreaT2' => ['sometimes', 'nullable', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), 'different:idAsistenteAreaT1'],
             'fechaEntrega' => ['nullable', 'date'],
             'observacion' => ['nullable', 'string', 'max:500'],
             'st_inventario' => ['required', 'string', 'in:ABIERTO,CERRADO,ANULADO'],
@@ -38,12 +34,6 @@ class UpdateInventarioRequest extends FormRequest
             'idProgramaEstudio.exists' => 'El programa seleccionado no existe.',
             'idSala.required' => 'Debe seleccionar una sala.',
             'idSala.exists' => 'La sala seleccionada no existe.',
-            'serie.required' => 'La serie es obligatoria.',
-            'serie.regex' => 'La serie debe tener el formato YYYY-I o YYYY-II.',
-            'numero.required' => 'El número del inventario es obligatorio.',
-            'numero.size' => 'El número del inventario debe tener exactamente 8 dígitos.',
-            'numero.regex' => 'El número del inventario debe contener solo dígitos.',
-            'numero.unique' => 'Ya existe un inventario con la misma serie y número.',
             'inventarioDRELM.boolean' => 'El valor de DRELM no es válido.',
             'idCoordinadorArea.exists' => 'El coordinador seleccionado no existe.',
             'idCoordinadorArea.required_without_all' => 'Debe seleccionar al menos un responsable: coordinador, asistente T1 o asistente T2.',

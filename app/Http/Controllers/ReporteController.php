@@ -91,13 +91,9 @@ class ReporteController extends Controller
         $query = Inventario::with([
             'programaEstudio',
             'sala',
-            'coordinadorArea',
-            'asistenteAreaT1',
-            'asistenteAreaT2',
         ])->withCount(['detalles as bienes_count' => function ($detalleQuery) {
             $detalleQuery->where('st_registro', true);
-        }])->where('st_registro', true)
-            ->whereNotIn('st_inventario', ['ANULADO']);
+        }])->where('st_registro', true);
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
         $idSala = $request->input('id_sala', $request->input('idSala'));
@@ -136,6 +132,9 @@ class ReporteController extends Controller
         }
 
         $inventarios = $this->listarInventarios($request)->getData(true)['listar'] ?? [];
+        $inventarios = array_values(array_filter($inventarios, function ($inventario) {
+            return ($inventario['st_inventario'] ?? null) !== 'ANULADO';
+        }));
 
         if (($request->input('id_inventario', $request->input('idInventario'))) !== null && ($request->input('id_inventario', $request->input('idInventario'))) !== '') {
             $inventarios = array_values(array_filter($inventarios, function ($inventario) use ($request) {
@@ -220,6 +219,8 @@ class ReporteController extends Controller
             'K' => 9,
             'L' => 32,
         ];
+        $widths['I'] = 16;
+        $widths['J'] = 12;
 
         foreach ($widths as $columna => $ancho) {
             $sheet->getColumnDimension($columna)->setWidth($ancho);
@@ -229,12 +230,21 @@ class ReporteController extends Controller
         $nombreInstitucion = $institucion?->nombre ?? 'INSTITUCIÓN';
         $nombreSala = $inventario['sala']['nombre'] ?? 'No asignada';
         $programa = $inventario['programa_estudio']['nombre'] ?? $inventario['programaEstudio']['nombre'] ?? 'No asignado';
-        $coordinador = $this->nombreCompleto($inventario['coordinador_area'] ?? $inventario['coordinadorArea'] ?? null);
-        $responsableEntrega = $this->nombreCompleto($inventario['asistente_area_t1'] ?? $inventario['asistenteAreaT1'] ?? null);
-        $asistenteT2 = $this->nombreCompleto($inventario['asistente_area_t2'] ?? $inventario['asistenteAreaT2'] ?? null);
+        $coordinador = trim((string) ($inventario['nombreCoordinadorArea'] ?? ''))
+            ?: (!empty($inventario['idCoordinadorArea']) ? 'No registrado' : 'No asignado');
+        $responsableEntrega = trim((string) ($inventario['nombreAsistenteAreaT1'] ?? ''))
+            ?: (!empty($inventario['idAsistenteAreaT1']) ? 'No registrado' : 'No asignado');
+        $asistenteT2 = trim((string) ($inventario['nombreAsistenteAreaT2'] ?? ''))
+            ?: (!empty($inventario['idAsistenteAreaT2']) ? 'No registrado' : 'No asignado');
         $fechaEntrega = !empty($inventario['fechaEntrega'])
             ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('Y-m-d')
             : now()->toDateString();
+        $fechaCierre = !empty($inventario['fechaCierre'])
+            ? \Carbon\Carbon::parse($inventario['fechaCierre'])->format('d/m/Y H:i')
+            : 'No registrada';
+        $fechaAnulacion = !empty($inventario['fechaAnulacion'])
+            ? \Carbon\Carbon::parse($inventario['fechaAnulacion'])->format('d/m/Y H:i')
+            : 'No registrada';
 
         $sheet->mergeCells('B2:E5');
         $sheet->mergeCells('G2:L5');
@@ -277,18 +287,25 @@ class ReporteController extends Controller
         $sheet->mergeCells('G12:L12');
         $this->setTextoSeguro($sheet, 'G12', $programa);
 
+        $sheet->setCellValue('B13', 'Fecha de cierre');
+        $sheet->mergeCells('C13:F13');
+        $this->setTextoSeguro($sheet, 'C13', $fechaCierre);
+        $sheet->setCellValue('G13', 'Fecha de anulación');
+        $sheet->mergeCells('H13:L13');
+        $this->setTextoSeguro($sheet, 'H13', $fechaAnulacion);
+
         if (!empty($inventario['observacion'] ?? '')) {
-            $sheet->mergeCells('B13:L13');
-            $this->setTextoSeguro($sheet, 'B13', 'Observación: ' . $inventario['observacion']);
-            $sheet->getStyle('B13:L13')->applyFromArray([
+            $sheet->mergeCells('B14:L14');
+            $this->setTextoSeguro($sheet, 'B14', 'Observación: ' . $inventario['observacion']);
+            $sheet->getStyle('B14:L14')->applyFromArray([
                 'font' => ['italic' => true, 'size' => 9],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFF5F5F5']],
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
             ]);
         }
 
-        $cabecera = ['N°', 'CBI', 'DESCRIPCIÓN', 'MARCA', 'MODELO', 'SERIE/MEDIDA', 'ESTADO', 'OTRAS ESPECIFICACIONES'];
-        $filaCabecera = 14;
+        $cabecera = ['N°', 'CBI', 'DESCRIPCIÓN', 'MARCA', 'MODELO', 'SERIE/MEDIDA', 'ESTADO', 'OTRAS ESPECIFICACIONES', 'CÓDIGO PATRIMONIAL', 'COLOR'];
+        $filaCabecera = 16;
         foreach ($cabecera as $indice => $titulo) {
             $columna = chr(65 + $indice);
             $sheet->setCellValue($columna . $filaCabecera, $titulo);
@@ -324,7 +341,9 @@ class ReporteController extends Controller
                 $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
                 $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
                 $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
-                $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
+                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, ''));
+                $this->setTextoSeguro($sheet, 'J' . $fila, $this->valorReporte($detalle->color, ''));
+                $sheet->getStyle('A' . $fila . ':J' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
                 ]);
@@ -351,7 +370,9 @@ class ReporteController extends Controller
                 $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
                 $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
                 $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
-                $sheet->getStyle('A' . $fila . ':H' . $fila)->applyFromArray([
+                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, ''));
+                $this->setTextoSeguro($sheet, 'J' . $fila, $this->valorReporte($detalle->color, ''));
+                $sheet->getStyle('A' . $fila . ':J' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
                 ]);

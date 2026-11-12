@@ -55,6 +55,14 @@
                             <input type="text" id="cbiBien" name="cbi" class="form-control" maxlength="20">
                         </div>
                         <div class="col-md-3">
+                            <label for="codigoPatrimonialBien" class="form-label">Código patrimonial</label>
+                            <input type="text" id="codigoPatrimonialBien" name="codigoPatrimonial" class="form-control" maxlength="30">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="colorBien" class="form-label">Color</label>
+                            <input type="text" id="colorBien" name="color" class="form-control" maxlength="60">
+                        </div>
+                        <div class="col-md-3">
                             <label for="serieMedidaBien" class="form-label">Serie / Medida</label>
                             <input type="text" id="serieMedidaBien" name="serieMedida" class="form-control" maxlength="100">
                         </div>

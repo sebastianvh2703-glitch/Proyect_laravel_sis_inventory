@@ -44,6 +44,44 @@ class Detalle_InventarioController extends Controller
         return $inventario;
     }
 
+    private function obtenerInventarioAutorizadoSinRevelar(int $idInventario, bool $bloquear = false): Inventario
+    {
+        $idUsuario = (int) session('idUsuario', 0);
+        $usuario = $idUsuario > 0 ? Usuario::with('rol')->find($idUsuario) : null;
+
+        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+            abort(403, 'La sesiÃ³n no es vÃ¡lida.');
+        }
+
+        $query = Inventario::query()->where('st_registro', true);
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+        if ($rol !== 'ADMINISTRADOR') {
+            $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion($idUsuario);
+            $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+        }
+
+        if ($bloquear) {
+            $query->lockForUpdate();
+        }
+
+        return $query->findOrFail($idInventario);
+    }
+
+    private function obtenerIdInventarioDeDetalle($idDetalle): int
+    {
+        $idInventario = Detalle_Inventario::query()
+            ->where('st_registro', true)
+            ->whereKey($idDetalle)
+            ->value('idInventario');
+
+        if ($idInventario === null) {
+            abort(404);
+        }
+
+        return (int) $idInventario;
+    }
+
     private function asegurarProgramaActivo(Inventario $inventario): void
     {
         if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
@@ -120,6 +158,8 @@ class Detalle_InventarioController extends Controller
                 'idTipo' => $bien->idTipo,
                 'nombreTipo' => $bien->tipo?->nombre,
                 'cbi' => $bien->cbi,
+                'codigoPatrimonial' => $bien->codigoPatrimonial,
+                'color' => $bien->color,
                 'nroDRELM' => $request->nroDRELM ?: null,
                 'descripcion' => $bien->descripcion,
                 'idMarca' => $bien->idMarca,
@@ -142,10 +182,12 @@ class Detalle_InventarioController extends Controller
 
     public function obtenerDetalleInventarioPorId(Request $request)
     {
+        $idInventario = $this->obtenerIdInventarioDeDetalle($request->id_detalle_inventario);
+        $inventario = $this->obtenerInventarioAutorizadoSinRevelar($idInventario);
         $detalle = Detalle_Inventario::with(['bien', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
+            ->where('idInventario', $inventario->idInventario)
             ->where('st_registro', true)
             ->findOrFail($request->id_detalle_inventario);
-        $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
 
         return response()->json(['detalle' => $detalle]);
     }
@@ -153,35 +195,51 @@ class Detalle_InventarioController extends Controller
     public function actualizarDetalleInventario(Request $request)
     {
         $request->validate([
-            'id' => 'required|exists:detalle_inventarios,idInventarioDetalle',
+            'id' => 'required|integer',
         ]);
 
-        $detalle = Detalle_Inventario::where('st_registro', true)->findOrFail($request->id);
-        $inventario = $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
-        if ($inventario->st_inventario !== 'ABIERTO') {
-            return response()->json(['message' => 'Solo se pueden modificar detalles de inventarios abiertos.'], 422);
-        }
-        $this->asegurarProgramaActivo($inventario);
+        $idInventario = $this->obtenerIdInventarioDeDetalle($request->id);
 
-        $detalle->update([
-            'nroDRELM' => $request->nroDRELM ?: $detalle->nroDRELM,
-            'otrasEspecificaciones' => $request->otrasEspecificaciones ?: $detalle->otrasEspecificaciones,
-        ]);
+        return DB::transaction(function () use ($request, $idInventario) {
+            $inventario = $this->obtenerInventarioAutorizadoSinRevelar($idInventario, true);
+            $detalle = Detalle_Inventario::query()
+                ->where('idInventario', $inventario->idInventario)
+                ->where('st_registro', true)
+                ->lockForUpdate()
+                ->findOrFail($request->id);
+            if ($inventario->st_inventario !== 'ABIERTO') {
+                return response()->json(['message' => 'Solo se pueden modificar detalles de inventarios abiertos.'], 422);
+            }
+            $this->asegurarProgramaActivo($inventario);
 
-        return response()->json(['men' => 'Detalle de inventario actualizado con éxito.']);
+            $detalle->update([
+                'nroDRELM' => $request->nroDRELM ?: $detalle->nroDRELM,
+                'otrasEspecificaciones' => $request->otrasEspecificaciones ?: $detalle->otrasEspecificaciones,
+            ]);
+
+            return response()->json(['men' => 'Detalle de inventario actualizado con éxito.']);
+        });
     }
 
     public function eliminarDetalleInventario(Request $request)
     {
-        $detalle = Detalle_Inventario::where('st_registro', true)->findOrFail($request->id_detalle_inventario);
-        $inventario = $this->obtenerInventarioAutorizado((int) $detalle->idInventario);
-        if ($inventario->st_inventario !== 'ABIERTO') {
-            return response()->json(['message' => 'Solo se pueden eliminar detalles de inventarios abiertos.'], 422);
-        }
-        $this->asegurarProgramaActivo($inventario);
+        $idInventario = $this->obtenerIdInventarioDeDetalle($request->id_detalle_inventario);
 
-        $detalle->update(['st_registro' => false]);
+        return DB::transaction(function () use ($request, $idInventario) {
+            $inventario = $this->obtenerInventarioAutorizadoSinRevelar($idInventario, true);
+            $detalle = Detalle_Inventario::query()
+                ->where('idInventario', $inventario->idInventario)
+                ->where('st_registro', true)
+                ->lockForUpdate()
+                ->findOrFail($request->id_detalle_inventario);
+            if ($inventario->st_inventario !== 'ABIERTO') {
+                return response()->json(['message' => 'Solo se pueden eliminar detalles de inventarios abiertos.'], 422);
+            }
+            $this->asegurarProgramaActivo($inventario);
 
-        return response()->json(['men' => 'Detalle de inventario eliminado con éxito.']);
+            $detalle->update(['st_registro' => false]);
+
+            return response()->json(['men' => 'Detalle de inventario eliminado con ' . chr(195) . chr(169) . 'xito.']);
+        });
     }
 }

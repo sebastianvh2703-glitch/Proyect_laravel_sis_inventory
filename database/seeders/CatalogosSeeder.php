@@ -20,6 +20,8 @@ class CatalogosSeeder extends Seeder
 {
     public function run(): void
     {
+        $estadoBueno = $this->registrarEstados();
+
         $institucion = Institucion::firstOrCreate(
             ['ruc' => '20123456789'],
             [
@@ -92,11 +94,6 @@ class CatalogosSeeder extends Seeder
                 ['pcTerminalCrea' => 'SEEDER', 'st_registro' => true]
             );
 
-            $estado = Estado::firstOrCreate(
-                ['nombre' => 'BUENO'],
-                ['pcTerminalCrea' => 'SEEDER', 'st_registro' => true]
-            );
-
             $marca = Marca::firstOrCreate(
                 ['nombre' => 'Dell'],
                 ['pcTerminalCrea' => 'SEEDER', 'st_registro' => true]
@@ -113,7 +110,7 @@ class CatalogosSeeder extends Seeder
                     'idSala' => $sala->idSala,
                     'idGrupo' => $grupo->idGrupo,
                     'idTipo' => $tipo->idTipo,
-                    'idEstado' => $estado->idEstado,
+                    'idEstado' => $estadoBueno->idEstado,
                     'idMarca' => $marca->idMarca,
                     'idModelo' => $modelo->idModelo,
                     'descripcion' => 'Equipo de laboratorio ' . $nombre,
@@ -138,5 +135,17 @@ class CatalogosSeeder extends Seeder
                 );
             }
         }
+    }
+
+    protected function registrarEstados(): Estado
+    {
+        foreach (['NUEVO', 'BUENO', 'REGULAR', 'MALO'] as $nombre) {
+            Estado::firstOrCreate(
+                ['nombre' => $nombre],
+                ['pcTerminalCrea' => 'SEEDER', 'st_registro' => true]
+            );
+        }
+
+        return Estado::where('nombre', 'BUENO')->firstOrFail();
     }
 }

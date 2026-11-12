@@ -144,8 +144,10 @@ class BienController extends Controller
             'idMarca' => $idMarca,
             'idModelo' => $idModelo,
             'cbi' => $request->cbi ?: null,
+            'codigoPatrimonial' => $request->input('codigoPatrimonial'),
             'descripcion' => trim($request->descripcion),
             'serieMedida' => $request->serieMedida ?: null,
+            'color' => $request->input('color'),
             'otrasEspecificaciones' => $request->otrasEspecificaciones ?: null,
             'st_registro' => true,
         ]);
@@ -163,9 +165,43 @@ class BienController extends Controller
             'estado' => fn ($relacion) => $relacion->withTrashed(),
             'marca' => fn ($relacion) => $relacion->withTrashed(),
             'modelo' => fn ($relacion) => $relacion->withTrashed(),
+            'referenciasHistoricas' => fn ($relacion) => $relacion->orderBy('anioReferencia')->orderBy('idReferenciaHistoricaBien'),
         ]);
 
         return response()->json(['bien' => $bien]);
+    }
+
+    public function guardarReferenciaHistorica(Request $request)
+    {
+        $datos = $request->validate([
+            'idBien' => ['required', 'integer'],
+            'anioReferencia' => ['required', 'integer', 'min:1', 'max:65535'],
+            'valorOriginal' => ['required', 'string', 'max:255'],
+            'hojaOrigen' => ['nullable', 'string', 'max:100'],
+            'filaOrigen' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
+        ]);
+
+        $bien = $this->obtenerBienAutorizado((int) $datos['idBien']);
+        $usuario = $this->usuarioAutorizado();
+
+        if (!$this->esAdministradorOCoordinador($usuario) && $bien->idSala !== null) {
+            $sala = Sala::withTrashed()->findOrFail((int) $bien->idSala);
+            if (!in_array((int) $sala->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true)) {
+                abort(422, 'No se permiten operaciones sobre bienes de un programa inactivo.');
+            }
+        }
+
+        $referencia = $bien->referenciasHistoricas()->create([
+            'anioReferencia' => $datos['anioReferencia'],
+            'valorOriginal' => $datos['valorOriginal'],
+            'hojaOrigen' => $datos['hojaOrigen'] ?? null,
+            'filaOrigen' => $datos['filaOrigen'] ?? null,
+        ]);
+
+        return response()->json([
+            'men' => 'Referencia histórica registrada con éxito.',
+            'referencia' => $referencia,
+        ]);
     }
 
     public function actualizarBien(UpdateBienRequest $request)
@@ -217,8 +253,10 @@ class BienController extends Controller
             'idMarca' => $idMarca,
             'idModelo' => $idModelo,
             'cbi' => $request->cbi ?: null,
+            'codigoPatrimonial' => $request->input('codigoPatrimonial', $bien->codigoPatrimonial),
             'descripcion' => trim($request->descripcion),
             'serieMedida' => $request->serieMedida ?: null,
+            'color' => $request->input('color', $bien->color),
             'otrasEspecificaciones' => $request->otrasEspecificaciones ?: null,
         ]);
 

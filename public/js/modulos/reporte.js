@@ -12,6 +12,14 @@ $(document).ready(function () {
         return type === 'display' ? escaparHtml(texto) : texto;
     }
 
+    function formatearFechaHora(valor) {
+        if (!valor) return 'No registrada';
+        const fecha = new Date(valor);
+        return Number.isNaN(fecha.getTime())
+            ? 'No registrada'
+            : fecha.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
     const table = $('#dtReporteInventario').DataTable({
         paging: true,
         searching: true,
@@ -46,10 +54,15 @@ $(document).ready(function () {
                 return type === 'display' ? escaparHtml(texto) : texto;
             } },
             { data: 'fechaEntrega', render: function (data) { return data ? new Date(data).toLocaleDateString('es-PE') : 'Sin fecha'; } },
+            { data: 'fechaCierre', render: function (data) { return escaparHtml(formatearFechaHora(data)); } },
+            { data: 'fechaAnulacion', render: function (data) { return escaparHtml(formatearFechaHora(data)); } },
             { data: null, render: function (data, type, row) {
-                const persona = p => p ? `${p.nombre || ''} ${p.apellido || ''}`.trim() : '';
-                const coordinador = persona(row.coordinador_area || row.coordinadorArea);
-                const asistentes = [persona(row.asistente_area_t1 || row.asistenteAreaT1), persona(row.asistente_area_t2 || row.asistenteAreaT2)].filter(Boolean);
+                const persona = (nombre, id) => String(row[nombre] || '').trim() || (row[id] ? 'No registrado' : '');
+                const coordinador = persona('nombreCoordinadorArea', 'idCoordinadorArea');
+                const asistentes = [
+                    persona('nombreAsistenteAreaT1', 'idAsistenteAreaT1'),
+                    persona('nombreAsistenteAreaT2', 'idAsistenteAreaT2')
+                ].filter(Boolean);
                 const texto = [coordinador, ...asistentes].filter(Boolean).join(' / ') || 'Sin responsables asignados';
                 if (type !== 'display') return texto;
                 const coordinadorHtml = coordinador ? `<strong>${escaparHtml(coordinador)}</strong>` : '<strong>Coordinador no asignado</strong>';

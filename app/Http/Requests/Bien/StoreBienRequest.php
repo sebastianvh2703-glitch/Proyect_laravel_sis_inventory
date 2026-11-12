@@ -22,8 +22,10 @@ class StoreBienRequest extends FormRequest
             'idMarca' => ['nullable', 'integer', Rule::exists('marcas', 'idMarca')->where('st_registro', true)->whereNull('deleted_at')],
             'idModelo' => ['nullable', 'integer', Rule::exists('modelos', 'idModelo')->where('st_registro', true)->whereNull('deleted_at')],
             'cbi' => ['nullable', 'string', 'max:20', 'unique:bienes,cbi'],
+            'codigoPatrimonial' => ['nullable', 'string', 'max:30'],
             'descripcion' => ['required', 'string', 'max:150'],
             'serieMedida' => ['nullable', 'string', 'max:100'],
+            'color' => ['nullable', 'string', 'max:60'],
             'otrasEspecificaciones' => ['nullable', 'string', 'max:250'],
         ];
     }
@@ -48,11 +50,15 @@ class StoreBienRequest extends FormRequest
             'cbi.string' => 'El CBI debe ser texto.',
             'cbi.max' => 'El CBI no puede superar 20 caracteres.',
             'cbi.unique' => 'Ese CBI ya está registrado.',
+            'codigoPatrimonial.string' => 'El código patrimonial debe ser texto.',
+            'codigoPatrimonial.max' => 'El código patrimonial no puede superar 30 caracteres.',
             'descripcion.required' => 'La descripción del bien es obligatoria.',
             'descripcion.string' => 'La descripción debe ser texto.',
             'descripcion.max' => 'La descripción no puede superar 150 caracteres.',
             'serieMedida.string' => 'La serie/medida debe ser texto.',
             'serieMedida.max' => 'La serie/medida no puede superar 100 caracteres.',
+            'color.string' => 'El color debe ser texto.',
+            'color.max' => 'El color no puede superar 60 caracteres.',
             'otrasEspecificaciones.string' => 'Las especificaciones deben ser texto.',
             'otrasEspecificaciones.max' => 'Las especificaciones no pueden superar 250 caracteres.',
         ];

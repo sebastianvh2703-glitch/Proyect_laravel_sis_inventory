@@ -104,10 +104,14 @@ class InventarioController extends Controller
         $this->asegurarAccesoPrograma($idPrograma);
     }
 
-    protected function validarResponsablesDelPrograma(Request $request): void
+    protected function validarResponsablesDelPrograma(
+        Request $request,
+        ?array $responsables = null,
+        ?array $camposAValidar = null
+    ): array
     {
         $idPrograma = (int) $request->idProgramaEstudio;
-        $programa = Programa_Estudio::query()->where('st_registro', true)->findOrFail($idPrograma);
+        Programa_Estudio::query()->where('st_registro', true)->findOrFail($idPrograma);
 
         $campos = [
             'idCoordinadorArea' => ['COORDINADOR DE AREA', 'COORDINADOR'],
@@ -115,15 +119,37 @@ class InventarioController extends Controller
             'idAsistenteAreaT2' => ['ASISTENTE DE SALA', 'ASISTENTE'],
         ];
 
-        $hayResponsable = false;
+        $responsables = $responsables ?? array_map(
+            fn ($campo) => $request->input($campo),
+            array_keys($campos)
+        );
+        $responsables = array_combine(array_keys($campos), array_values($responsables));
+        $camposAValidar = $camposAValidar ?? array_keys($campos);
+
+        if (!array_filter($responsables, fn ($idPersonal) => $idPersonal !== null && $idPersonal !== '')) {
+            abort(422, 'Debe seleccionar al menos un responsable: coordinador, asistente T1 o asistente T2.');
+        }
+
+        if ($responsables['idAsistenteAreaT1'] !== null
+            && $responsables['idAsistenteAreaT2'] !== null
+            && (int) $responsables['idAsistenteAreaT1'] === (int) $responsables['idAsistenteAreaT2']) {
+            abort(422, 'El asistente T1 y T2 deben ser personas distintas.');
+        }
+
+        $nombres = [];
         foreach ($campos as $campo => $rolesPermitidos) {
-            $idPersonal = $request->input($campo);
+            $idPersonal = $responsables[$campo] ?? null;
             if ($idPersonal === null || $idPersonal === '') {
+                $nombres[$campo] = null;
                 continue;
             }
 
-            $hayResponsable = true;
-            $asignado = Usuario::query()
+            if (!in_array($campo, $camposAValidar, true)) {
+                continue;
+            }
+
+            $usuario = Usuario::query()
+                ->with('personal')
                 ->where('usuarios.idPersonal', (int) $idPersonal)
                 ->where('usuarios.st_registro', true)
                 ->whereHas('personal', fn ($q) => $q->where('st_registro', true))
@@ -133,16 +159,17 @@ class InventarioController extends Controller
                 ->whereHas('usuarioProgramaEstudios', function ($q) use ($idPrograma) {
                     $q->where('idProgramaEstudio', $idPrograma)->where('acceso', true);
                 })
-                ->exists();
+                ->first();
 
-            if (!$asignado) {
+            if (!$usuario || !$usuario->personal) {
                 abort(422, 'El responsable seleccionado debe tener un usuario activo, el rol correspondiente y acceso al programa de estudio.');
             }
+
+            $nombreCompleto = trim((string) $usuario->personal->nombre . ' ' . (string) $usuario->personal->apellido);
+            $nombres[$campo] = $nombreCompleto !== '' ? $nombreCompleto : null;
         }
 
-        if (!$hayResponsable) {
-            abort(422, 'Debe seleccionar al menos un responsable: coordinador, asistente T1 o asistente T2.');
-        }
+        return $nombres;
     }
 
     protected function asegurarAccesoInventario(Inventario $inventario): void
@@ -150,18 +177,84 @@ class InventarioController extends Controller
         $this->asegurarAccesoPrograma((int) $inventario->idProgramaEstudio);
     }
 
+    protected function asegurarInventarioNoAnulado(Inventario $inventario): void
+    {
+        if ($inventario->st_inventario === 'ANULADO') {
+            abort(422, 'Un inventario anulado no puede modificarse.');
+        }
+    }
+
+    protected function asegurarProgramaOperativo(Inventario $inventario): void
+    {
+        if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
+            abort(422, 'No se permiten operaciones en un inventario de un programa inactivo.');
+        }
+    }
+
     public function listarInventarios(Request $request)
     {
+        $request->validate([
+            'id_programa_estudio' => ['nullable', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')],
+            'id_sala' => ['nullable', 'integer', Rule::exists('salas', 'idSala')],
+            'estado' => ['nullable', Rule::in(['ABIERTO', 'CERRADO', 'ANULADO'])],
+            'tipo' => ['nullable', Rule::in(['INTERNO', 'DRELM'])],
+            'periodo' => ['nullable', 'regex:/^\d{4}(?:-(?:I|II))?$/i'],
+            'serie' => ['nullable', 'string', 'max:10'],
+            'numero' => ['nullable', 'string', 'max:8', 'regex:/^\d+$/'],
+        ]);
+
         $query = Inventario::with([
             'programaEstudio',
             'sala',
-            'coordinadorArea',
-            'asistenteAreaT1',
-            'asistenteAreaT2'
         ]);
 
-        if ($request->filled('estado') && in_array($request->estado, ['ABIERTO', 'CERRADO', 'ANULADO'], true)) {
+        $idPrograma = $request->input('id_programa_estudio');
+        $idSala = $request->input('id_sala');
+
+        if ($idPrograma !== null && $idPrograma !== '') {
+            $idPrograma = (int) $idPrograma;
+            $this->asegurarAccesoPrograma($idPrograma);
+            $query->where('idProgramaEstudio', $idPrograma);
+        }
+
+        if ($idSala !== null && $idSala !== '') {
+            $sala = Sala::query()->findOrFail((int) $idSala);
+            $idProgramaSala = (int) ($sala->idProgramaEstudio ?? 0);
+
+            if ($idPrograma !== null && $idPrograma !== '' && $idProgramaSala !== (int) $idPrograma) {
+                abort(422, 'La sala seleccionada no pertenece al programa indicado.');
+            }
+
+            if ($idPrograma === null || $idPrograma === '') {
+                $this->asegurarAccesoPrograma($idProgramaSala);
+            }
+
+            $query->where('idSala', (int) $idSala);
+        }
+
+        if ($request->filled('estado')) {
             $query->where('st_inventario', $request->estado);
+        }
+
+        if ($request->filled('tipo')) {
+            $query->where('inventarioDRELM', $request->input('tipo') === 'DRELM');
+        }
+
+        if ($request->filled('periodo')) {
+            $periodo = strtoupper(trim((string) $request->input('periodo')));
+            if (preg_match('/^\d{4}$/', $periodo)) {
+                $query->where('serie', 'like', $periodo . '-%');
+            } else {
+                $query->where('serie', $periodo);
+            }
+        }
+
+        if ($request->filled('serie')) {
+            $query->where('serie', 'like', '%' . trim((string) $request->input('serie')) . '%');
+        }
+
+        if ($request->filled('numero')) {
+            $query->where('numero', 'like', '%' . trim((string) $request->input('numero')) . '%');
         }
 
         $this->aplicarRestriccionProgramas($query);
@@ -172,6 +265,18 @@ class InventarioController extends Controller
             ->get();
 
         return response()->json(['listar' => $inventarios]);
+    }
+
+    public function guardarPreferenciaAnulados(Request $request)
+    {
+        $request->validate([
+            'mostrar_anulados' => ['required', 'boolean'],
+        ]);
+
+        $mostrarAnulados = $request->boolean('mostrar_anulados');
+        $request->session()->put('inventarios.mostrar_anulados', $mostrarAnulados);
+
+        return response()->json(['mostrar_anulados' => $mostrarAnulados]);
     }
 
     protected function validarInventarioAbiertoPorSala(int $idSala, ?int $idInventario = null)
@@ -214,6 +319,8 @@ class InventarioController extends Controller
                     'idTipo' => $bien->idTipo,
                     'nombreTipo' => $bien->tipo?->nombre,
                     'cbi' => $bien->cbi,
+                    'codigoPatrimonial' => $bien->codigoPatrimonial,
+                    'color' => $bien->color,
                     'nroDRELM' => null,
                     'descripcion' => $bien->descripcion,
                     'idMarca' => $bien->idMarca,
@@ -233,11 +340,11 @@ class InventarioController extends Controller
     public function guardarInventario(StoreInventarioRequest $request)
     {
         $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
-        $this->validarResponsablesDelPrograma($request);
+        $nombresResponsables = $this->validarResponsablesDelPrograma($request);
 
         // Todo inventario nuevo inicia abierto; el cierre/anulación son acciones explícitas.
         try {
-            $inventario = DB::transaction(function () use ($request) {
+            $inventario = DB::transaction(function () use ($request, $nombresResponsables) {
                 // Bloquear la sala y volver a comprobar dentro de la transacción evita dos inventarios abiertos simultáneos.
                 Sala::query()->where('idSala', $request->idSala)->lockForUpdate()->firstOrFail();
                 $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala);
@@ -279,9 +386,12 @@ class InventarioController extends Controller
                     'serie' => $serieActual,
                     'numero' => $numeroActual,
                     'inventarioDRELM' => (bool) $request->boolean('inventarioDRELM'),
-                    'idCoordinadorArea' => $request->idCoordinadorArea,
-                    'idAsistenteAreaT1' => $request->idAsistenteAreaT1,
-                    'idAsistenteAreaT2' => $request->idAsistenteAreaT2 ?: null,
+                    'idCoordinadorArea' => $request->filled('idCoordinadorArea') ? (int) $request->idCoordinadorArea : null,
+                    'idAsistenteAreaT1' => $request->filled('idAsistenteAreaT1') ? (int) $request->idAsistenteAreaT1 : null,
+                    'idAsistenteAreaT2' => $request->filled('idAsistenteAreaT2') ? (int) $request->idAsistenteAreaT2 : null,
+                    'nombreCoordinadorArea' => $nombresResponsables['idCoordinadorArea'],
+                    'nombreAsistenteAreaT1' => $nombresResponsables['idAsistenteAreaT1'],
+                    'nombreAsistenteAreaT2' => $nombresResponsables['idAsistenteAreaT2'],
                     'fechaEntrega' => $request->fechaEntrega ?: now()->toDateString(),
                     'observacion' => trim($request->observacion ?? ''),
                     'st_inventario' => 'ABIERTO',
@@ -330,9 +440,6 @@ class InventarioController extends Controller
         $inventario = Inventario::query()->where('st_registro', true)->with([
             'programaEstudio',
             'sala',
-            'coordinadorArea',
-            'asistenteAreaT1',
-            'asistenteAreaT2'
         ])->findOrFail($id);
 
         $this->asegurarAccesoInventario($inventario);
@@ -343,44 +450,88 @@ class InventarioController extends Controller
     public function actualizarInventario(UpdateInventarioRequest $request)
     {
         $id = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
-        $inventario = Inventario::query()->where('st_registro', true)->findOrFail($id);
-        $this->asegurarAccesoInventario($inventario);
+        return DB::transaction(function () use ($request, $id) {
+            $inventario = Inventario::query()
+                ->where('st_registro', true)
+                ->lockForUpdate()
+                ->findOrFail($id);
+            $this->asegurarAccesoInventario($inventario);
+            $this->asegurarInventarioNoAnulado($inventario);
 
-        if ($inventario->st_inventario !== 'ABIERTO') {
-            return response()->json(['message' => 'Solo se pueden modificar inventarios abiertos.'], 422);
-        }
+            if ($inventario->st_inventario !== 'ABIERTO') {
+                return response()->json(['message' => 'Solo se pueden modificar inventarios abiertos.'], 422);
+            }
 
-        if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
-            abort(422, 'No se permiten operaciones en un inventario de un programa inactivo.');
-        }
+            $this->asegurarProgramaOperativo($inventario);
 
-        // Autorizar también el programa destino, no solo el inventario original.
-        $this->asegurarAccesoPrograma((int) $request->idProgramaEstudio);
-        $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
-        $this->validarResponsablesDelPrograma($request);
+            // Autorizar también el programa destino, no solo el inventario original.
+            $this->asegurarAccesoPrograma((int) $request->idProgramaEstudio);
+            $this->asegurarSalaDelPrograma((int) $request->idSala, (int) $request->idProgramaEstudio);
 
-        if (($request->st_inventario ?? $inventario->st_inventario) === 'ABIERTO') {
+            $cambiaPrograma = (int) $inventario->idProgramaEstudio !== (int) $request->idProgramaEstudio;
+            $cambiaSala = (int) $inventario->idSala !== (int) $request->idSala;
+            if (($cambiaPrograma || $cambiaSala) && $inventario->detalles()->withTrashed()->exists()) {
+                return response()->json([
+                    'message' => 'No se puede cambiar el programa o la sala porque el inventario ya tiene detalles asociados.',
+                ], 422);
+            }
+
+            $camposResponsables = [
+                'idCoordinadorArea' => 'nombreCoordinadorArea',
+                'idAsistenteAreaT1' => 'nombreAsistenteAreaT1',
+                'idAsistenteAreaT2' => 'nombreAsistenteAreaT2',
+            ];
+            $responsablesActualizados = [];
+            $camposResponsablesModificados = [];
+            foreach ($camposResponsables as $campo => $campoNombre) {
+                $responsablesActualizados[$campo] = $request->exists($campo)
+                    ? ($request->filled($campo) ? (int) $request->input($campo) : null)
+                    : ($inventario->{$campo} !== null ? (int) $inventario->{$campo} : null);
+
+                $idActual = $inventario->{$campo} !== null ? (int) $inventario->{$campo} : null;
+                if ($responsablesActualizados[$campo] !== $idActual) {
+                    $camposResponsablesModificados[] = $campo;
+                }
+            }
+
+            $nombresResponsables = $this->validarResponsablesDelPrograma(
+                $request,
+                $responsablesActualizados,
+                $camposResponsablesModificados
+            );
+
+            $snapshotsResponsables = [];
+            foreach ($camposResponsables as $campo => $campoNombre) {
+                $cambioResponsable = in_array($campo, $camposResponsablesModificados, true);
+                $snapshotsResponsables[$campoNombre] = $cambioResponsable
+                    ? $nombresResponsables[$campo]
+                    : $inventario->{$campoNombre};
+            }
+
             $respuesta = $this->validarInventarioAbiertoPorSala((int) $request->idSala, $inventario->idInventario);
             if ($respuesta) {
                 return $respuesta;
             }
-        }
 
-        $inventario->update([
-            'idProgramaEstudio' => $request->idProgramaEstudio,
-            'idSala' => $request->idSala,
-            'serie' => strtoupper(trim($request->serie)),
-            'numero' => trim($request->numero),
-            'inventarioDRELM' => (bool) $request->boolean('inventarioDRELM'),
-            'idCoordinadorArea' => $request->idCoordinadorArea,
-            'idAsistenteAreaT1' => $request->idAsistenteAreaT1,
-            'idAsistenteAreaT2' => $request->idAsistenteAreaT2 ?: null,
-            'fechaEntrega' => $request->fechaEntrega ?: ($inventario->fechaEntrega ?: now()->toDateString()),
-            'observacion' => trim($request->observacion ?? ''),
-            'st_inventario' => $inventario->st_inventario,
-        ]);
+            $inventario->update([
+                'idProgramaEstudio' => $request->idProgramaEstudio,
+                'idSala' => $request->idSala,
+                'serie' => $inventario->serie,
+                'numero' => $inventario->numero,
+                'inventarioDRELM' => (bool) $request->boolean('inventarioDRELM'),
+                'idCoordinadorArea' => $responsablesActualizados['idCoordinadorArea'],
+                'idAsistenteAreaT1' => $responsablesActualizados['idAsistenteAreaT1'],
+                'idAsistenteAreaT2' => $responsablesActualizados['idAsistenteAreaT2'],
+                'nombreCoordinadorArea' => $snapshotsResponsables['nombreCoordinadorArea'],
+                'nombreAsistenteAreaT1' => $snapshotsResponsables['nombreAsistenteAreaT1'],
+                'nombreAsistenteAreaT2' => $snapshotsResponsables['nombreAsistenteAreaT2'],
+                'fechaEntrega' => $request->fechaEntrega ?: ($inventario->fechaEntrega ?: now()->toDateString()),
+                'observacion' => trim($request->observacion ?? ''),
+                'st_inventario' => $inventario->st_inventario,
+            ]);
 
-        return response()->json(['men' => 'Inventario actualizado con éxito.']);
+            return response()->json(['men' => 'Inventario actualizado con éxito.']);
+        });
     }
 
     public function listarPersonalInventario(Request $request)
@@ -478,46 +629,50 @@ class InventarioController extends Controller
         ]);
 
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
-        $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
-        $this->asegurarAccesoInventario($inventario);
+        $error = DB::transaction(function () use ($request, $idInventario) {
+            $inventario = Inventario::query()
+                ->where('st_registro', true)
+                ->lockForUpdate()
+                ->findOrFail($idInventario);
+            $this->asegurarAccesoInventario($inventario);
+            $this->asegurarInventarioNoAnulado($inventario);
 
-        if ($inventario->st_inventario === 'ANULADO') {
-            return response()->json(['message' => 'Un inventario anulado no puede cambiar de estado.'], 422);
-        }
-
-        $transicionesPermitidas = [
-            'ABIERTO' => ['CERRADO', 'ANULADO'],
-            'CERRADO' => ['ABIERTO', 'ANULADO'],
-        ];
-
-        if (!in_array($request->st_inventario, $transicionesPermitidas[$inventario->st_inventario] ?? [], true)) {
-            return response()->json(['message' => 'La transición de estado solicitada no está permitida.'], 422);
-        }
-
-        if ($request->st_inventario === 'CERRADO' && Detalle_Inventario::where('idInventario', $inventario->idInventario)->where('st_registro', true)->count() === 0) {
-            return response()->json([
-                'message' => 'No se puede cerrar un inventario sin bienes registrados.',
-            ], 422);
-        }
-
-        if ($inventario->st_inventario === 'CERRADO' && $request->st_inventario === 'ABIERTO') {
-            if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
-                abort(422, 'No se puede reabrir un inventario de un programa inactivo.');
+            $esReapertura = $inventario->st_inventario === 'CERRADO'
+                && $request->st_inventario === 'ABIERTO';
+            $esAdministrador = $esReapertura
+                && Permisos::normalizarRol((string) $this->usuarioAutorizado()?->rol?->nombreRol) === 'ADMINISTRADOR';
+            if (!$esAdministrador) {
+                $this->asegurarProgramaOperativo($inventario);
             }
 
-            $usuario = $this->usuarioAutorizado();
-            $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+            $transicionesPermitidas = [
+                'ABIERTO' => ['CERRADO', 'ANULADO'],
+                'CERRADO' => ['ABIERTO', 'ANULADO'],
+            ];
 
-            if (!in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
-                abort(403, 'Solo el administrador o coordinador puede reabrir un inventario cerrado.');
+            if (!in_array($request->st_inventario, $transicionesPermitidas[$inventario->st_inventario] ?? [], true)) {
+                return response()->json(['message' => 'La transición de estado solicitada no está permitida.'], 422);
             }
 
-            $motivo = trim((string) $request->input('motivo_reapertura', ''));
-            if (mb_strlen($motivo) < 10) {
-                return response()->json(['message' => 'Indique un motivo de reapertura de al menos 10 caracteres.'], 422);
+            if ($request->st_inventario === 'CERRADO' && Detalle_Inventario::where('idInventario', $inventario->idInventario)->where('st_registro', true)->count() === 0) {
+                return response()->json([
+                    'message' => 'No se puede cerrar un inventario sin bienes registrados.',
+                ], 422);
             }
 
-            DB::transaction(function () use ($inventario, $motivo) {
+            if ($inventario->st_inventario === 'CERRADO' && $request->st_inventario === 'ABIERTO') {
+                $usuario = $this->usuarioAutorizado();
+                $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+
+                if (!in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+                    abort(403, 'Solo el administrador o coordinador puede reabrir un inventario cerrado.');
+                }
+
+                $motivo = trim((string) $request->input('motivo_reapertura', ''));
+                if (mb_strlen($motivo) < 10) {
+                    return response()->json(['message' => 'Indique un motivo de reapertura de al menos 10 caracteres.'], 422);
+                }
+
                 DB::table('inventario_reaperturas')->insert([
                     'idInventario' => $inventario->idInventario,
                     'idUsuario' => session('idUsuario'),
@@ -528,20 +683,32 @@ class InventarioController extends Controller
                 ]);
 
                 $inventario->update(['st_inventario' => 'ABIERTO']);
-            });
-        } elseif ($request->st_inventario === 'ANULADO') {
-            $motivoAnulacion = trim((string) $request->input('motivo_anulacion', ''));
+            } elseif ($request->st_inventario === 'ANULADO') {
+                $motivoAnulacion = trim((string) $request->input('motivo_anulacion', ''));
 
-            if (mb_strlen($motivoAnulacion) < 5) {
-                return response()->json(['message' => 'Indique un motivo de anulación de al menos 5 caracteres.'], 422);
+                if (mb_strlen($motivoAnulacion) < 5) {
+                    return response()->json(['message' => 'Indique un motivo de anulación de al menos 5 caracteres.'], 422);
+                }
+
+                $inventario->update([
+                    'st_inventario' => 'ANULADO',
+                    'motivo_anulacion' => $motivoAnulacion,
+                    'fechaAnulacion' => now(),
+                ]);
+            } elseif ($request->st_inventario === 'CERRADO') {
+                $inventario->update([
+                    'st_inventario' => 'CERRADO',
+                    'fechaCierre' => now(),
+                ]);
+            } else {
+                $inventario->update(['st_inventario' => $request->st_inventario]);
             }
 
-            $inventario->update([
-                'st_inventario' => 'ANULADO',
-                'motivo_anulacion' => $motivoAnulacion,
-            ]);
-        } else {
-            $inventario->update(['st_inventario' => $request->st_inventario]);
+            return null;
+        });
+
+        if ($error !== null) {
+            return $error;
         }
 
         $mensaje = match ($request->st_inventario) {
@@ -559,9 +726,8 @@ class InventarioController extends Controller
         $idInventario = $request->input('idInventario', $request->input('id_inventario', $request->input('id')));
         $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
-        if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
-            abort(422, 'No se permiten operaciones en un inventario de un programa inactivo.');
-        }
+        $this->asegurarInventarioNoAnulado($inventario);
+        $this->asegurarProgramaOperativo($inventario);
         $inventario->update(['st_registro' => false]);
 
         return response()->json(['men' => 'Inventario desactivado con éxito.']);

@@ -23,8 +23,10 @@ class Bien extends Model
         'idMarca',
         'idModelo',
         'cbi',
+        'codigoPatrimonial',
         'descripcion',
         'serieMedida',
+        'color',
         'otrasEspecificaciones',
         'st_registro',
         'idUsuarioCrea',
@@ -74,5 +76,10 @@ class Bien extends Model
     public function detalleInventarios()
     {
         return $this->hasMany(Detalle_Inventario::class, 'idBien', 'idBien');
+    }
+
+    public function referenciasHistoricas()
+    {
+        return $this->hasMany(ReferenciaHistoricaBien::class, 'idBien', 'idBien');
     }
 }

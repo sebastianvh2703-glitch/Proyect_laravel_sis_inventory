@@ -25,7 +25,7 @@ $(document).ready(function () {
         paging: true,
         searching: true,
         ordering: true,
-        order: [[7, 'asc'], [0, 'desc']],
+        order: [[9, 'asc'], [0, 'desc']],
         responsive: true,
         dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
         buttons: ['copy', 'excel', 'pdf'],
@@ -36,6 +36,8 @@ $(document).ready(function () {
             { data: 'tipo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin tipo'; } },
             { data: 'estado', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin estado'; } },
             { data: 'cbi', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'codigoPatrimonial', render: function (data) { return formatearTexto(data, 'Sin código patrimonial'); } },
+            { data: 'color', render: function (data) { return formatearTexto(data, 'Sin color'); } },
             { data: 'descripcion', render: function (data) { return formatearTexto(data, 'Sin descripción'); } },
             { data: 'st_registro', render: function (data, type) {
                 if (type !== 'display' && type !== 'filter') return data ? 0 : 1;
@@ -241,6 +243,8 @@ $(document).ready(function () {
         $('#idMarcaBien').val('');
         $('#idModeloBien').val('');
         $('#cbiBien').val('');
+        $('#codigoPatrimonialBien').val('');
+        $('#colorBien').val('');
         $('#descripcionBien').val('');
         $('#serieMedidaBien').val('');
         $('#otrasEspecificacionesBien').val('');
@@ -281,6 +285,8 @@ $(document).ready(function () {
         const idMarca = $('#idMarcaBien').val() || null;
         const idModelo = $('#idModeloBien').val() || null;
         const cbi = $('#cbiBien').val().trim();
+        const codigoPatrimonial = $('#codigoPatrimonialBien').val().trim();
+        const color = $('#colorBien').val().trim();
         const descripcion = $('#descripcionBien').val().trim();
         const serieMedida = $('#serieMedidaBien').val().trim();
         const otrasEspecificaciones = $('#otrasEspecificacionesBien').val().trim();
@@ -308,6 +314,8 @@ $(document).ready(function () {
             idMarca,
             idModelo,
             cbi: cbi || null,
+            codigoPatrimonial: codigoPatrimonial || null,
+            color: color || null,
             descripcion,
             serieMedida: serieMedida || null,
             otrasEspecificaciones: otrasEspecificaciones || null
@@ -352,12 +360,84 @@ $(document).ready(function () {
             $('#detalleBienTipo').text(bien.tipo?.nombre || 'Sin tipo');
             $('#detalleBienEstado').text(bien.estado?.nombre || 'Sin estado');
             $('#detalleBienCbi').text(bien.cbi || 'S/N');
+            $('#detalleBienCodigoPatrimonial').text(bien.codigoPatrimonial || 'Sin código patrimonial');
+            $('#detalleBienColor').text(bien.color || 'Sin color');
             $('#detalleBienMarca').text(bien.marca?.nombre || 'S/M');
             $('#detalleBienModelo').text(bien.modelo?.nombre || 'S/M');
             $('#detalleBienSerie').text(bien.serieMedida || 'S/N');
             $('#detalleBienDescripcion').text(bien.descripcion || 'Sin descripción');
             $('#detalleBienEspecificaciones').text(bien.otrasEspecificaciones || 'Sin especificaciones');
+            $('#referenciaHistoricaIdBien').val(bien.idBien);
+            renderReferenciasHistoricas(bien.referencias_historicas || bien.referenciasHistoricas || []);
             modalDetalleBien.show();
+        });
+    });
+
+    function renderReferenciasHistoricas(referencias) {
+        const tbody = $('#referenciasHistoricasBien').empty();
+        if (!referencias.length) {
+            tbody.append($('<tr>').append($('<td colspan="4">').addClass('text-muted').text('No hay referencias registradas.')));
+            return;
+        }
+
+        referencias.forEach(function (referencia) {
+            const fila = $('<tr>');
+            fila.append($('<td>').text(referencia.anioReferencia ?? referencia.anio_referencia ?? ''));
+            fila.append($('<td>').text(referencia.valorOriginal ?? referencia.valor_original ?? ''));
+            fila.append($('<td>').text(referencia.hojaOrigen ?? referencia.hoja_origen ?? ''));
+            fila.append($('<td>').text(referencia.filaOrigen ?? referencia.fila_origen ?? ''));
+            tbody.append(fila);
+        });
+    }
+
+    if (!puedeEditar) {
+        $('#frmReferenciaHistoricaBien').hide();
+    }
+
+    $('#frmReferenciaHistoricaBien').on('submit', function (e) {
+        e.preventDefault();
+        if (!puedeEditar) return;
+
+        const payload = {
+            idBien: $('#referenciaHistoricaIdBien').val(),
+            anioReferencia: $('#referenciaHistoricaAnio').val(),
+            valorOriginal: $('#referenciaHistoricaValor').val(),
+            hojaOrigen: $('#referenciaHistoricaHoja').val() || null,
+            filaOrigen: $('#referenciaHistoricaFila').val() || null
+        };
+
+        $.ajax({
+            type: 'POST',
+            url: window.urlAgregarReferenciaHistorica,
+            data: payload,
+            success: function (response) {
+                const fila = response.referencia || {};
+                const referencias = $('#referenciasHistoricasBien tr').length === 1
+                    && $('#referenciasHistoricasBien tr td').attr('colspan')
+                    ? []
+                    : $('#referenciasHistoricasBien tr').map(function () {
+                        const celdas = $(this).children('td');
+                        return {
+                            anioReferencia: celdas.eq(0).text(),
+                            valorOriginal: celdas.eq(1).text(),
+                            hojaOrigen: celdas.eq(2).text(),
+                            filaOrigen: celdas.eq(3).text()
+                        };
+                    }).get();
+                referencias.push(fila);
+                referencias.sort(function (a, b) {
+                    return Number(a.anioReferencia ?? a.anio_referencia) - Number(b.anioReferencia ?? b.anio_referencia);
+                });
+                renderReferenciasHistoricas(referencias);
+                $('#referenciaHistoricaAnio, #referenciaHistoricaValor, #referenciaHistoricaHoja, #referenciaHistoricaFila').val('');
+                mostrarNotyf('success', response.men || 'Referencia histórica registrada.');
+            },
+            error: function (xhr) {
+                const mensaje = xhr.responseJSON?.errors
+                    ? Object.values(xhr.responseJSON.errors).flat().join(' ')
+                    : (xhr.responseJSON?.message || 'No se pudo registrar la referencia histórica.');
+                mostrarNotyf('error', mensaje);
+            }
         });
     });
 
@@ -371,6 +451,8 @@ $(document).ready(function () {
             const bien = response.bien;
             $('#idBien').val(bien.idBien);
             $('#cbiBien').val(bien.cbi || '');
+            $('#codigoPatrimonialBien').val(bien.codigoPatrimonial || '');
+            $('#colorBien').val(bien.color || '');
             $('#descripcionBien').val(bien.descripcion || '');
             $('#serieMedidaBien').val(bien.serieMedida || '');
             $('#otrasEspecificacionesBien').val(bien.otrasEspecificaciones || '');

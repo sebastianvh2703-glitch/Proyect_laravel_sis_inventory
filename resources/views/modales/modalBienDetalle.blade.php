@@ -36,6 +36,14 @@
                         <div id="detalleBienCbi" class="form-control-plaintext">S/M</div>
                     </div>
                     <div class="col-md-3">
+                        <label class="form-label fw-semibold">Código patrimonial</label>
+                        <div id="detalleBienCodigoPatrimonial" class="form-control-plaintext">S/M</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold">Color</label>
+                        <div id="detalleBienColor" class="form-control-plaintext">S/M</div>
+                    </div>
+                    <div class="col-md-3">
                         <label class="form-label fw-semibold">Marca</label>
                         <div id="detalleBienMarca" class="form-control-plaintext">S/M</div>
                     </div>
@@ -56,6 +64,48 @@
                         <div id="detalleBienEspecificaciones" class="form-control-plaintext">S/M</div>
                     </div>
                 </div>
+
+                <hr class="my-4">
+                <h6 class="mb-3">Referencias históricas</h6>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th>Año</th>
+                                <th>Valor original</th>
+                                <th>Hoja origen</th>
+                                <th>Fila origen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="referenciasHistoricasBien">
+                            <tr><td colspan="4" class="text-muted">No hay referencias registradas.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <form id="frmReferenciaHistoricaBien" style="display: none;">
+                    <input type="hidden" id="referenciaHistoricaIdBien" name="idBien">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-sm-2">
+                            <label for="referenciaHistoricaAnio" class="form-label">Año</label>
+                            <input type="number" id="referenciaHistoricaAnio" name="anioReferencia" class="form-control" min="1" max="65535" required>
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="referenciaHistoricaValor" class="form-label">Valor original</label>
+                            <input type="text" id="referenciaHistoricaValor" name="valorOriginal" class="form-control" maxlength="255" required>
+                        </div>
+                        <div class="col-sm-3">
+                            <label for="referenciaHistoricaHoja" class="form-label">Hoja origen</label>
+                            <input type="text" id="referenciaHistoricaHoja" name="hojaOrigen" class="form-control" maxlength="100">
+                        </div>
+                        <div class="col-sm-2">
+                            <label for="referenciaHistoricaFila" class="form-label">Fila origen</label>
+                            <input type="number" id="referenciaHistoricaFila" name="filaOrigen" class="form-control" min="1">
+                        </div>
+                        <div class="col-sm-1 d-grid">
+                            <button type="submit" class="btn btn-primary" title="Registrar referencia"><i class="bi bi-plus-lg"></i></button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>

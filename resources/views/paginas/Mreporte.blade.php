@@ -55,6 +55,8 @@
                         <th>Acta</th>
                         <th>Tipo</th>
                         <th>Fecha</th>
+                        <th>Fecha cierre</th>
+                        <th>Fecha anulación</th>
                         <th>Responsables</th>
                         <th>Bienes</th>
                         <th>Estado</th>

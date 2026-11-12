@@ -152,13 +152,13 @@
                 </tr>
                 <tr>
                     <th>Coordinador</th>
-                    <td>{{ trim((($inventario['coordinador_area']['nombre'] ?? $inventario['coordinadorArea']['nombre'] ?? '') . ' ' . ($inventario['coordinador_area']['apellido'] ?? $inventario['coordinadorArea']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
+                    <td>{{ trim((string) ($inventario['nombreCoordinadorArea'] ?? '')) ?: (!empty($inventario['idCoordinadorArea']) ? 'No registrado' : 'No asignado') }}</td>
                     <th>Asistente T1</th>
-                    <td>{{ trim((($inventario['asistente_area_t1']['nombre'] ?? $inventario['asistenteAreaT1']['nombre'] ?? '') . ' ' . ($inventario['asistente_area_t1']['apellido'] ?? $inventario['asistenteAreaT1']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
+                    <td>{{ trim((string) ($inventario['nombreAsistenteAreaT1'] ?? '')) ?: (!empty($inventario['idAsistenteAreaT1']) ? 'No registrado' : 'No asignado') }}</td>
                 </tr>
                 <tr>
                     <th>Asistente T2</th>
-                    <td colspan="3">{{ trim((($inventario['asistente_area_t2']['nombre'] ?? $inventario['asistenteAreaT2']['nombre'] ?? '') . ' ' . ($inventario['asistente_area_t2']['apellido'] ?? $inventario['asistenteAreaT2']['apellido'] ?? ''))) ?: 'No asignado' }}</td>
+                    <td colspan="3">{{ trim((string) ($inventario['nombreAsistenteAreaT2'] ?? '')) ?: (!empty($inventario['idAsistenteAreaT2']) ? 'No registrado' : 'No asignado') }}</td>
                 </tr>
                 <tr>
                     <th>Estado</th>
@@ -166,20 +166,28 @@
                     <th>Observación</th>
                     <td>{{ $inventario['observacion'] ?: 'Sin observaciones' }}</td>
                 </tr>
+                <tr>
+                    <th>Fecha de cierre</th>
+                    <td>{{ !empty($inventario['fechaCierre']) ? \Carbon\Carbon::parse($inventario['fechaCierre'])->format('d/m/Y H:i') : 'No registrada' }}</td>
+                    <th>Fecha de anulación</th>
+                    <td>{{ !empty($inventario['fechaAnulacion']) ? \Carbon\Carbon::parse($inventario['fechaAnulacion'])->format('d/m/Y H:i') : 'No registrada' }}</td>
+                </tr>
             </table>
 
             @if ($detalles->isNotEmpty())
                 <table>
                     <thead>
                         <tr>
-                            <th style="width: 6%;">N°</th>
-                            <th style="width: 10%;">CBI</th>
-                            <th style="width: 25%;">Descripción</th>
-                            <th style="width: 12%;">Marca</th>
-                            <th style="width: 12%;">Modelo</th>
-                            <th style="width: 14%;">Serie/Medida</th>
-                            <th style="width: 11%;">Estado</th>
-                            <th style="width: 10%;">Especificaciones</th>
+                            <th style="width: 5%;">N°</th>
+                            <th style="width: 8%;">CBI</th>
+                            <th style="width: 22%;">Descripción</th>
+                            <th style="width: 10%;">Marca</th>
+                            <th style="width: 10%;">Modelo</th>
+                            <th style="width: 12%;">Serie/Medida</th>
+                            <th style="width: 8%;">Estado</th>
+                            <th style="width: 7%;">Especificaciones</th>
+                            <th style="width: 10%;">Código patrimonial</th>
+                            <th style="width: 8%;">Color</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -191,7 +199,7 @@
                         @foreach ($agrupado as $grupo => $items)
                             @if ($grupo !== 'OTROS BIENES')
                                 <tr>
-                                    <td colspan="8" class="grupo">{{ strtoupper($grupo) }}</td>
+                                    <td colspan="10" class="grupo">{{ strtoupper($grupo) }}</td>
                                 </tr>
                             @endif
 
@@ -205,13 +213,15 @@
                                     <td>{{ $detalle->serieMedida ?: 'S/N' }}</td>
                                     <td>{{ $detalle->nombreEstado ?: 'Sin estado' }}</td>
                                     <td>{{ $detalle->otrasEspecificaciones ?: 'Sin especificaciones' }}</td>
+                                    <td>{{ $detalle->codigoPatrimonial }}</td>
+                                    <td>{{ $detalle->color }}</td>
                                 </tr>
                             @endforeach
                         @endforeach
 
                         @if ($agrupado->has('OTROS BIENES'))
                             <tr>
-                                <td colspan="8" class="grupo">OTROS BIENES</td>
+                                <td colspan="10" class="grupo">OTROS BIENES</td>
                             </tr>
                             @foreach ($agrupado['OTROS BIENES'] as $detalle)
                                 <tr>
@@ -223,6 +233,8 @@
                                     <td>{{ $detalle->serieMedida ?: 'S/N' }}</td>
                                     <td>{{ $detalle->nombreEstado ?: 'Sin estado' }}</td>
                                     <td>{{ $detalle->otrasEspecificaciones ?: 'Sin especificaciones' }}</td>
+                                    <td>{{ $detalle->codigoPatrimonial }}</td>
+                                    <td>{{ $detalle->color }}</td>
                                 </tr>
                             @endforeach
                         @endif
