@@ -67,7 +67,27 @@ class UsuarioController extends Controller
 
     public function listarUsuarios(Request $request)
     {
-        $usuarios = Usuario::with(['personal', 'rol'])
+        $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
+        $rolActual = Permisos::normalizarRol((string) ($usuarioActual?->rol?->nombreRol ?? ''));
+        $query = Usuario::with(['personal', 'rol']);
+
+        if ($rolActual === 'COORDINADOR' && $usuarioActual->st_registro && $usuarioActual->rol?->st_registro) {
+            $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuarioActual->idUsuario);
+            $idsRolesAsignables = Rol::query()->where('st_registro', true)->get()
+                ->filter(fn (Rol $rol) => in_array(Permisos::normalizarRol($rol->nombreRol), ['ASISTENTE', 'CONSULTA'], true))
+                ->pluck('idRol')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $query->whereIn('idRol', $idsRolesAsignables ?: [0])
+                ->whereHas('usuarioProgramaEstudios', function ($asignaciones) use ($idsProgramas) {
+                    $asignaciones->where('acceso', true)->whereIn('idProgramaEstudio', $idsProgramas ?: [0]);
+                });
+        } elseif ($rolActual !== 'ADMINISTRADOR' || !$usuarioActual?->st_registro || !$usuarioActual?->rol?->st_registro) {
+            abort(403, 'No tienes permisos para consultar usuarios.');
+        }
+
+        $usuarios = $query
             ->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('nickname')
             ->get();
@@ -105,7 +125,14 @@ class UsuarioController extends Controller
 
     public function obtenerUsuarioPorId(Request $request)
     {
-        $usuario = Usuario::with(['usuarioProgramaEstudios.programaEstudio'])->findOrFail($request->id_usuario);
+        $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
+        $usuario = Usuario::with('rol')->findOrFail($request->id_usuario);
+        abort_unless(Permisos::puedeGestionarUsuario($usuarioActual, $usuario), 403, 'No tienes permisos para consultar este usuario.');
+
+        $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuarioActual->idUsuario);
+        $usuario->load(['usuarioProgramaEstudios' => function ($asignaciones) use ($idsProgramas) {
+            $asignaciones->whereIn('idProgramaEstudio', $idsProgramas ?: [0])->with('programaEstudio');
+        }]);
 
         $permisosGuardados = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->where('puede_editar', true)->pluck('catalogo')->all();
         $tieneConfiguracion = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->exists();
@@ -246,12 +273,7 @@ class UsuarioController extends Controller
 
             $rolActual = Permisos::normalizarRol($usuarioActual->rol->nombreRol);
             $rolObjetivo = Permisos::normalizarRol($usuario->rol?->nombreRol);
-            $esAdministrador = $rolActual === 'ADMINISTRADOR';
-            $esUsuarioPermitidoParaCoordinador = in_array($rolObjetivo, ['ASISTENTE', 'CONSULTA'], true);
-
-            if (!$esAdministrador && ($rolActual !== 'COORDINADOR' || !$esUsuarioPermitidoParaCoordinador)) {
-                abort(403, 'No tienes permisos para activar o desactivar esta cuenta.');
-            }
+            abort_unless($rolActual === 'ADMINISTRADOR', 403, 'Solo el Administrador puede activar o desactivar cuentas.');
 
             $nuevoEstado = !$usuario->st_registro;
 

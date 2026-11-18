@@ -13,26 +13,9 @@ class UpdateUsuarioRequest extends FormRequest
     public function authorize(): bool
     {
         $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
-
-        if (!$usuarioActual || !$usuarioActual->st_registro || !$usuarioActual->rol || !$usuarioActual->rol->st_registro) {
-            return false;
-        }
-
-        $rolActual = Permisos::normalizarRol((string) $usuarioActual->rol->nombreRol);
-
-        if ($rolActual === 'ADMINISTRADOR') {
-            return true;
-        }
-
-        if ($rolActual !== 'COORDINADOR') {
-            return false;
-        }
-
         $usuarioDestino = Usuario::with('rol')->find((int) $this->input('id'));
-        $rolDestino = Permisos::normalizarRol((string) ($usuarioDestino?->rol?->nombreRol ?? ''));
 
-        return $usuarioDestino
-            && in_array($rolDestino, ['ASISTENTE', 'CONSULTA'], true);
+        return Permisos::puedeGestionarUsuario($usuarioActual, $usuarioDestino);
     }
 
     public function rules(): array

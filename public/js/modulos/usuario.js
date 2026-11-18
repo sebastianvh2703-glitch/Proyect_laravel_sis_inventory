@@ -41,7 +41,7 @@ $(document).ready(function () {
                 const puedeGestionarUsuario = window.usuarioPuedeAsignarRolesPrivilegiados || rolAsignablePorCoordinador(row.rol?.nombreRol);
                 let botonEstado = '';
 
-                if (puedeGestionarUsuario) {
+                if (window.usuarioPuedeAsignarRolesPrivilegiados && puedeGestionarUsuario) {
                     if (row.st_registro) {
                         const esUltimoAdministradorActivo = esAdministrador(row.rol?.nombreRol)
                             && !window.hayMasDeUnAdministradorActivo;

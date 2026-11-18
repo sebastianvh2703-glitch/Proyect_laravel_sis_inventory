@@ -493,8 +493,16 @@ class UsuarioProgramasTest extends TestCase
         ]);
     }
 
-    public function test_coordinador_solo_cambia_estado_de_asistente_y_consulta(): void
+    public function test_coordinador_no_puede_activar_ni_desactivar_cuentas(): void
     {
+        $institucion = Institucion::create([
+            'ruc' => '12345678994',
+            'nombre' => 'Institución para estado de cuentas',
+        ]);
+        $programa = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa para estado de cuentas',
+        ]);
         $personalCoordinador = Personal::create([
             'apellido' => 'Coordinador', 'nombre' => 'Actual', 'dni' => '12345686',
         ]);
@@ -511,12 +519,15 @@ class UsuarioProgramasTest extends TestCase
             'apellido' => 'Consulta', 'nombre' => 'Permitido', 'dni' => '12345690',
         ]);
 
-        $coordinador = $this->createUserForPersonal($personalCoordinador, 'Coordinador', []);
+        $coordinador = $this->createUserForPersonal($personalCoordinador, 'Coordinador', [$programa->idProgramaEstudio]);
         $otroCoordinador = $this->createUserForPersonal($personalOtroCoordinador, 'Coordinador', []);
         $administrador = $this->createUserForPersonal($personalAdministrador, 'Administrador', []);
-        $asistente = $this->createUserForPersonal($personalAsistente, 'Asistente de Sala', []);
-        $consulta = $this->createUserForPersonal($personalConsulta, 'Consulta', []);
-        $sesion = $this->withAuthenticatedSession(['idUsuario' => $coordinador->idUsuario]);
+        $asistente = $this->createUserForPersonal($personalAsistente, 'Asistente de Sala', [$programa->idProgramaEstudio]);
+        $consulta = $this->createUserForPersonal($personalConsulta, 'Consulta', [$programa->idProgramaEstudio]);
+        $sesion = $this->withAuthenticatedSession([
+            'idUsuario' => $coordinador->idUsuario,
+            'programas' => [$programa->idProgramaEstudio],
+        ]);
 
         $sesion->get('/modulo/usuarios')
             ->assertOk()
@@ -524,11 +535,11 @@ class UsuarioProgramasTest extends TestCase
 
         foreach ([$asistente, $consulta] as $usuarioPermitido) {
             $sesion->postJson('/usuario/eliminar', ['id_usuario' => $usuarioPermitido->idUsuario])
-                ->assertOk()
-                ->assertJsonPath('activo', false);
-            $sesion->postJson('/usuario/eliminar', ['id_usuario' => $usuarioPermitido->idUsuario])
-                ->assertOk()
-                ->assertJsonPath('activo', true);
+                ->assertForbidden();
+            $this->assertDatabaseHas('usuarios', [
+                'idUsuario' => $usuarioPermitido->idUsuario,
+                'st_registro' => true,
+            ]);
         }
 
         foreach ([$administrador, $otroCoordinador] as $usuarioPrivilegiado) {
@@ -539,6 +550,95 @@ class UsuarioProgramasTest extends TestCase
                 'st_registro' => true,
             ]);
         }
+    }
+
+    public function test_coordinador_solo_lista_y_consulta_usuarios_con_acceso_activo_a_su_programa(): void
+    {
+        $institucion = Institucion::create([
+            'ruc' => '12345678995',
+            'nombre' => 'Institución para alcance de usuarios',
+        ]);
+        $programaPermitido = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa permitido de usuarios',
+        ]);
+        $programaAjeno = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa ajeno de usuarios',
+        ]);
+        $coordinador = $this->createUserForPersonal(Personal::create([
+            'apellido' => 'Coordinador', 'nombre' => 'Ámbito', 'dni' => '12345694',
+        ]), 'Coordinador', [$programaPermitido->idProgramaEstudio]);
+        $asistentePermitido = $this->createUserForPersonal(Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Permitido', 'dni' => '12345695',
+        ]), 'Asistente de Sala', [$programaPermitido->idProgramaEstudio]);
+        $asistenteAjeno = $this->createUserForPersonal(Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Ajeno', 'dni' => '12345696',
+        ]), 'Asistente de Sala', [$programaAjeno->idProgramaEstudio]);
+        $asistenteMixto = $this->createUserForPersonal(Personal::create([
+            'apellido' => 'Asistente', 'nombre' => 'Mixto', 'dni' => '12345697',
+        ]), 'Asistente de Sala', [$programaPermitido->idProgramaEstudio, $programaAjeno->idProgramaEstudio]);
+        $administrador = $this->createUserForPersonal(Personal::create([
+            'apellido' => 'Administrador', 'nombre' => 'Protegido', 'dni' => '12345698',
+        ]), 'Administrador', [$programaPermitido->idProgramaEstudio]);
+        $otroCoordinador = $this->createUserForPersonal(Personal::create([
+            'apellido' => 'Coordinador', 'nombre' => 'Protegido', 'dni' => '12345699',
+        ]), 'Coordinador', [$programaPermitido->idProgramaEstudio]);
+
+        $sesion = $this->withAuthenticatedSession([
+            'idUsuario' => $coordinador->idUsuario,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ]);
+
+        $sesion->getJson('/usuario/listar')
+            ->assertOk()
+            ->assertJsonFragment(['nickname' => $asistentePermitido->nickname])
+            ->assertJsonFragment(['nickname' => $asistenteMixto->nickname])
+            ->assertJsonMissing(['nickname' => $asistenteAjeno->nickname])
+            ->assertJsonMissing(['nickname' => $administrador->nickname])
+            ->assertJsonMissing(['nickname' => $otroCoordinador->nickname]);
+
+        $sesion->getJson('/usuario/obtener?id_usuario=' . $asistenteAjeno->idUsuario)->assertForbidden();
+        $sesion->getJson('/usuario/obtener?id_usuario=' . $administrador->idUsuario)->assertForbidden();
+        $sesion->getJson('/usuario/obtener?id_usuario=' . $otroCoordinador->idUsuario)->assertForbidden();
+
+        $sesion->getJson('/usuario/obtener?id_usuario=' . $asistenteMixto->idUsuario)
+            ->assertOk()
+            ->assertJsonCount(1, 'usuario.usuario_programa_estudios')
+            ->assertJsonPath('usuario.usuario_programa_estudios.0.idProgramaEstudio', $programaPermitido->idProgramaEstudio);
+
+        $sesion->getJson('/usuario-programa/listar?id_usuario=' . $asistenteAjeno->idUsuario)->assertForbidden();
+        $sesion->getJson('/usuario-programa/listar?id_usuario=' . $asistenteMixto->idUsuario)
+            ->assertOk()
+            ->assertJsonCount(1, 'usuario.usuario_programa_estudios')
+            ->assertJsonPath('usuario.usuario_programa_estudios.0.idProgramaEstudio', $programaPermitido->idProgramaEstudio)
+            ->assertJsonCount(1, 'programas');
+
+        $sesion->postJson('/usuario/editar', [
+            'id' => $asistenteAjeno->idUsuario,
+            'nickname' => $asistenteAjeno->nickname,
+            'idPersonal' => $asistenteAjeno->idPersonal,
+            'idRol' => $asistenteAjeno->idRol,
+            'programas' => [$programaPermitido->idProgramaEstudio],
+        ])->assertForbidden();
+        $sesion->postJson('/usuario/eliminar', ['id_usuario' => $asistenteAjeno->idUsuario])->assertForbidden();
+        $sesion->postJson('/usuario-programa/asignar', [
+            'id_usuario' => $asistenteAjeno->idUsuario,
+            'programas' => [[
+                'id_programa_estudio' => $programaPermitido->idProgramaEstudio,
+                'acceso' => true,
+            ]],
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('usuarios', [
+            'idUsuario' => $asistenteAjeno->idUsuario,
+            'st_registro' => true,
+            'idPersonal' => $asistenteAjeno->idPersonal,
+        ]);
+        $this->assertDatabaseMissing('usuario_programaestudios', [
+            'idUsuario' => $asistenteAjeno->idUsuario,
+            'idProgramaEstudio' => $programaPermitido->idProgramaEstudio,
+        ]);
     }
 
     public function test_asistente_y_consulta_no_pueden_cambiar_el_estado_de_usuarios(): void

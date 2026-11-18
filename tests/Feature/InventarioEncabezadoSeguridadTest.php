@@ -112,6 +112,39 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         $this->assertDatabaseCount('detalle_inventarios', 0);
     }
 
+    public function test_actualizar_rechaza_sala_ocupada_sin_alterar_datos_ni_historial(): void
+    {
+        $inventario = $this->crearInventario($this->programa, $this->sala, 'ABIERTO', '00000181');
+        $inventario->update([
+            'nombreCoordinadorArea' => 'Snapshot coordinador original',
+            'nombreAsistenteAreaT1' => 'Snapshot asistente original',
+            'fechaCierre' => null,
+            'fechaAnulacion' => null,
+        ]);
+        $this->crearInventario($this->programa, $this->otraSala, 'ABIERTO', '00000182');
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/inventario/editar', $this->datosActualizacion($inventario, [
+                'idSala' => $this->otraSala->idSala,
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Ya existe un inventario abierto en esta sala.');
+
+        $this->assertDatabaseHas('inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'idSala' => $this->sala->idSala,
+            'serie' => '2026-II',
+            'numero' => '00000181',
+            'st_inventario' => 'ABIERTO',
+            'nombreCoordinadorArea' => 'Snapshot coordinador original',
+            'nombreAsistenteAreaT1' => 'Snapshot asistente original',
+            'fechaCierre' => null,
+            'fechaAnulacion' => null,
+        ]);
+        $this->assertDatabaseCount('inventarios', 2);
+        $this->assertDatabaseCount('inventario_reaperturas', 0);
+    }
+
     public function test_actualizar_permite_cambiar_programa_y_sala_de_inventario_vacio_autorizado(): void
     {
         $programaDestino = Programa_Estudio::create([
@@ -964,6 +997,40 @@ class InventarioEncabezadoSeguridadTest extends TestCase
             'fechaCierre' => '2026-10-02 08:00:00',
             'fechaAnulacion' => '2026-10-02 09:00:00',
         ]);
+    }
+
+    public function test_reapertura_se_rechaza_si_la_sala_ya_tiene_otro_inventario_abierto(): void
+    {
+        $cerrado = $this->crearInventario($this->programa, $this->sala, 'CERRADO', '00000183');
+        $cerrado->update([
+            'fechaCierre' => '2026-11-01 09:30:00',
+            'nombreCoordinadorArea' => 'Snapshot coordinador cerrado',
+            'nombreAsistenteAreaT1' => 'Snapshot asistente cerrado',
+        ]);
+        $this->crearInventario($this->programa, $this->sala, 'ABIERTO', '00000184');
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/inventario/estado', [
+                'id_inventario' => $cerrado->idInventario,
+                'st_inventario' => 'ABIERTO',
+                'motivo_reapertura' => 'Reapertura solicitada con justificación',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Ya existe un inventario abierto en esta sala.');
+
+        $this->assertDatabaseHas('inventarios', [
+            'idInventario' => $cerrado->idInventario,
+            'idSala' => $this->sala->idSala,
+            'serie' => '2026-II',
+            'numero' => '00000183',
+            'st_inventario' => 'CERRADO',
+            'nombreCoordinadorArea' => 'Snapshot coordinador cerrado',
+            'nombreAsistenteAreaT1' => 'Snapshot asistente cerrado',
+            'fechaCierre' => '2026-11-01 09:30:00',
+            'fechaAnulacion' => null,
+        ]);
+        $this->assertDatabaseCount('inventarios', 2);
+        $this->assertDatabaseCount('inventario_reaperturas', 0);
     }
 
     public function test_administrador_puede_reabrir_inventario_de_programa_inactivo(): void

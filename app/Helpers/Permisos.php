@@ -3,6 +3,7 @@
 namespace App\Helpers;
 
 use Illuminate\Support\Facades\DB;
+use App\Models\Usuario;
 
 class Permisos
 {
@@ -50,6 +51,31 @@ class Permisos
     public static function esConsulta(): bool
     {
         return self::rolActual() === 'CONSULTA';
+    }
+
+    public static function puedeGestionarUsuario(?Usuario $usuarioActual, ?Usuario $usuarioDestino): bool
+    {
+        if (!$usuarioActual || !$usuarioActual->st_registro || !$usuarioActual->rol || !$usuarioActual->rol->st_registro || !$usuarioDestino) {
+            return false;
+        }
+
+        $rolActual = self::normalizarRol((string) $usuarioActual->rol->nombreRol);
+        if ($rolActual === 'ADMINISTRADOR') {
+            return true;
+        }
+
+        $rolDestino = self::normalizarRol((string) ($usuarioDestino->rol?->nombreRol ?? ''));
+        if ($rolActual !== 'COORDINADOR' || !in_array($rolDestino, ['ASISTENTE', 'CONSULTA'], true)) {
+            return false;
+        }
+
+        $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuarioActual->idUsuario);
+
+        return $idsProgramas !== []
+            && $usuarioDestino->usuarioProgramaEstudios()
+                ->where('acceso', true)
+                ->whereIn('idProgramaEstudio', $idsProgramas)
+                ->exists();
     }
 
     public static function puedeEditar(): bool

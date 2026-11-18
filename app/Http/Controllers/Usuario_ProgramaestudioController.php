@@ -18,9 +18,16 @@ class Usuario_ProgramaestudioController extends Controller
             'id_usuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],
         ]);
 
-        $usuario = Usuario::with('usuarioProgramaEstudios.programaEstudio')->findOrFail($request->id_usuario);
+        $usuario = Usuario::with('rol')->findOrFail($request->id_usuario);
         $this->asegurarPuedeGestionarUsuario($usuario);
-        $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) session('idUsuario'));
+        $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
+        $esAdministrador = Permisos::normalizarRol((string) ($usuarioActual?->rol?->nombreRol ?? '')) === 'ADMINISTRADOR';
+        $idsProgramas = $esAdministrador
+            ? Programa_Estudio::query()->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->all()
+            : Usuario::idsProgramasPermitidosParaSesion((int) session('idUsuario'));
+        $usuario->load(['usuarioProgramaEstudios' => function ($asignaciones) use ($idsProgramas) {
+            $asignaciones->whereIn('idProgramaEstudio', $idsProgramas ?: [0])->with('programaEstudio');
+        }]);
         $programas = Programa_Estudio::whereIn('idProgramaEstudio', $idsProgramas ?: [0])
             ->orderBy('nombre')
             ->get();
@@ -101,15 +108,7 @@ class Usuario_ProgramaestudioController extends Controller
             abort(403, 'La sesión no es válida.');
         }
 
-        $rolActual = Permisos::normalizarRol((string) $usuarioActual->rol->nombreRol);
-
-        if ($rolActual === 'ADMINISTRADOR') {
-            return;
-        }
-
-        $rolDestino = Permisos::normalizarRol((string) ($usuarioDestino->rol?->nombreRol ?? ''));
-
-        if ($rolActual !== 'COORDINADOR' || !in_array($rolDestino, ['ASISTENTE', 'CONSULTA'], true)) {
+        if (!Permisos::puedeGestionarUsuario($usuarioActual, $usuarioDestino)) {
             abort(403, 'No tienes permisos para gestionar este usuario.');
         }
     }
