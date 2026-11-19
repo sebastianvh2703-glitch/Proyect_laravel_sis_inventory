@@ -69,4 +69,28 @@ class AsistenteConsultaRolesTest extends TestCase
             'nombreRol' => 'Rol no permitido',
         ]);
     }
+
+    public function test_consulta_puede_listar_roles_en_modo_solo_lectura(): void
+    {
+        $rolConsulta = Rol::create(['nombreRol' => 'Consulta']);
+        $personal = Personal::create([
+            'apellido' => 'Prueba',
+            'nombre' => 'Consulta',
+            'dni' => '87654323',
+        ]);
+        $usuario = Usuario::create([
+            'nickname' => 'consulta-roles',
+            'password' => Hash::make('clave-segura'),
+            'idPersonal' => $personal->idPersonal,
+            'idRol' => $rolConsulta->idRol,
+        ]);
+
+        $this->withSession([
+            'usuario' => $usuario->nickname,
+            'idUsuario' => $usuario->idUsuario,
+            'nomRol' => 'Consulta',
+        ])->getJson('/rol/listar')
+            ->assertOk()
+            ->assertJsonFragment(['nombreRol' => 'Consulta']);
+    }
 }

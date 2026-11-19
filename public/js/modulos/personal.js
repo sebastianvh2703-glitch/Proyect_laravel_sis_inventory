@@ -47,10 +47,15 @@ $(document).ready(function () {
                     return '<div class="d-flex justify-content-center gap-2">' + botonDetalle + '<span class="text-muted small">Solo lectura</span></div>';
                 }
 
-                const botonEditar = row.st_registro
+                const puedeEditarRegistro = row.puede_editar !== false;
+                const botonEditar = row.st_registro && puedeEditarRegistro
                     ? '<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="' + id + '" title="Editar"><i class="bi bi-pencil"></i></button>'
                     : '';
-                const botonEstado = row.st_registro
+                const botonEstado = !puedeEditarRegistro
+                    ? '<span class="text-muted small">Solo consulta</span>'
+                    : row.st_registro && row.puede_desactivar === false
+                        ? ''
+                        : row.st_registro
                     ? '<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="' + id + '" title="Desactivar"><i class="bi bi-trash"></i></button>'
                     : '<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="' + id + '" title="Activar"><i class="bi bi-check-lg"></i></button>';
 

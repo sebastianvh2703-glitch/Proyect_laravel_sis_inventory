@@ -1,59 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Inventra v3
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistema institucional para administrar bienes, salas, grupos, programas e inventarios del IESTP Julio César Tello.
 
-## About Laravel
+## Requisitos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.2 o posterior compatible con Composer.
+- Composer.
+- MariaDB/MySQL para una instalación institucional. Use SQLite solo para pruebas o demostraciones aisladas.
+- Node.js y npm para compilar los recursos del frontend.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Las dependencias PHP y sus versiones compatibles están fijadas en `composer.lock`. Instale con `composer install`; no ejecute `composer update` en una instalación.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Instalación institucional
 
-## Learning Laravel
+1. Clone la rama de trabajo aprobada y entre al directorio del proyecto.
+2. Instale dependencias y prepare la configuración local:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+   ```powershell
+   composer install
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+   php artisan key:generate
+   ```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+3. Edite `.env` localmente con la conexión MariaDB que le proporcione el administrador de la base. No publique ese archivo ni comparta sus credenciales. Configure `DB_CONNECTION=mysql`, host, puerto, base, usuario y contraseña del entorno correspondiente.
+4. Antes de continuar, confirme con el administrador que la base seleccionada es la destinada a esta instalación y que existe respaldo. Ejecute las migraciones:
 
-## Laravel Sponsors
+   ```powershell
+   php artisan migrate
+   ```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+5. Prepare los catálogos y programas institucionales:
 
-### Premium Partners
+   ```powershell
+   php artisan db:seed
+   ```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+   `DatabaseSeeder` llama a `InstitucionalSeeder`. Este es idempotente, conserva registros existentes y detiene la transacción ante conflictos de identidad, duplicados normalizados o catálogos inactivos. La transición de Computación e Informática a DSI conserva el ID y las relaciones, y deja la denominación anterior en la observación existente. Si encuentra ambos registros, no los fusiona y aborta para revisión manual.
 
-## Contributing
+6. Cree el primer Administrador con datos reales y contraseña ingresada de forma oculta:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+   ```powershell
+   php artisan inventra:crear-administrador
+   ```
 
-## Code of Conduct
+   El comando no define una contraseña predeterminada. Se detiene si ya existe una cuenta Administrador. Mantenga una copia de seguridad y guarde la contraseña por el procedimiento institucional.
+7. Instale y compile el frontend:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+   ```powershell
+   npm ci
+   npm run build
+   ```
 
-## Security Vulnerabilities
+8. Para una demostración local, inicie Laravel:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+   ```powershell
+   php artisan serve --host=127.0.0.1 --port=8000
+   ```
 
-## License
+   Abra `http://127.0.0.1:8000`. `artisan serve` es para demostración/desarrollo; para operación institucional use el servidor web aprobado por la institución.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Datos preparados y límites
+
+- Los roles, la institución, programas, estados, tipos, marcas y parejas marca-modelo se preparan desde el seeder institucional.
+- Los cuatro estados son NUEVO, BUENO, REGULAR y MALO. Los códigos `1`, `2`, `3` y `4` del Excel no se convierten a esos estados: su equivalencia institucional aún requiere confirmación.
+- `SATRA` y `DAHUA` se excluyen del catálogo Tipo porque aparecen en descripciones y su clasificación no está confirmada. Los valores originales del Excel no se sustituyen ni se importan con el seeder.
+- No se generan bienes, salas, grupos ni usuarios Consulta automáticamente. Las hojas del Excel son procedencia de datos, no una definición confirmada de salas.
+- Para registrar a Pedro Bravo, Segundo Teodulo Sanchez Rodriguez y Luis Alberto Gutierrez Chura se necesitan sus DNI reales de ocho dígitos. No se generan identificadores ni cuentas ficticias.
+- Para Coordinador, Asistente y Consulta hacen falta cuentas vinculadas a Personal, roles activos y asignaciones explícitas al programa. No se crean contraseñas de esas cuentas automáticamente.
+- La importación del Excel dispone de pantalla de revisión, pero la carga de los 644 bienes reales requiere revisión y aprobación de filas, estados y relaciones; no se ejecuta durante la instalación.
+
+## Datos de demostración
+
+`DemoSeeder` y sus seeders heredados (`CatalogosSeeder`, `UsuarioSeeder`, `PersonalSeeder`) son solo para bases desechables. Crean datos sinteticos. Si la cuenta demo `admin` no existe, `UsuarioSeeder` solicita una contrasena sin eco y pide confirmarla; solo guarda el hash y conserva intacta una cuenta existente. Nunca ejecute estos seeders en bases institucionales, compartidas o de produccion.
+
+`DemoInventariosSeeder` también es independiente y está destinado a una base aislada preparada expresamente para la demostración. No se ejecuta desde `DatabaseSeeder`.
+
+## Módulos
+
+La aplicación incluye acceso y dashboard; Personal, usuarios y asignaciones de programa; programas, salas y grupos; bienes y catálogos; inventarios y sus detalles; reportes, impresión y Excel; e importación revisable de bienes desde Excel. El acceso a datos se limita por rol y programa. Consulta es de solo lectura; Administrador, Coordinador y Asistente tienen capacidades distintas según el módulo.
+
+Las pruebas automatizadas están configuradas para SQLite en memoria (`phpunit.xml`). Ejecútelas con:
+
+```powershell
+php artisan test
+```
+
+## Primera instalación: lista de control
+
+- Confirmar el entorno y la base destino con el administrador.
+- Revisar conflictos institucionales antes de `migrate`/`db:seed`.
+- Crear el Administrador con el comando interactivo y datos reales.
+- Registrar Personal con DNI verificado; después crear usuarios, asignar roles y habilitar solo los programas autorizados.
+- Confirmar responsables DSI y las relaciones de salas antes de cargar bienes.
+- Resolver institucionalmente la leyenda de estados y revisar duplicados del Excel antes de importar.
+- Mantener fuera del despliegue `.env`, Excel de datos personales, `a.out`, harness local, manifiestos y artefactos de pruebas.

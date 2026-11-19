@@ -6,6 +6,7 @@ use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\GrupoController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstitucionController;
+use App\Http\Controllers\ImportacionBienesController;
 use App\Http\Controllers\InventarioController;
 use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\ModeloController;
@@ -73,6 +74,15 @@ Route::middleware('sesion')->group(function () {
         })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('bien.index');
     });
 
+    Route::controller(ImportacionBienesController::class)->group(function () {
+        Route::get('modulo/importar-bienes', 'index')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('importacion-bienes.index');
+        Route::post('importacion-bienes/previsualizar', 'previsualizar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('importacion-bienes.previsualizar');
+        Route::post('importacion-bienes/catalogo', 'crearCatalogo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('importacion-bienes.catalogo.agregar');
+        Route::post('importacion-bienes/importar', 'importar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('importacion-bienes.importar');
+        Route::post('importacion-bienes/exportar', 'exportar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('importacion-bienes.exportar');
+        Route::post('importacion-bienes/cancelar', 'cancelar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('importacion-bienes.cancelar');
+    });
+
     Route::controller(InventarioController::class)->group(function () {
         Route::get('inventario/listar', 'listarInventarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.lista');
         Route::post('inventario/preferencia-anulados', 'guardarPreferenciaAnulados')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.preferencia-anulados');
@@ -130,7 +140,7 @@ Route::middleware('sesion')->group(function () {
     });
 
     Route::controller(RolController::class)->group(function () {
-        Route::get('rol/listar', 'listarRoles')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('rol.lista');
+        Route::get('rol/listar', 'listarRoles')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('rol.lista');
         Route::post('rol/agregar', 'guardarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.agregar');
         Route::get('rol/obtener', 'obtenerRolPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.rol');
         Route::post('rol/editar', 'actualizarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.editar');

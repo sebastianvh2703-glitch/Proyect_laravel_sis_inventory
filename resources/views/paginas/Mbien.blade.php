@@ -8,9 +8,14 @@
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h4 class="mb-0">Catálogo de bienes</h4>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarBien">
-                <i class="bi bi-plus-lg"></i> Nuevo bien
-            </button>
+            <div class="d-flex gap-2 flex-wrap">
+                @if (\App\Helpers\Permisos::puedeEditar() || \App\Helpers\Permisos::esAsistente())
+                    <a href="{{ route('importacion-bienes.index') }}" class="btn btn-outline-primary">Importar desde Excel</a>
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarBien">
+                        <i class="bi bi-plus-lg"></i> Nuevo bien
+                    </button>
+                @endif
+            </div>
         </div>
 
         <div class="table-responsive">

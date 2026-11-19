@@ -90,7 +90,15 @@ class Permisos
 
     public static function puedeEditarCatalogo(string $catalogo, ?int $idUsuario = null): bool
     {
-        if (!in_array($catalogo, self::catalogosDisponibles(), true) || !self::puedeEditar()) {
+        if (!in_array($catalogo, self::catalogosDisponibles(), true)) {
+            return false;
+        }
+
+        if ($catalogo === 'rol') {
+            return self::esAdmin();
+        }
+
+        if (!self::puedeEditar()) {
             return false;
         }
 
