@@ -194,6 +194,13 @@ class DetalleInventarioFlowTest extends TestCase
             'st_registro' => true,
         ]);
 
+        $grupoAdicional = Grupo::create([
+            'idSala' => $sala->idSala,
+            'nombre' => 'Grupo snapshot adicional',
+            'st_registro' => true,
+        ]);
+        $bien1->grupos()->sync([$grupo->idGrupo, $grupoAdicional->idGrupo]);
+
         $response = $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->postJson('/inventario/agregar', [
                 'idProgramaEstudio' => $programa->idProgramaEstudio,
@@ -222,6 +229,15 @@ class DetalleInventarioFlowTest extends TestCase
             'codigoPatrimonial' => 'PAT-SNAPSHOT-001',
             'color' => 'NEGRO-SNAPSHOT',
         ]);
+        $detalleBien1 = \App\Models\Detalle_Inventario::query()
+            ->where('idInventario', $inventario->idInventario)->where('idBien', $bien1->idBien)->firstOrFail();
+        $this->assertSame(1, \App\Models\Detalle_Inventario::query()
+            ->where('idInventario', $inventario->idInventario)->where('idBien', $bien1->idBien)->count());
+        $this->assertSame(['Grupo snapshot', 'Grupo snapshot adicional'], $detalleBien1->gruposSnapshot()->orderBy('nombreGrupo')->pluck('nombreGrupo')->all());
+
+        $grupoAdicional->update(['nombre' => 'Nombre actual cambiado']);
+        $bien1->grupos()->detach($grupo->idGrupo);
+        $this->assertSame(['Grupo snapshot', 'Grupo snapshot adicional'], $detalleBien1->fresh()->gruposSnapshot()->orderBy('nombreGrupo')->pluck('nombreGrupo')->all());
 
         $bien1->update(['codigoPatrimonial' => 'PAT-ACTUALIZADO', 'color' => 'BLANCO-ACTUALIZADO']);
 

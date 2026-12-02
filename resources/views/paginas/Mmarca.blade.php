@@ -4,6 +4,10 @@
 @section('titulo_modulo', 'Marcas')
 @section('seccion', 'Administración')
 
+@push('styles')
+    <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css">
+@endpush
+
 @section('content')
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -13,8 +17,13 @@
             </button>
         </div>
 
-        <div class="table-responsive">
-            <table id="dtMarca" class="table table-striped table-hover align-middle">
+        <div id="marcaDataTableShell" class="catalogo-datatable-shell" aria-busy="false">
+            <div id="estadoTablaMarcas" class="catalogo-table-status" role="status" aria-live="polite" aria-atomic="true" hidden>
+                <span class="catalogo-table-status__spinner spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                <span id="mensajeTablaMarcas"></span>
+                <button id="reintentarTablaMarcas" type="button" class="btn btn-sm btn-outline-primary" hidden>Reintentar</button>
+            </div>
+            <table id="dtMarca" class="table table-striped table-hover align-middle" style="width: 100%">
                 <thead>
                     <tr>
                         <th>ID</th>

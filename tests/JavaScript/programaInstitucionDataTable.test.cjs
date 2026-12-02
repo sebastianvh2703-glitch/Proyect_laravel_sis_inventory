@@ -1,0 +1,79 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const programa = fs.readFileSync('public/js/modulos/programaestudio.js', 'utf8');
+const institucion = fs.readFileSync('public/js/modulos/institucion.js', 'utf8');
+const vistaPrograma = fs.readFileSync('resources/views/paginas/Mprogramaestudio.blade.php', 'utf8');
+const vistaInstitucion = fs.readFileSync('resources/views/paginas/Minstitucion.blade.php', 'utf8');
+const partialTarjetas = fs.readFileSync('resources/views/partials/listado-tarjetas.blade.php', 'utf8');
+const css = fs.readFileSync('public/css/estilo.css', 'utf8');
+const reporte = fs.readFileSync('public/js/modulos/reporte.js', 'utf8');
+const vistaReporte = fs.readFileSync('resources/views/paginas/Mreporte.blade.php', 'utf8');
+
+test('Programas usa tarjetas institucionales con filtros, estados de carga y acciones existentes', () => {
+    assert.match(programa, /crearListadoTarjetas\('#listaProgramasEstudio'/);
+    assert.match(programa, /programa\.institucion\?\.nombre/);
+    assert.match(programa, /programa\.coordinadorArea\?\.nombre/);
+    assert.match(programa, /asistenteAreaT1/);
+    assert.match(programa, /asistenteAreaT2/);
+    assert.match(programa, /mensajeErrorConDatos/);
+    assert.match(programa, /window\.puedeEditar/);
+    assert.match(programa, /window\.urlEliminar/);
+    assert.match(programa, /conservarResponsableHistorico\(/);
+    assert.match(programa, /listaProgramas\.recargar\(\)/);
+    assert.match(vistaPrograma, /partials\.listado-tarjetas/);
+    assert.match(vistaPrograma, /'campo' => 'institucion\.idInstitucion'/);
+    assert.match(vistaPrograma, /'campo' => 'st_registro'/);
+    assert.doesNotMatch(vistaPrograma, /id="dtProgramaEstudio"/);
+});
+
+test('Instituciones conserva DataTables, columnas, orden, carga protegida y exportaciones deshabilitadas', () => {
+    assert.match(institucion, /crearDataTable\('#dtInstitucion'/);
+    assert.match(institucion, /order: \[\[4, 'asc'\], \[0, 'desc'\]\]/);
+    assert.equal((institucion.match(/\{ data:/g) || []).length, 6);
+    assert.match(institucion, /crearControladorCargaDataTable\(/);
+    assert.match(institucion, /requestAnimationFrame/);
+    assert.doesNotMatch(institucion, /buttons:|exportacion:/);
+    assert.match(vistaInstitucion, /class="estructura-datatable-shell"/);
+});
+
+test('Programas conserva formulario, responsables, navegación a salas, detalle y acciones', () => {
+    assert.match(programa, /\$\.get\(window\.urlListarInstituciones/);
+    assert.match(programa, /llenarSelectPersonales\('coordinador'/);
+    assert.match(programa, /llenarSelectPersonales\('asistente'/);
+    assert.match(programa, /idInstitucion,\s*nombre,\s*descripcion,\s*observacion,\s*idCoordinadorArea,\s*idAsistenteAreaT1,\s*idAsistenteAreaT2/);
+    assert.match(programa, /detalleProgramaVerSalas.*window\.urlSalasPrograma/s);
+    assert.match(programa, /\$\('#listaProgramasEstudio'\)\.on\('click', '\.btnVerPrograma'/);
+    assert.match(programa, /\$\('#listaProgramasEstudio'\)\.on\('click', '\.btnEditar'/);
+    assert.match(programa, /\$\('#listaProgramasEstudio'\)\.on\('click', '\.btnEliminar'/);
+});
+
+test('Instituciones conserva campos, edición, desactivación y respuestas JSON existentes', () => {
+    for (const campo of ['ruc', 'nombre', 'fundadoEn', 'director', 'telefono', 'email', 'direccion', 'sitioWeb', 'mision', 'vision']) {
+        assert.ok(institucion.includes(campo), `se conserva el campo ${campo}`);
+    }
+    assert.match(institucion, /\$\.get\(window\.urlListar\)/);
+    assert.match(institucion, /\$\.get\(window\.urlObtenerId, \{ id_institucion: id \}/);
+    assert.match(institucion, /window\.urlEditar/);
+    assert.match(institucion, /window\.urlEliminar/);
+});
+
+test('Programas usa las tarjetas y estilos compartidos sin cambiar estilos globales de DataTables', () => {
+    assert.match(vistaPrograma, /partials\.listado-tarjetas/);
+    assert.match(partialTarjetas, /data-card-list/);
+    assert.match(partialTarjetas, /data-card-filter/);
+    assert.match(partialTarjetas, /data-card-clear-filters/);
+    assert.match(css, /\.organizacion-card-grid/);
+    assert.match(css, /\.organizacion-card-list__controls/);
+    assert.match(css, /\.estructura-datatable-shell \.dt-scroll\s*\{[^}]*width:\s*100%/s);
+    assert.doesNotMatch(css, /(^|\n)\.dt-container\s*\{/);
+});
+
+test('Reportes puede limpiar todos los filtros sin descartar consultas atrasadas', () => {
+    assert.match(vistaReporte, /id="limpiarFiltrosReporte"/);
+    assert.match(reporte, /\$\('#limpiarFiltrosReporte'\)\.on\('click'/);
+    assert.match(reporte, /cargarSalas\('', ''\)/);
+    assert.match(reporte, /let solicitudInventarios = 0/);
+    assert.match(reporte, /if \(solicitud !== solicitudInventarios\) return/);
+});

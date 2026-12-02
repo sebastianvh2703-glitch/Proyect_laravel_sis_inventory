@@ -36,7 +36,16 @@ class UsuarioSeeder extends Seeder
             throw new RuntimeException('Preparación de la cuenta demo cancelada.');
         }
 
-        $personal = Personal::where('dni', '00000000')->firstOrFail();
+        $coincidencias = Personal::query()
+            ->where('apellido', 'Sistema')
+            ->where('nombre', 'Administrador')
+            ->get();
+
+        if ($coincidencias->count() !== 1) {
+            throw new RuntimeException('Prepare exactamente un Personal de sistema mediante PersonalSeeder antes de crear admin.');
+        }
+
+        $personal = $coincidencias->first();
         $rolAdmin = Rol::where('nombreRol', 'Administrador')->firstOrFail();
 
         Usuario::create([

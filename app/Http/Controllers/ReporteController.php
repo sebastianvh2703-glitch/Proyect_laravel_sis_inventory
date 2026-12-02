@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Detalle_Inventario;
+use App\Models\Dependencia;
 use App\Models\Institucion;
 use App\Models\Inventario;
 use App\Models\Programa_Estudio;
@@ -64,21 +65,52 @@ class ReporteController extends Controller
         ]);
     }
 
+    public function listarDependencias(Request $request)
+    {
+        $usuario = $this->usuarioAutorizado();
+        $query = Dependencia::query()->where('st_registro', true)->orderBy('nombre');
+        if (\App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol) !== 'ADMINISTRADOR') {
+            $query->whereIn('idDependencia', app(\App\Services\AlcanceOrganizacional::class)->idsDependencias($usuario) ?: [0]);
+        }
+        return response()->json(['listar' => $query->get(['idDependencia', 'nombre'])]);
+    }
+
     public function listarSalas(Request $request)
     {
-        $query = Sala::query()->orderBy('nombre');
+        $query = Sala::query()->with(['programaEstudio', 'dependencia'])->where('st_registro', true)->orderBy('nombre');
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
+        $idDependencia = $request->input('id_dependencia', $request->input('idDependencia'));
         $usuario = $this->usuarioAutorizado();
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+        $alcance = app(\App\Services\AlcanceOrganizacional::class);
 
-        if ($rol !== 'ADMINISTRADOR') {
-            $idsPermitidos = $this->idsProgramasPermitidos();
-            $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
-        }
-
-        if ($idPrograma !== null && $idPrograma !== '') {
-            $query->where('idProgramaEstudio', $idPrograma);
+        if ($idDependencia !== null && $idDependencia !== '') {
+            $idDependencia = (int) $idDependencia;
+            abort_unless($rol === 'ADMINISTRADOR' || in_array($idDependencia, $alcance->idsDependencias($usuario), true), 404);
+            $query->where('idDependencia', $idDependencia)->whereNull('idProgramaEstudio')
+                ->whereHas('dependencia', fn ($d) => $d->where('st_registro', true));
+        } elseif ($idPrograma !== null && $idPrograma !== '') {
+            $idPrograma = (int) $idPrograma;
+            abort_unless($rol === 'ADMINISTRADOR' || in_array($idPrograma, $this->idsProgramasPermitidos(), true), 404);
+            $query->where('idProgramaEstudio', $idPrograma)->whereNull('idDependencia')
+                ->whereHas('programaEstudio', fn ($p) => $p->where('st_registro', true));
+        } else {
+            $query->where(function ($unidad) {
+                $unidad->where(function ($academica) {
+                    $academica->whereNotNull('idProgramaEstudio')->whereNull('idDependencia')
+                        ->whereHas('programaEstudio', fn ($p) => $p->where('st_registro', true));
+                })->orWhere(function ($administrativa) {
+                    $administrativa->whereNotNull('idDependencia')->whereNull('idProgramaEstudio')
+                        ->whereHas('dependencia', fn ($d) => $d->where('st_registro', true));
+                });
+            });
+            if ($rol !== 'ADMINISTRADOR') {
+                $query->where(function ($ambito) use ($alcance, $usuario) {
+                    $ambito->whereIn('idProgramaEstudio', $alcance->idsProgramas($usuario) ?: [0])
+                        ->orWhereIn('idDependencia', $alcance->idsDependencias($usuario) ?: [0]);
+                });
+            }
         }
 
         return response()->json([
@@ -88,15 +120,28 @@ class ReporteController extends Controller
 
     public function listarInventarios(Request $request)
     {
+        $request->validate([
+            'id_programa_estudio' => ['nullable', 'integer', 'min:1', 'exists:programa_estudios,idProgramaEstudio'],
+            'idProgramaEstudio' => ['nullable', 'integer', 'min:1', 'exists:programa_estudios,idProgramaEstudio'],
+            'id_sala' => ['nullable', 'integer', 'min:1', 'exists:salas,idSala'],
+            'idSala' => ['nullable', 'integer', 'min:1', 'exists:salas,idSala'],
+            'id_dependencia' => ['nullable', 'integer', 'min:1', 'exists:dependencias,idDependencia'],
+            'idDependencia' => ['nullable', 'integer', 'min:1', 'exists:dependencias,idDependencia'],
+            'id_inventario' => ['nullable', 'integer', 'min:1', 'exists:inventarios,idInventario'],
+            'idInventario' => ['nullable', 'integer', 'min:1', 'exists:inventarios,idInventario'],
+        ]);
+
         $query = Inventario::with([
             'programaEstudio',
             'sala',
+            'dependencia',
         ])->withCount(['detalles as bienes_count' => function ($detalleQuery) {
             $detalleQuery->where('st_registro', true);
         }])->where('st_registro', true);
 
         $idPrograma = $request->input('id_programa_estudio', $request->input('idProgramaEstudio'));
         $idSala = $request->input('id_sala', $request->input('idSala'));
+        $idDependencia = $request->input('id_dependencia', $request->input('idDependencia'));
         $idInventario = $request->input('id_inventario', $request->input('idInventario'));
 
         if ($idPrograma !== null && $idPrograma !== '') {
@@ -105,6 +150,12 @@ class ReporteController extends Controller
 
         if ($idSala !== null && $idSala !== '') {
             $query->where('idSala', $idSala);
+            $sala = Sala::with(['programaEstudio', 'dependencia'])->findOrFail((int) $idSala);
+            abort_unless(app(\App\Services\AlcanceOrganizacional::class)->estaEnAmbito($this->usuarioAutorizado(), $sala), 404);
+        }
+
+        if ($idDependencia !== null && $idDependencia !== '') {
+            $query->where('idDependencia', (int) $idDependencia);
         }
 
         if ($idInventario !== null && $idInventario !== '') {
@@ -115,8 +166,20 @@ class ReporteController extends Controller
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
         if ($rol !== 'ADMINISTRADOR') {
-            $idsPermitidos = $this->idsProgramasPermitidos();
-            $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+            $alcance = app(\App\Services\AlcanceOrganizacional::class);
+            $query->whereHas('sala', function ($sala) use ($alcance, $usuario) {
+                $sala->where(function ($ambito) use ($alcance, $usuario) {
+                    $ambito->whereIn('idProgramaEstudio', $alcance->idsProgramas($usuario) ?: [0])
+                        ->orWhereIn('idDependencia', $alcance->idsDependencias($usuario) ?: [0]);
+                });
+            });
+        }
+
+        if ($idPrograma !== null && $idPrograma !== '' && $rol !== 'ADMINISTRADOR') {
+            abort_unless(in_array((int) $idPrograma, $this->idsProgramasPermitidos(), true), 404);
+        }
+        if ($idDependencia !== null && $idDependencia !== '' && $rol !== 'ADMINISTRADOR') {
+            abort_unless(in_array((int) $idDependencia, app(\App\Services\AlcanceOrganizacional::class)->idsDependencias($usuario), true), 404);
         }
 
         $inventarios = $query->orderByDesc('idInventario')->get();
@@ -148,11 +211,13 @@ class ReporteController extends Controller
 
         $inventario = $inventarios[0];
         $idInventario = (int) ($inventario['idInventario'] ?? 0);
-        $detalles = Detalle_Inventario::with(['grupo', 'tipo', 'marca', 'modelo', 'estado'])
+        $detalles = Detalle_Inventario::with(['gruposSnapshot', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
             ->where('idInventario', $idInventario)
             ->where('st_registro', true)
             ->orderBy('idInventarioDetalle')
             ->get();
+
+        $this->agregarNombresGruposHistoricos($detalles);
 
         $sheet = $this->generarLibroInventario($inventario, $detalles);
 
@@ -175,7 +240,6 @@ class ReporteController extends Controller
         }
 
         $inventarios = $this->listarInventarios($request)->getData(true)['listar'] ?? [];
-
         if ($idInventario !== null && $idInventario !== '') {
             $inventarios = array_values(array_filter($inventarios, function ($inventario) use ($idInventario) {
                 return (int) ($inventario['idInventario'] ?? 0) === (int) $idInventario;
@@ -186,11 +250,12 @@ class ReporteController extends Controller
         $detalles = collect();
 
         if ($inventarioSeleccionado) {
-            $detalles = Detalle_Inventario::with(['grupo', 'tipo', 'marca', 'modelo', 'estado'])
+            $detalles = Detalle_Inventario::with(['gruposSnapshot', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
                 ->where('idInventario', $inventarioSeleccionado['idInventario'])
                 ->where('st_registro', true)
                 ->orderBy('idInventarioDetalle')
                 ->get();
+            $this->agregarNombresGruposHistoricos($detalles);
         }
 
         return view('reportes.imprimir', [
@@ -198,6 +263,17 @@ class ReporteController extends Controller
             'inventarioSeleccionado' => $inventarioSeleccionado,
             'detalles' => $detalles,
         ]);
+    }
+
+    private function agregarNombresGruposHistoricos($detalles): void
+    {
+        foreach ($detalles as $detalle) {
+            $nombres = $detalle->gruposSnapshot->pluck('nombreGrupo')->filter()->unique()->values();
+            if ($nombres->isEmpty() && $detalle->nombreGrupo) {
+                $nombres->push($detalle->nombreGrupo);
+            }
+            $detalle->setAttribute('nombreGruposHistoricos', $nombres->implode(', '));
+        }
     }
 
     protected function generarLibroInventario(array $inventario, $detalles): Spreadsheet
@@ -228,8 +304,12 @@ class ReporteController extends Controller
 
         $institucion = Institucion::query()->first();
         $nombreInstitucion = $institucion?->nombre ?? 'INSTITUCIÓN';
-        $nombreSala = $inventario['sala']['nombre'] ?? 'No asignada';
-        $programa = $inventario['programa_estudio']['nombre'] ?? $inventario['programaEstudio']['nombre'] ?? 'No asignado';
+        $nombreSala = $inventario['nombreSalaSnapshot'] ?? $inventario['sala']['nombre'] ?? 'No asignada';
+        $programa = $inventario['nombreUnidadSnapshot']
+            ?? $inventario['programa_estudio']['nombre']
+            ?? $inventario['programaEstudio']['nombre']
+            ?? $inventario['dependencia']['nombre']
+            ?? 'No asignado';
         $coordinador = trim((string) ($inventario['nombreCoordinadorArea'] ?? ''))
             ?: (!empty($inventario['idCoordinadorArea']) ? 'No registrado' : 'No asignado');
         $responsableEntrega = trim((string) ($inventario['nombreAsistenteAreaT1'] ?? ''))
@@ -283,7 +363,7 @@ class ReporteController extends Controller
         $sheet->setCellValue('B12', 'Sala');
         $sheet->mergeCells('C12:D12');
         $this->setTextoSeguro($sheet, 'C12', $nombreSala);
-        $sheet->setCellValue('F12', 'Programa');
+        $sheet->setCellValue('F12', 'Unidad');
         $sheet->mergeCells('G12:L12');
         $this->setTextoSeguro($sheet, 'G12', $programa);
 
@@ -318,7 +398,7 @@ class ReporteController extends Controller
         }
 
         $fila = $filaCabecera + 1;
-        $agrupado = $detalles->groupBy(fn ($detalle) => $detalle->nombreGrupo ?: 'OTROS BIENES');
+        $agrupado = $detalles->groupBy(fn ($detalle) => $detalle->nombreGruposHistoricos ?: 'OTROS BIENES');
 
         foreach ($agrupado as $grupo => $items) {
             if ($grupo !== 'OTROS BIENES') {
@@ -339,9 +419,9 @@ class ReporteController extends Controller
                 $this->setTextoSeguro($sheet, 'D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
                 $this->setTextoSeguro($sheet, 'E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
                 $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
-                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
+                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->condicionFisicaSnapshot ?: $detalle->nombreEstado, 'Sin estado'));
                 $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
-                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, ''));
+                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, 'S/N'));
                 $this->setTextoSeguro($sheet, 'J' . $fila, $this->valorReporte($detalle->color, ''));
                 $sheet->getStyle('A' . $fila . ':J' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
@@ -368,9 +448,9 @@ class ReporteController extends Controller
                 $this->setTextoSeguro($sheet, 'D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
                 $this->setTextoSeguro($sheet, 'E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
                 $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
-                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->nombreEstado, 'Sin estado'));
+                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->condicionFisicaSnapshot ?: $detalle->nombreEstado, 'Sin estado'));
                 $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
-                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, ''));
+                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, 'S/N'));
                 $this->setTextoSeguro($sheet, 'J' . $fila, $this->valorReporte($detalle->color, ''));
                 $sheet->getStyle('A' . $fila . ':J' . $fila)->applyFromArray([
                     'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],

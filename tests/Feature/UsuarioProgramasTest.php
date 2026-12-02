@@ -199,7 +199,8 @@ class UsuarioProgramasTest extends TestCase
             'idTipo' => $tipo->idTipo,
             'idEstado' => $estado->idEstado,
             'descripcion' => 'Bien manipulado',
-        ])->assertStatus(422);
+        ])->assertOk();
+        $this->assertDatabaseHas('bienes', ['idSala' => $sala->idSala, 'descripcion' => 'Bien manipulado']);
 
         $personal = Personal::create(['apellido' => 'Coord', 'nombre' => 'Inventario', 'dni' => '12345720']);
         $admin->postJson('/inventario/agregar', [
@@ -263,7 +264,7 @@ class UsuarioProgramasTest extends TestCase
         $usuarioAjeno = $this->crearUsuarioConAsignacion('Consulta', $programa->idProgramaEstudio, false, '12345719');
         $this->withAuthenticatedSession(['idUsuario' => $usuarioAjeno->idUsuario])
             ->getJson('/inventario/obtener?id_inventario=' . $inventario->idInventario)
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     private function crearUsuarioConAsignacion(string $nombreRol, int $idPrograma, bool $acceso, string $dni): Usuario
@@ -1141,14 +1142,13 @@ class UsuarioProgramasTest extends TestCase
         $this->withAuthenticatedSession([
             'idUsuario' => $usuario->idUsuario,
             'programas' => [$programaPermitido->idProgramaEstudio],
-        ])->getJson('/sala/obtener?id_sala=' . $salaNoPermitida->idSala)->assertForbidden();
+        ])->getJson('/sala/obtener?id_sala=' . $salaNoPermitida->idSala)->assertNotFound();
 
         $this->withAuthenticatedSession([
             'idUsuario' => $usuario->idUsuario,
             'programas' => [$programaPermitido->idProgramaEstudio],
         ])->getJson('/reporte/salas?id_programa_estudio=' . $programaNoPermitido->idProgramaEstudio)
-            ->assertOk()
-            ->assertJsonCount(0, 'listar');
+            ->assertNotFound();
     }
 
     public function test_un_asistente_de_sala_solo_ve_los_inventarios_permitidos_en_reportes(): void
@@ -1652,7 +1652,7 @@ class UsuarioProgramasTest extends TestCase
         $this->withAuthenticatedSession([
             'idUsuario' => $usuario->idUsuario,
             'programas' => [$programaPermitido->idProgramaEstudio],
-        ])->getJson('/inventario/obtener?idInventario=' . $inventarioNoPermitido->idInventario)->assertForbidden();
+        ])->getJson('/inventario/obtener?idInventario=' . $inventarioNoPermitido->idInventario)->assertNotFound();
 
         $this->withAuthenticatedSession([
             'idUsuario' => $usuario->idUsuario,
@@ -1990,7 +1990,7 @@ class UsuarioProgramasTest extends TestCase
         $this->withAuthenticatedSession([
             'nomRol' => 'Asistente de Sala',
             'programas' => [$programaAutorizado->idProgramaEstudio],
-        ])->getJson('/sala/obtener?id_sala=' . $salaNoAutorizada->idSala)->assertForbidden();
+        ])->getJson('/sala/obtener?id_sala=' . $salaNoAutorizada->idSala)->assertNotFound();
 
         $this->withAuthenticatedSession([
             'nomRol' => 'Asistente de Sala',

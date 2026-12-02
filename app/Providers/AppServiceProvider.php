@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Helpers\Permisos;
 use App\Models\Bien;
 use App\Models\Usuario;
+use App\Services\ConsultaIdentidadService;
+use App\Services\ProveedorIdentidadDecolectaDni;
+use App\Services\ProveedorIdentidadSimuladoLocal;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
 
@@ -15,7 +18,50 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(ConsultaIdentidadService::class, function ($app) {
+            $configuracion = $app['config'];
+            $entorno = $app->environment();
+            $esProduccion = $entorno === 'production';
+            $tokenDecolecta = trim((string) $configuracion->get('services.decolecta.dni.api_token', ''));
+            $decolectaSolicitado = (bool) $configuracion->get('services.decolecta.dni.enabled', false);
+            $decolectaProduccionPermitido = (bool) $configuracion->get('services.decolecta.dni.production_enabled', false);
+            $entornoDecolectaPermitido = $app->environment('local', 'testing')
+                || ($esProduccion && $decolectaProduccionPermitido);
+            $decolectaHabilitado = $decolectaSolicitado
+                && $tokenDecolecta !== ''
+                && $entornoDecolectaPermitido;
+
+            $proveedores = [];
+            $habilitados = [];
+
+            if ($decolectaHabilitado) {
+                $proveedores['DNI'] = new ProveedorIdentidadDecolectaDni(
+                    $tokenDecolecta,
+                    (int) $configuracion->get('services.decolecta.dni.connect_timeout', 3),
+                    (int) $configuracion->get('services.decolecta.dni.timeout', 8)
+                );
+                $habilitados['DNI'] = true;
+            }
+
+            $simulacionPermitida = !$esProduccion
+                && !$decolectaSolicitado
+                && $app->environment('local', 'testing')
+                && (bool) $configuracion->get('services.identidad_simulada.habilitada', false);
+
+            if ($simulacionPermitida) {
+                $simulador = new ProveedorIdentidadSimuladoLocal();
+                foreach (['DNI', 'CE', 'PASAPORTE'] as $codigo) {
+                    // Una selección explícita de Decolecta nunca cae silenciosamente al simulador.
+                    if ($codigo === 'DNI' && $decolectaSolicitado) {
+                        continue;
+                    }
+                    $proveedores[$codigo] = $simulador;
+                    $habilitados[$codigo] = true;
+                }
+            }
+
+            return new ConsultaIdentidadService($proveedores, $habilitados);
+        });
     }
 
     /**

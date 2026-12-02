@@ -14,18 +14,19 @@
 
                 <div class="modal-body">
                     <div class="row g-3">
+                        <h6 class="col-12 form-section-title"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Datos del grupo</h6>
                         <div class="col-md-6">
-                            <label for="idSalaGrupo" class="form-label">Sala</label>
+                            <label for="idSalaGrupo" class="form-label"><i class="fa-solid fa-door-open me-1" aria-hidden="true"></i>Sala</label>
                             <select id="idSalaGrupo" name="idSala" class="form-select">
                                 <option value="">Seleccione una sala</option>
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label for="nombreGrupo" class="form-label">Nombre</label>
+                            <label for="nombreGrupo" class="form-label"><i class="fa-solid fa-tag me-1" aria-hidden="true"></i>Nombre <span class="text-danger" aria-hidden="true">*</span></label>
                             <input type="text" id="nombreGrupo" name="nombre" class="form-control" maxlength="60" placeholder="Ej. Grupo A, Lab 1" required>
                         </div>
                         <div class="col-md-12">
-                            <label for="observacionGrupo" class="form-label">Observación</label>
+                            <label for="observacionGrupo" class="form-label"><i class="fa-solid fa-align-left me-1" aria-hidden="true"></i>Observación</label>
                             <textarea id="observacionGrupo" name="observacion" class="form-control" rows="3" maxlength="200" placeholder="Opcional"></textarea>
                         </div>
                     </div>

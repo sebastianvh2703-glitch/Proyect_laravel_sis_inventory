@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    'identidad_simulada' => [
+        'habilitada' => env('INVENTRA_IDENTIDAD_SIMULADA', false),
+    ],
+
+    'decolecta' => [
+        'dni' => [
+            'enabled' => env('DECOLECTA_DNI_ENABLED', false),
+            'api_token' => env('DECOLECTA_API_TOKEN'),
+            'production_enabled' => env('DECOLECTA_DNI_PRODUCTION_ENABLED', false),
+            'connect_timeout' => 3,
+            'timeout' => 8,
+        ],
+    ],
+
 ];

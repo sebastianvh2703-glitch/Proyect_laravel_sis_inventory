@@ -23,7 +23,7 @@ class UpdateUsuarioRequest extends FormRequest
         return [
             'nickname' => ['required', 'string', 'max:20', Rule::unique('usuarios', 'nickname')->ignore($this->input('id'), 'idUsuario')],
             'password' => ['nullable', 'string', 'min:6'],
-            'idPersonal' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)), Rule::unique('usuarios', 'idPersonal')->ignore($this->input('id'), 'idUsuario')],
+            'idPersonal' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)->whereNull('deleted_at')), Rule::unique('usuarios', 'idPersonal')->ignore($this->input('id'), 'idUsuario')],
             'idRol' => ['required', 'integer', 'exists:roles,idRol', Rule::in($this->idsRolesAsignables())],
             'programas' => ['required', 'array', 'min:1'],
             'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio,st_registro,1', Rule::in($this->idsProgramasAsignables())],

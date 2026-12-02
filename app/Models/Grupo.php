@@ -41,7 +41,7 @@ class Grupo extends Model
 
     public function bienes()
     {
-        return $this->hasMany(Bien::class, 'idGrupo', 'idGrupo');
+        return $this->belongsToMany(Bien::class, 'bien_grupo', 'idGrupo', 'idBien', 'idGrupo', 'idBien');
     }
 
     public function detalleInventarios()

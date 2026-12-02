@@ -54,6 +54,25 @@ class Usuario extends Authenticatable
         return $this->belongsTo(Personal::class, 'idPersonal', 'idPersonal');
     }
 
+    /**
+     * La cuenta solo puede autenticarse mientras Usuario, Personal y Rol
+     * estén activos y no hayan sido eliminados lógicamente.
+     */
+    public function cuentaHabilitada(): bool
+    {
+        $personal = $this->personal;
+        $rol = $this->rol;
+
+        return $this->st_registro
+            && !$this->trashed()
+            && $personal !== null
+            && $personal->st_registro
+            && !$personal->trashed()
+            && $rol !== null
+            && $rol->st_registro
+            && !$rol->trashed();
+    }
+
     public function rol()
     {
         return $this->belongsTo(Rol::class, 'idRol', 'idRol');
@@ -74,6 +93,22 @@ class Usuario extends Authenticatable
             'idUsuario',
             'idProgramaEstudio'
         )->withPivot('acceso')->withTimestamps(false);
+    }
+
+    public function dependenciasAutorizadas()
+    {
+        return $this->belongsToMany(Dependencia::class, 'usuario_dependencias', 'idUsuario', 'idDependencia', 'idUsuario', 'idDependencia')
+            ->withPivot('acceso');
+    }
+
+    public function permisosBienes()
+    {
+        return $this->hasMany(UsuarioPermisoBien::class, 'idUsuario', 'idUsuario');
+    }
+
+    public function notificaciones()
+    {
+        return $this->hasMany(NotificacionEntrega::class, 'idUsuario', 'idUsuario');
     }
 
     public static function normalizarRol(?string $nombreRol): string
@@ -108,9 +143,9 @@ class Usuario extends Authenticatable
             return [];
         }
 
-        $usuario = static::with('rol')->find($idUsuario);
+        $usuario = static::with(['rol', 'personal'])->find($idUsuario);
 
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+        if (!$usuario || !$usuario->cuentaHabilitada()) {
             return [];
         }
 

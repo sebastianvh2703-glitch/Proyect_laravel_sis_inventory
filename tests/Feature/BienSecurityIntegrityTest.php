@@ -14,7 +14,9 @@ use App\Models\Personal;
 use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use App\Models\Tipo;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class BienSecurityIntegrityTest extends TestCase
@@ -159,6 +161,138 @@ class BienSecurityIntegrityTest extends TestCase
         $this->assertNotContains($modeloOtraMarca->idModelo, array_column($modelos, 'idModelo'));
         $this->assertNotContains($modeloEliminado->idModelo, array_column($modelos, 'idModelo'));
         $this->assertNotContains($modeloMarcaEliminada->idModelo, array_column($modelos, 'idModelo'));
+    }
+
+    public function test_bien_admite_varios_grupos_de_la_misma_sala_y_los_devuelve_en_ficha(): void
+    {
+        $segundoGrupo = Grupo::create([
+            'idSala' => $this->sala->idSala,
+            'nombre' => 'Grupo Bienes adicional',
+            'st_registro' => true,
+        ]);
+
+        $this->autenticar('ADMINISTRADOR');
+        $this->postJson('/bien/agregar', $this->datosBien([
+            'idGrupos' => [$this->grupo->idGrupo, $segundoGrupo->idGrupo],
+            'cbi' => 'BIEN-MULTIGRUPO',
+        ]))->assertOk();
+
+        $bien = Bien::query()->where('cbi', 'BIEN-MULTIGRUPO')->firstOrFail();
+        $this->assertSame([$this->grupo->idGrupo, $segundoGrupo->idGrupo], $bien->grupos()->orderBy('grupos.idGrupo')->pluck('grupos.idGrupo')->all());
+        $this->assertNull($bien->idGrupo, 'La columna heredada no debe fingir que representa todas las asociaciones.');
+
+        $this->getJson('/bien/obtener?id_bien=' . $bien->idBien)
+            ->assertOk()
+            ->assertJsonCount(2, 'bien.grupos');
+    }
+
+    public function test_edicion_reemplaza_asociaciones_y_rechaza_grupo_de_otra_sala(): void
+    {
+        $otroGrupo = Grupo::create([
+            'idSala' => $this->sala->idSala,
+            'nombre' => 'Grupo Bienes destino',
+            'st_registro' => true,
+        ]);
+        $bien = $this->crearBien(['cbi' => 'BIEN-GRUPOS-EDICION']);
+
+        $this->autenticar('ADMINISTRADOR');
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'idGrupos' => [$this->grupo->idGrupo, $otroGrupo->idGrupo],
+            'cbi' => $bien->cbi,
+        ]))->assertOk();
+        $this->assertSame(2, $bien->fresh()->grupos()->count());
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'idSala' => $this->sala->idSala,
+            'idGrupos' => [Grupo::create(['idSala' => $this->otraSala->idSala, 'nombre' => 'Grupo cruzado'])->idGrupo],
+            'cbi' => $bien->cbi,
+        ]))->assertStatus(422);
+        $this->assertSame(2, $bien->fresh()->grupos()->count());
+    }
+
+    public function test_edicion_con_ubicacion_y_grupos_obsoletos_no_revierte_un_traslado_confirmado(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'BIEN-EDICION-OBSOLETA']);
+        $grupoDestino = Grupo::create([
+            'idSala' => $this->otraSala->idSala,
+            'nombre' => 'Grupo destino edición obsoleta',
+            'st_registro' => true,
+        ]);
+        $this->autenticar('Administrador');
+
+        $this->postJson('/movimientos-bienes/registrar', [
+            'tipo' => 'TRASLADO',
+            'bienes' => [$bien->idBien],
+            'idSalaDestino' => $this->otraSala->idSala,
+            'idGruposDestino' => [$grupoDestino->idGrupo],
+        ])->assertOk();
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'idSala' => $this->sala->idSala,
+            'idGrupo' => $this->grupo->idGrupo,
+            'idGrupos' => [$this->grupo->idGrupo],
+            'cbi' => 'BIEN-OBS',
+        ]))->assertStatus(409);
+
+        $bienActual = $bien->fresh();
+        $this->assertSame((int) $this->otraSala->idSala, (int) $bienActual->idSala);
+        $this->assertSame([(int) $grupoDestino->idGrupo], $bienActual->grupos()->pluck('grupos.idGrupo')->map(fn ($id) => (int) $id)->all());
+        $this->assertDatabaseCount('movimientos_bien', 1);
+    }
+
+    public function test_migraciones_conservan_asociaciones_legacy_de_bienes_y_snapshots(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'LEGACY-GRUPO-MIGRACION']);
+        $personalCoordinador = Personal::create(['apellido' => 'Prueba', 'nombre' => 'Coordinador', 'dni' => '88770001']);
+        $personalAsistente = Personal::create(['apellido' => 'Prueba', 'nombre' => 'Asistente', 'dni' => '88770002']);
+        $inventario = Inventario::create([
+            'idProgramaEstudio' => $this->programa->idProgramaEstudio,
+            'idSala' => $this->sala->idSala,
+            'serie' => '2026-II', 'numero' => '00998877',
+            'idCoordinadorArea' => $personalCoordinador->idPersonal,
+            'idAsistenteAreaT1' => $personalAsistente->idPersonal,
+            'st_inventario' => 'CERRADO', 'st_registro' => true,
+        ]);
+        $detalle = Detalle_Inventario::create([
+            'idInventario' => $inventario->idInventario,
+            'idBien' => $bien->idBien,
+            'idGrupo' => $this->grupo->idGrupo,
+            'nombreGrupo' => $this->grupo->nombre,
+            'idTipo' => $this->tipo->idTipo,
+            'nombreTipo' => $this->tipo->nombre,
+            'cbi' => $bien->cbi,
+            'descripcion' => $bien->descripcion,
+            'idEstado' => $this->estado->idEstado,
+            'nombreEstado' => $this->estado->nombre,
+            'st_registro' => true,
+        ]);
+
+        Schema::drop('bien_grupo');
+        $bienGrupoMigration = require base_path('database/migrations/2026_11_21_000001_create_bien_grupo_table.php');
+        $bienGrupoMigration->up();
+        $this->assertDatabaseHas('bien_grupo', ['idBien' => $bien->idBien, 'idGrupo' => $this->grupo->idGrupo]);
+
+        Schema::drop('detalle_inventario_grupos');
+        $snapshotMigration = require base_path('database/migrations/2026_11_21_000002_create_detalle_inventario_grupos_table.php');
+        $snapshotMigration->up();
+        $this->assertDatabaseHas('detalle_inventario_grupos', [
+            'idInventarioDetalle' => $detalle->idInventarioDetalle,
+            'idGrupo' => $this->grupo->idGrupo,
+            'nombreGrupo' => $this->grupo->nombre,
+        ]);
+    }
+
+    public function test_clave_compuesta_impide_repetir_una_asociacion_bien_grupo(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'ASOCIACION-UNICA']);
+        $this->expectException(QueryException::class);
+        \Illuminate\Support\Facades\DB::table('bien_grupo')->insert([
+            'idBien' => $bien->idBien,
+            'idGrupo' => $this->grupo->idGrupo,
+        ]);
     }
 
     public function test_consulta_de_bien_entrega_relaciones_historicas_inactivas_para_conservarlas_al_editar(): void
@@ -425,7 +559,7 @@ class BienSecurityIntegrityTest extends TestCase
         $this->assertDatabaseMissing('bienes', ['cbi' => 'GRUPO-INACTIVO']);
     }
 
-    public function test_editar_bien_cambia_sala_y_grupo_dentro_del_alcance_y_rechaza_sala_ajena(): void
+    public function test_editar_bien_no_traslada_la_sala_y_rechaza_sala_ajena(): void
     {
         $grupoDestino = Grupo::create([
             'idSala' => $this->otraSala->idSala,
@@ -443,11 +577,11 @@ class BienSecurityIntegrityTest extends TestCase
             'idSala' => $this->otraSala->idSala,
             'idGrupo' => $grupoDestino->idGrupo,
             'cbi' => 'BIEN-MOVER',
-        ]))->assertOk();
+        ]))->assertStatus(409);
         $this->assertDatabaseHas('bienes', [
             'idBien' => $bien->idBien,
-            'idSala' => $this->otraSala->idSala,
-            'idGrupo' => $grupoDestino->idGrupo,
+            'idSala' => $this->sala->idSala,
+            'idGrupo' => $this->grupo->idGrupo,
         ]);
 
         $this->autenticar('Asistente de Sala', [$this->programa->idProgramaEstudio]);
@@ -457,10 +591,10 @@ class BienSecurityIntegrityTest extends TestCase
             'idGrupo' => $grupoDestino->idGrupo,
             'cbi' => 'BIEN-MOVER',
             'descripcion' => 'Cambio sin acceso al programa actual',
-        ]))->assertForbidden();
+        ]))->assertStatus(409);
         $this->assertDatabaseHas('bienes', [
             'idBien' => $bien->idBien,
-            'idSala' => $this->otraSala->idSala,
+            'idSala' => $this->sala->idSala,
             'descripcion' => 'Bien de prueba',
         ]);
     }
@@ -636,6 +770,101 @@ class BienSecurityIntegrityTest extends TestCase
 
         $this->assertDatabaseCount('bienes', 2);
         $this->assertDatabaseHas('bienes', ['cbi' => null, 'descripcion' => 'Bien de prueba']);
+    }
+
+    public function test_cbi_s_n_se_normaliza_a_null_y_permite_varios_bienes(): void
+    {
+        $this->autenticar('Administrador');
+
+        foreach (['S/N', ' s/n ', ' S/N '] as $indice => $cbi) {
+            $this->postJson('/bien/agregar', $this->datosBien([
+                'cbi' => $cbi,
+                'descripcion' => 'Bien sin CBI ' . $indice,
+            ]))->assertOk();
+        }
+
+        $this->assertDatabaseCount('bienes', 3);
+        $this->assertSame(3, Bien::query()->whereNull('cbi')->count());
+    }
+
+    public function test_editar_cbi_a_s_n_lo_normaliza_y_conserva_un_cbi_real_sin_falso_duplicado(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'CBI-REAL-UNO']);
+        $this->autenticar('Administrador');
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'cbi' => '  s/n ',
+        ]))->assertOk();
+        $this->assertDatabaseHas('bienes', ['idBien' => $bien->idBien, 'cbi' => null]);
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'cbi' => 'CBI-REAL-UNO',
+        ]))->assertOk();
+        $this->assertDatabaseHas('bienes', ['idBien' => $bien->idBien, 'cbi' => 'CBI-REAL-UNO']);
+    }
+
+    public function test_cbi_real_de_otro_bien_se_rechaza_y_los_marcadores_no_aprobados_no_se_normalizan(): void
+    {
+        $existente = $this->crearBien(['cbi' => 'CBI-OCUPADO']);
+        $otro = $this->crearBien(['descripcion' => 'Segundo bien']);
+        $this->autenticar('Administrador');
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $otro->idBien,
+            'cbi' => 'CBI-OCUPADO',
+        ]))->assertUnprocessable()->assertJsonValidationErrors('cbi');
+
+        foreach (['SN', 'S-N'] as $indice => $marcador) {
+            $this->postJson('/bien/agregar', $this->datosBien([
+                'cbi' => $marcador,
+                'descripcion' => 'Marcador literal ' . $indice,
+            ]))->assertOk();
+            $this->assertDatabaseHas('bienes', ['cbi' => $marcador]);
+        }
+
+        $this->assertDatabaseHas('bienes', ['idBien' => $existente->idBien, 'cbi' => 'CBI-OCUPADO']);
+    }
+
+    public function test_codigo_patrimonial_s_n_y_vacio_se_guardan_como_ausencia_y_las_otras_formas_se_conservan(): void
+    {
+        $this->autenticar('Administrador');
+
+        foreach ([' S/N ', '', '   '] as $indice => $codigo) {
+            $this->postJson('/bien/agregar', $this->datosBien([
+                'codigoPatrimonial' => $codigo,
+                'descripcion' => 'Bien sin código patrimonial ' . $indice,
+            ]))->assertOk();
+        }
+        foreach (['SN', 'S-N'] as $indice => $codigo) {
+            $this->postJson('/bien/agregar', $this->datosBien([
+                'codigoPatrimonial' => $codigo,
+                'descripcion' => 'Código literal ' . $indice,
+            ]))->assertOk();
+            $this->assertDatabaseHas('bienes', ['codigoPatrimonial' => $codigo]);
+        }
+
+        $this->assertSame(3, Bien::query()->whereNull('codigoPatrimonial')->count());
+        $this->get('/bien/listar')->assertOk()->assertJsonFragment(['codigoPatrimonial' => null]);
+    }
+
+    public function test_editar_codigo_patrimonial_a_s_n_lo_normaliza_y_conserva_codigo_real(): void
+    {
+        $bien = $this->crearBien(['codigoPatrimonial' => 'PATRIMONIAL-001']);
+        $this->autenticar('Administrador');
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'codigoPatrimonial' => '  s/n ',
+        ]))->assertOk();
+        $this->assertDatabaseHas('bienes', ['idBien' => $bien->idBien, 'codigoPatrimonial' => null]);
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'codigoPatrimonial' => 'PATRIMONIAL-001',
+        ]))->assertOk();
+        $this->assertDatabaseHas('bienes', ['idBien' => $bien->idBien, 'codigoPatrimonial' => 'PATRIMONIAL-001']);
     }
 
     public function test_cbi_de_bien_eliminado_logicamente_sigue_reservado(): void
@@ -1103,7 +1332,7 @@ class BienSecurityIntegrityTest extends TestCase
             'idBien' => $bien->idBien,
         ]);
 
-        $this->assertSame(422, $response->status());
+        $this->assertSame(403, $response->status());
         $this->assertDatabaseCount('detalle_inventarios', 1);
         $this->assertDatabaseMissing('detalle_inventarios', [
             'idInventario' => $inventario->idInventario,

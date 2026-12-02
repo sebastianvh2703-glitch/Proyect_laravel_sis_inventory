@@ -15,7 +15,7 @@ class UpdateInventarioRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idProgramaEstudio' => ['required', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where(fn ($query) => $query->where('st_registro', true))],
+            'idProgramaEstudio' => ['nullable', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where(fn ($query) => $query->where('st_registro', true))],
             'idSala' => ['required', 'integer', Rule::exists('salas', 'idSala')->where(fn ($query) => $query->where('st_registro', true))],
             'inventarioDRELM' => ['nullable', 'boolean'],
             'idCoordinadorArea' => ['sometimes', 'nullable', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true))],

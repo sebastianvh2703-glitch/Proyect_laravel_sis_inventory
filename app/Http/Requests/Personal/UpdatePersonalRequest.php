@@ -2,23 +2,37 @@
 
 namespace App\Http\Requests\Personal;
 
+use App\Helpers\Permisos;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Models\Usuario;
 
 class UpdatePersonalRequest extends FormRequest
 {
+    use ValidaDocumentoPersonal;
+
     public function authorize(): bool
     {
-        return true;
+        $usuario = Usuario::with(['rol', 'personal'])->find((int) session('idUsuario'));
+
+        return $usuario !== null
+            && $usuario->cuentaHabilitada()
+            && Permisos::normalizarRol((string) $usuario->rol->nombreRol) === 'ADMINISTRADOR';
     }
 
     public function rules(): array
     {
         return [
+            'id' => ['required', 'integer'],
             'apellido' => ['required', 'string', 'max:60'],
             'nombre' => ['required', 'string', 'max:60'],
-            'dni' => ['required', 'string', 'regex:/^[0-9]{8}$/', Rule::unique('personales', 'dni')->ignore($this->input('id'), 'idPersonal')],
-            'email' => ['nullable', 'email', 'max:100', Rule::unique('personales', 'email')->ignore($this->input('id'), 'idPersonal')],
+            ...$this->reglasDocumento(is_numeric($this->input('id')) ? (int) $this->input('id') : null),
+            'email' => [
+                'nullable',
+                'email',
+                'max:100',
+                Rule::unique('personales', 'email')->ignore(is_numeric($this->input('id')) ? (int) $this->input('id') : 0, 'idPersonal'),
+            ],
             'telefono' => ['nullable', 'string', 'max:20'],
             'direccion' => ['nullable', 'string', 'max:100'],
         ];
@@ -27,21 +41,11 @@ class UpdatePersonalRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'apellido.required' => 'El apellido es obligatorio.',
-            'apellido.string' => 'El apellido debe ser texto.',
-            'apellido.max' => 'El apellido no puede superar 60 caracteres.',
-            'nombre.required' => 'El nombre es obligatorio.',
-            'nombre.string' => 'El nombre debe ser texto.',
-            'nombre.max' => 'El nombre no puede superar 60 caracteres.',
-            'dni.required' => 'El DNI es obligatorio.',
-            'dni.string' => 'El DNI debe ser texto.',
-            'dni.regex' => 'El DNI debe contener exactamente 8 dígitos.',
-            'dni.unique' => 'Este DNI ya está registrado.',
+            'id.required' => 'No se identificó el personal que se actualizará.',
+            ...$this->mensajesDocumento(),
             'email.email' => 'El email no tiene un formato válido.',
             'email.max' => 'El email no puede superar 100 caracteres.',
             'email.unique' => 'Este email ya está registrado.',
-            'telefono.max' => 'El teléfono no puede superar 20 caracteres.',
-            'direccion.max' => 'La dirección no puede superar 100 caracteres.',
         ];
     }
 }

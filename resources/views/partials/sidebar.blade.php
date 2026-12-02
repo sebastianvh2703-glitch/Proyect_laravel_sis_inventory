@@ -41,6 +41,10 @@
                 <i class="fa-solid fa-file-excel"></i>
                 <span>Reportes</span>
             </a>
+            <a href="{{ route('movimientos.index') }}" class="{{ $navItemClass('movimientos.index') }}" title="Movimientos y préstamos">
+                <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                <span>Movimientos de bienes</span>
+            </a>
         </div>
 
         @if (! $esAsistente)
@@ -58,6 +62,12 @@
                     <i class="fa-solid fa-diagram-project"></i>
                     <span>Grupos de bienes</span>
                 </a>
+                @if ($esAdmin || $esCoordinador)
+                    <a href="{{ route('dependencia.index') }}" class="{{ $navItemClass('dependencia.index') }}" title="Dependencias institucionales">
+                        <i class="fa-solid fa-building"></i>
+                        <span>Dependencias</span>
+                    </a>
+                @endif
             </div>
         @else
             <div class="nav-section">
@@ -91,6 +101,12 @@
                         <i class="fa-solid fa-user-shield"></i>
                         <span>Usuarios y roles</span>
                     </a>
+                    @if ($esAdmin)
+                        <a href="{{ route('alcance-bienes.index') }}" class="{{ $navItemClass('alcance-bienes.index') }}" title="Ámbitos y permisos de bienes">
+                            <i class="fa-solid fa-shield-halved"></i>
+                            <span>Permisos de bienes</span>
+                        </a>
+                    @endif
                     <a href="{{ route('institucion.index') }}" class="{{ $navItemClass('institucion.index') }}" title="Institución">
                         <i class="fa-solid fa-building-columns"></i>
                         <span>Institución</span>

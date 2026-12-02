@@ -4,6 +4,10 @@
 @section('titulo_modulo', 'Salas')
 @section('seccion', 'Organización')
 
+@push('styles')
+    <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css">
+@endpush
+
 @section('content')
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -13,21 +17,16 @@
             </button>
         </div>
 
-        <div class="table-responsive">
-            <table id="dtSala" class="table table-striped table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Programa</th>
-                        <th>Nombre</th>
-                        <th>Ubicación</th>
-                        <th class="text-center">Estado</th>
-                        <th class="text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody id="datosSala"></tbody>
-            </table>
-        </div>
+        @include('partials.listado-tarjetas', [
+            'id' => 'listaSalas',
+            'etiqueta' => 'salas',
+            'mensajeCarga' => 'Cargando salas…',
+            'mensajeVacio' => 'No hay salas disponibles.',
+            'filtros' => [
+                ['etiqueta' => 'Programa', 'campo' => 'idProgramaEstudio'],
+                ['etiqueta' => 'Dependencia', 'campo' => 'idDependencia'],
+            ],
+        ])
     </div>
 @endsection
 
@@ -44,6 +43,8 @@
         window.urlEditar = "{{ route('sala.editar') }}";
         window.urlEliminar = "{{ route('sala.eliminar') }}";
         window.urlListarProgramas = "{{ route('programaestudio.lista') }}";
+        window.urlListarDependencias = "{{ route('dependencia.lista') }}";
+        window.salaNavigationUrls = { bienes: "{{ route('bien.index') }}", grupos: "{{ route('grupo.index') }}" };
     </script>
     <script src="{{ asset('js/modulos/sala.js') }}"></script>
 @endpush

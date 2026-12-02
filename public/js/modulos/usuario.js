@@ -16,14 +16,43 @@ $(document).ready(function () {
     }
 
     const modalUsuario = new bootstrap.Modal(document.getElementById('agregarUsuario'));
-    const table = $('#dtUsuario').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+    const $contenedorUsuarios = $('#usuarioDataTableShell');
+    const $estadoListaUsuarios = $('#estadoTablaUsuarios');
+    const $mensajeListaUsuarios = $('#mensajeTablaUsuarios');
+    const $reintentarListaUsuarios = $('#reintentarTablaUsuarios');
+
+    function actualizarEstadoListaUsuarios(estado, contexto = {}) {
+        $estadoListaUsuarios.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoListaUsuarios.find('.catalogo-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarListaUsuarios.prop('hidden', estado !== 'error');
+        $contenedorUsuarios.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoListaUsuarios.addClass('is-loading');
+            $mensajeListaUsuarios.text(contexto.tieneFilas ? 'Actualizando usuarios…' : 'Cargando usuarios…');
+        } else if (estado === 'empty') {
+            $estadoListaUsuarios.addClass('is-empty');
+            $mensajeListaUsuarios.text('No hay usuarios disponibles.');
+        } else if (estado === 'error') {
+            $estadoListaUsuarios.addClass('is-error');
+            $mensajeListaUsuarios.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar los usuarios. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar los usuarios. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoListaUsuarios.prop('hidden', true);
+            $mensajeListaUsuarios.text('');
+        }
+    }
+
+    const controladorCargaUsuarios = crearControladorCargaDataTable(actualizarEstadoListaUsuarios);
+    const table = crearDataTable('#dtUsuario', {
         order: [[4, 'asc'], [0, 'desc']],
+        scrollX: true,
+        language: { emptyTable: '' },
+        exportacion: {
+            formatos: ['copyHtml5', 'excelHtml5', 'pdfHtml5'],
+            columnas: [0, 1, 2, 3, 4]
+        },
         columns: [
             { data: 'idUsuario' },
             { data: 'nickname', render: function (data) { return escaparHtml(data); } },
@@ -91,17 +120,36 @@ $(document).ready(function () {
     }
 
     function listarUsuarios() {
-        $.get(window.urlListar, function (response) {
-            const usuarios = response.listar || [];
-            const administradoresActivos = usuarios.filter(function (usuario) {
-                return esAdministrador(usuario.rol?.nombreRol)
-                    && (usuario.st_registro === true || usuario.st_registro === 1 || usuario.st_registro === '1');
-            });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCargaUsuarios.iniciar({ tieneFilas: tieneFilasAnteriores });
 
-            window.hayMasDeUnAdministradorActivo = administradoresActivos.length > 1;
-            table.clear().rows.add(usuarios).draw();
-        });
+        $.get(window.urlListar)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaUsuarios.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const usuarios = response.listar;
+                const administradoresActivos = usuarios.filter(function (usuario) {
+                    return esAdministrador(usuario.rol?.nombreRol)
+                        && (usuario.st_registro === true || usuario.st_registro === 1 || usuario.st_registro === '1');
+                });
+
+                window.hayMasDeUnAdministradorActivo = administradoresActivos.length > 1;
+                if (!controladorCargaUsuarios.completar(idSolicitud, usuarios.length > 0)) return;
+                table.clear().rows.add(usuarios).draw(false);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCargaUsuarios.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarListaUsuarios.on('click', listarUsuarios);
 
     function limpiarFormulario() {
         $('#idUsuario').val('');
@@ -277,5 +325,8 @@ $(document).ready(function () {
     });
 
     $('#agregarUsuario').on('hidden.bs.modal', limpiarFormulario);
-    $.when(llenarSelectPersonales(), llenarSelectRoles(), llenarProgramasUsuario()).then(listarUsuarios);
+    llenarSelectPersonales();
+    llenarSelectRoles();
+    llenarProgramasUsuario();
+    listarUsuarios();
 });

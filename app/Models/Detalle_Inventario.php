@@ -42,6 +42,15 @@ class Detalle_Inventario extends Model
         'idUsuarioModifica',
         'fechaModifica',
         'pcTerminalModifica',
+        'idSalaSnapshot',
+        'nombreSalaSnapshot',
+        'tipoUnidadSnapshot',
+        'nombreUnidadSnapshot',
+        'idCustodioSnapshot',
+        'nombreCustodioSnapshot',
+        'idEstadoOperativoSnapshot',
+        'nombreEstadoOperativoSnapshot',
+        'condicionFisicaSnapshot',
     ];
 
     protected $casts = [
@@ -63,6 +72,11 @@ class Detalle_Inventario extends Model
     public function grupo()
     {
         return $this->belongsTo(Grupo::class, 'idGrupo', 'idGrupo');
+    }
+
+    public function gruposSnapshot()
+    {
+        return $this->hasMany(DetalleInventarioGrupo::class, 'idInventarioDetalle', 'idInventarioDetalle');
     }
 
     public function tipo()

@@ -8,6 +8,18 @@ use Illuminate\Validation\Rule;
 
 class UpdateBienRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $cbi = $this->input('cbi');
+        if (is_string($cbi) && (trim($cbi) === '' || mb_strtoupper(trim($cbi)) === 'S/N')) {
+            $this->merge(['cbi' => null]);
+        }
+        $codigoPatrimonial = $this->input('codigoPatrimonial');
+        if (is_string($codigoPatrimonial) && (trim($codigoPatrimonial) === '' || mb_strtoupper(trim($codigoPatrimonial)) === 'S/N')) {
+            $this->merge(['codigoPatrimonial' => null]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -18,6 +30,8 @@ class UpdateBienRequest extends FormRequest
         return [
             'idSala' => $this->reglasRelacionSalaGrupo('idSala', 'salas', 'idSala'),
             'idGrupo' => $this->reglasRelacionSalaGrupo('idGrupo', 'grupos', 'idGrupo'),
+            'idGrupos' => ['sometimes', 'array'],
+            'idGrupos.*' => ['required', 'integer', 'distinct', Rule::exists('grupos', 'idGrupo')],
             'idTipo' => $this->reglasCatalogo('idTipo', 'tipos', 'idTipo'),
             'idEstado' => $this->reglasCatalogo('idEstado', 'estados', 'idEstado'),
             'idMarca' => $this->reglasCatalogo('idMarca', 'marcas', 'idMarca', false),

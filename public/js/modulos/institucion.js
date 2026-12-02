@@ -1,13 +1,38 @@
 $(document).ready(function () {
     const modalInstitucion = new bootstrap.Modal(document.getElementById('agregarInstitucion'));
-    const table = $('#dtInstitucion').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+    const $contenedorInstituciones = $('#institucionDataTableShell');
+    const $estadoListaInstituciones = $('#estadoTablaInstituciones');
+    const $mensajeListaInstituciones = $('#mensajeTablaInstituciones');
+    const $reintentarListaInstituciones = $('#reintentarTablaInstituciones');
+
+    function actualizarEstadoListaInstituciones(estado, contexto = {}) {
+        $estadoListaInstituciones.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoListaInstituciones.find('.estructura-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarListaInstituciones.prop('hidden', estado !== 'error');
+        $contenedorInstituciones.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoListaInstituciones.addClass('is-loading');
+            $mensajeListaInstituciones.text(contexto.tieneFilas ? 'Actualizando instituciones…' : 'Cargando instituciones…');
+        } else if (estado === 'empty') {
+            $estadoListaInstituciones.addClass('is-empty');
+            $mensajeListaInstituciones.text('No hay instituciones disponibles.');
+        } else if (estado === 'error') {
+            $estadoListaInstituciones.addClass('is-error');
+            $mensajeListaInstituciones.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar las instituciones. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar las instituciones. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoListaInstituciones.prop('hidden', true);
+            $mensajeListaInstituciones.text('');
+        }
+    }
+
+    const controladorCargaInstituciones = crearControladorCargaDataTable(actualizarEstadoListaInstituciones);
+    const table = crearDataTable('#dtInstitucion', {
         order: [[4, 'asc'], [0, 'desc']],
+        scrollX: true,
+        language: { emptyTable: '' },
         columns: [
             { data: 'idInstitucion' },
             { data: 'ruc', render: function (data) { return data || 'Sin RUC'; } },
@@ -29,10 +54,30 @@ $(document).ready(function () {
     });
 
     function listarInstituciones() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCargaInstituciones.iniciar({ tieneFilas: tieneFilasAnteriores });
+
+        $.get(window.urlListar)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaInstituciones.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const filas = response.listar;
+                if (!controladorCargaInstituciones.completar(idSolicitud, filas.length > 0)) return;
+                table.clear().rows.add(filas).draw(false);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCargaInstituciones.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarListaInstituciones.on('click', listarInstituciones);
 
     function limpiarFormulario() {
         $('#idInstitucion').val('');

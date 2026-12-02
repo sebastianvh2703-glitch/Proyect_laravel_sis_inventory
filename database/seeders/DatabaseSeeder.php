@@ -15,5 +15,9 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(InstitucionalSeeder::class);
+
+        if (app()->environment('local')) {
+            $this->call(AdministradorInicialSeeder::class);
+        }
     }
 }

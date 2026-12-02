@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Bien;
 use App\Models\Detalle_Inventario;
 use App\Models\Estado;
+use App\Models\Grupo;
 use App\Models\Institucion;
 use App\Models\Inventario;
 use App\Models\Personal;
@@ -14,6 +15,8 @@ use App\Models\Sala;
 use App\Models\Tipo;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -571,6 +574,32 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         $this->assertCount(3, $limpio->json('listar'));
     }
 
+    public function test_listado_no_incrementa_consultas_sql_por_cada_inventario(): void
+    {
+        $this->crearInventario($this->programa, $this->sala, 'ABIERTO', '00000981');
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+
+        $medir = false;
+        $consultas = 0;
+        DB::listen(function (QueryExecuted $consulta) use (&$medir, &$consultas): void {
+            if ($medir) $consultas++;
+        });
+
+        $medir = true;
+        $this->getJson('/inventario/listar')->assertOk()->assertJsonCount(1, 'listar');
+        $medir = false;
+        $consultasUnaFila = $consultas;
+
+        $this->crearInventario($this->programa, $this->otraSala, 'CERRADO', '00000982');
+        $this->crearInventario($this->programa, $this->salaInactiva, 'CERRADO', '00000983');
+        $consultas = 0;
+        $medir = true;
+        $this->getJson('/inventario/listar')->assertOk()->assertJsonCount(3, 'listar');
+        $medir = false;
+
+        $this->assertSame($consultasUnaFila, $consultas, 'El número de consultas SQL debe permanecer fijo al crecer de uno a tres registros.');
+    }
+
     public function test_filtros_de_programa_y_sala_respetan_acceso_y_relacion(): void
     {
         $autorizado = $this->crearInventario($this->programa, $this->sala, 'ABIERTO', '00001001');
@@ -611,7 +640,7 @@ class InventarioEncabezadoSeguridadTest extends TestCase
             'serie: filterSerie.val()',
             'numero: filterNumero.val()',
             'filterSala.val(\'\');',
-            'llenarFiltroSalas($(this).val()).then(listarInventarios)',
+            'llenarFiltroSalas($(this).val()).always(listarInventarios)',
             'table.search(\'\').draw()',
             'paging: true',
             'searching: true',
@@ -860,6 +889,53 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         unlink($archivo);
         $this->assertStringContainsString('Snapshot Coordinador', (string) $strings);
         $this->assertStringNotContainsString('Nombre actual que no debe mostrarse', (string) $strings);
+    }
+
+    public function test_reportes_muestran_varios_grupos_del_snapshot_sin_repetir_el_bien(): void
+    {
+        $inventario = $this->crearInventario($this->programa, $this->sala, 'CERRADO', '00000991');
+        $tipo = Tipo::create(['nombre' => 'Tipo multigrupo reporte']);
+        $estado = Estado::create(['nombre' => 'Bueno multigrupo reporte']);
+        $grupoUno = Grupo::create(['idSala' => $this->sala->idSala, 'nombre' => 'Grupo reporte uno', 'st_registro' => true]);
+        $grupoDos = Grupo::create(['idSala' => $this->sala->idSala, 'nombre' => 'Grupo reporte dos', 'st_registro' => true]);
+        $bien = Bien::create([
+            'idSala' => $this->sala->idSala,
+            'idTipo' => $tipo->idTipo,
+            'idEstado' => $estado->idEstado,
+            'cbi' => 'REPORTE-MULTIGRUPO-01',
+            'descripcion' => 'Bien compartido de reporte',
+            'st_registro' => true,
+        ]);
+        $detalle = Detalle_Inventario::create([
+            'idInventario' => $inventario->idInventario,
+            'idBien' => $bien->idBien,
+            'idTipo' => $tipo->idTipo,
+            'nombreTipo' => $tipo->nombre,
+            'cbi' => $bien->cbi,
+            'descripcion' => $bien->descripcion,
+            'idEstado' => $estado->idEstado,
+            'nombreEstado' => $estado->nombre,
+            'st_registro' => true,
+        ]);
+        foreach ([$grupoUno, $grupoDos] as $grupo) {
+            $detalle->gruposSnapshot()->create(['idGrupo' => $grupo->idGrupo, 'nombreGrupo' => $grupo->nombre]);
+        }
+        $this->assertSame(1, Detalle_Inventario::where('idInventario', $inventario->idInventario)->where('idBien', $bien->idBien)->count());
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+
+        $this->get('/reporte/imprimir?id_inventario=' . $inventario->idInventario)
+            ->assertOk()->assertSee('GRUPO REPORTE UNO, GRUPO REPORTE DOS');
+
+        $respuesta = $this->get('/reporte/excel?id_inventario=' . $inventario->idInventario)->assertOk();
+        $archivo = tempnam(sys_get_temp_dir(), 'inventario_grupos_snapshot_');
+        file_put_contents($archivo, $respuesta->getContent());
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($archivo) === true);
+        $strings = $zip->getFromName('xl/sharedStrings.xml');
+        $zip->close();
+        unlink($archivo);
+        $this->assertStringContainsString('GRUPO REPORTE UNO, GRUPO REPORTE DOS', (string) $strings);
+        $this->assertSame(1, Detalle_Inventario::where('idInventario', $inventario->idInventario)->where('idBien', $bien->idBien)->count());
     }
 
     public function test_cierre_y_anulacion_registran_hora_del_servidor_e_ignoran_fechas_cliente(): void

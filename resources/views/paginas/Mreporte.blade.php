@@ -11,7 +11,7 @@
                 <div>
                     <div class="small text-uppercase text-muted mb-1">Sistema de Inventarios</div>
                     <h4 class="mb-1">Reporte institucional</h4>
-                    <small id="reporteSubtitulo" class="text-muted">Todos los programas · Todas las salas</small>
+                    <small id="reporteSubtitulo" class="text-muted">Todas las unidades · Todas las salas</small>
                 </div>
                 <div class="text-end">
                     <div class="small text-muted">Fecha de emisión</div>
@@ -21,7 +21,7 @@
         </div>
 
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h5 class="mb-0">Reporte de inventarios por sala</h5>
+            <h5 class="mb-0">Reporte de inventarios por unidad organizacional</h5>
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-success" id="btnExportarExcel">
                     <i class="bi bi-file-earmark-excel"></i> Exportar Excel
@@ -33,17 +33,26 @@
         </div>
 
         <div class="row g-3 mb-3 align-items-end">
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label for="programaReporte" class="form-label">Programa de estudios</label>
                 <select id="programaReporte" class="form-select">
-                    <option value="">Seleccione un programa</option>
+                    <option value="">Todos los programas</option>
                 </select>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
+                <label for="dependenciaReporte" class="form-label">Dependencia</label>
+                <select id="dependenciaReporte" class="form-select"><option value="">Todas las dependencias</option></select>
+            </div>
+            <div class="col-md-4">
                 <label for="salaReporte" class="form-label">Sala</label>
                 <select id="salaReporte" class="form-select">
-                    <option value="">Seleccione una sala</option>
+                    <option value="">Todas las salas</option>
                 </select>
+            </div>
+            <div class="col-12 col-md-4 d-flex align-items-end">
+                <button id="limpiarFiltrosReporte" type="button" class="btn btn-outline-secondary w-100">
+                    <i class="fa-solid fa-filter-circle-xmark me-1" aria-hidden="true"></i>Limpiar filtros
+                </button>
             </div>
         </div>
 
@@ -53,6 +62,8 @@
                     <tr>
                         <th>Seleccionar</th>
                         <th>Acta</th>
+                        <th>Unidad organizacional</th>
+                        <th>Sala</th>
                         <th>Tipo</th>
                         <th>Fecha</th>
                         <th>Fecha cierre</th>
@@ -76,6 +87,7 @@
 @push('scripts')
     <script>
         window.urlListarProgramas = "{{ route('reporte.programas') }}";
+        window.urlListarDependencias = "{{ route('reporte.dependencias') }}";
         window.urlListarSalas = "{{ route('reporte.salas') }}";
         window.urlListarInventarios = "{{ route('reporte.inventarios') }}";
         window.urlExportarExcel = "{{ route('reporte.excel') }}";

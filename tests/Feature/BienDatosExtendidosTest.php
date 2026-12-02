@@ -247,7 +247,8 @@ class BienDatosExtendidosTest extends TestCase
         ])->assertOk();
 
         $this->assertDatabaseCount('bienes', 4);
-        $this->assertDatabaseHas('bienes', ['descripcion' => 'Bien nullable 1', 'codigoPatrimonial' => 'S/N', 'color' => null]);
+        $this->assertDatabaseHas('bienes', ['descripcion' => 'Bien nullable 1', 'codigoPatrimonial' => null, 'color' => null]);
+        $this->assertSame(2, Bien::whereNull('codigoPatrimonial')->count());
         $this->assertSame(2, Bien::where('codigoPatrimonial', 'PATR-DUPLICADO')->count());
     }
 

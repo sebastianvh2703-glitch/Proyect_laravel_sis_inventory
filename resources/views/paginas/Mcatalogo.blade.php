@@ -30,10 +30,21 @@
                 <button type="button" class="btn btn-primary catalog-add-btn" id="catalogAddBtn">+ Añadir</button>
             </div>
 
-            <div class="catalog-table-wrap">
-                <table class="table catalog-table">
+            <div id="catalogDataTableShell" class="catalog-datatable-shell" aria-busy="false">
+                <div id="catalogTableStatus" class="catalog-table-status" role="status" aria-live="polite" aria-atomic="true" hidden>
+                    <span class="catalog-table-status__spinner spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                    <span id="catalogTableMessage"></span>
+                    <button id="retryCatalogTable" type="button" class="btn btn-sm btn-outline-primary" hidden>Reintentar</button>
+                </div>
+                <table id="catalogTable" class="table catalog-table table-striped table-hover align-middle" style="width: 100%">
                     <thead>
-                        <tr id="catalogHeaderRow"></tr>
+                        <tr id="catalogHeaderRow">
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Relación</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
                     </thead>
                     <tbody id="catalogTableBody"></tbody>
                 </table>
@@ -48,19 +59,15 @@
     @include('modales.modalModelo')
     @include('modales.modalEstado')
     @include('modales.modalRol')
+    @include('modales.modalCatalogoDetalle')
 @endsection
 
 @push('styles')
+    <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css">
     <style>
         .catalog-page {
             color: #1f2937;
             background: transparent;
-        }
-
-        .catalog-demo-btn {
-            background: rgba(59, 130, 246, 0.12);
-            border: 1px solid rgba(59, 130, 246, 0.25);
-            color: #0f172a;
         }
 
         .catalog-title {
@@ -136,14 +143,30 @@
             font-weight: 700;
         }
 
-        .catalog-table-wrap {
-            overflow-x: auto;
-        }
-
+        .catalog-datatable-shell { width: 100%; min-width: 0; padding: 1rem 1.35rem; }
+        .catalog-datatable-shell .dt-container,
+        .catalog-datatable-shell .dt-layout-row,
+        .catalog-datatable-shell .dt-layout-row.dt-layout-table,
+        .catalog-datatable-shell .dt-layout-row.dt-layout-table > .dt-layout-cell { width: 100%; min-width: 0; overflow-x: auto; }
+        .catalog-datatable-shell .dt-layout-row:not(.dt-layout-table) { align-items: center; row-gap: .75rem; }
+        .catalog-datatable-shell .dt-layout-start,
+        .catalog-datatable-shell .dt-layout-end { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+        .catalog-datatable-shell .dt-layout-end { justify-content: flex-end; }
         .catalog-table {
+            min-width: 600px;
             margin-bottom: 0;
             color: #111827;
         }
+
+        .catalog-table tbody td { white-space: normal; overflow-wrap: normal; word-break: normal; }
+        .catalog-table thead th:first-child,
+        .catalog-table tbody td:first-child,
+        .catalog-table thead th:nth-last-child(-n+2),
+        .catalog-table tbody td:nth-last-child(-n+2) { white-space: nowrap; }
+        .catalog-table tbody td:last-child > .catalog-actions { flex-wrap: nowrap; white-space: nowrap; }
+        .catalog-table-status { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: 0 0 .75rem; color: var(--color-texto-secundario); }
+        .catalog-table-status[hidden], .catalog-table-status .spinner-border[hidden], .catalog-table-status button[hidden] { display: none !important; }
+        .catalog-table-status.is-error { color: var(--bs-danger-text-emphasis, #b02a37); }
 
         .catalog-table thead th {
             background: #f8fafc;
@@ -204,6 +227,13 @@
             .catalog-tab {
                 flex: 1 1 44%;
             }
+            .catalog-datatable-shell { padding: 1rem; }
+            .catalog-datatable-shell .dt-layout-row:not(.dt-layout-table) { justify-content: flex-start; }
+            .catalog-datatable-shell .dt-layout-cell { flex: 1 1 100%; }
+            .catalog-datatable-shell .dt-layout-end { justify-content: flex-start; }
+            .catalog-datatable-shell .dt-search,
+            .catalog-datatable-shell .dt-search label { text-align: left; }
+            .catalog-datatable-shell .dt-search input { max-width: 100%; }
         }
     </style>
 @endpush
@@ -245,5 +275,5 @@
 
         window.urlListarMarcasCatalogo = "{{ route('marca.lista') }}";
     </script>
-    <script src="{{ asset('js/modulos/catalogos.js') }}"></script>
+    <script src="{{ asset('js/modulos/catalogos.js') }}?v={{ filemtime(public_path('js/modulos/catalogos.js')) }}"></script>
 @endpush

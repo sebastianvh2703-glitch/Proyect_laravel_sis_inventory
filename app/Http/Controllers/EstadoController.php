@@ -6,6 +6,7 @@ use App\Helpers\Permisos;
 use App\Http\Requests\Estado\StoreEstadoRequest;
 use App\Http\Requests\Estado\UpdateEstadoRequest;
 use App\Models\Estado;
+use App\Services\ConteosCatalogo;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
@@ -30,10 +31,14 @@ class EstadoController extends Controller
         return response()->json(['men' => 'Estado registrado con éxito.']);
     }
 
-    public function obtenerEstadoPorId(Request $request)
+    public function obtenerEstadoPorId(Request $request, ConteosCatalogo $conteos)
     {
         $id = $request->input('idEstado', $request->input('id_estado', $request->input('id')));
-        $estado = Estado::findOrFail($id);
+        $request->merge(['catalogo_id' => $id]);
+        $request->validate(['catalogo_id' => ['required', 'integer', 'min:1']]);
+        $estado = Estado::query()
+            ->withCount(['bienes' => fn ($bienes) => $conteos->limitarBienesAlAmbito($bienes)])
+            ->findOrFail((int) $request->input('catalogo_id'));
         return response()->json(['estado' => $estado]);
     }
 

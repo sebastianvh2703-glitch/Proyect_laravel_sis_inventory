@@ -17,12 +17,35 @@ class ProgramaEstudioController extends Controller
 {
     public function listarProgramasEstudio(Request $request)
     {
-        $programas = Usuario::queryProgramasPermitidos($request->boolean('operativos'))->with([
-            'institucion',
-            'coordinadorArea',
-            'asistenteAreaT1',
-            'asistenteAreaT2',
-        ])->get();
+        $programas = Usuario::queryProgramasPermitidos($request->boolean('operativos'))
+            ->withCount([
+                'salas' => fn ($salas) => $salas->where('salas.st_registro', true),
+            ])
+            ->addSelect([
+                'bienes_count' => Bien::query()
+                    ->selectRaw('COUNT(*)')
+                    ->where('bienes.st_registro', true)
+                    ->whereIn('bienes.idSala', Sala::query()
+                        ->select('salas.idSala')
+                        ->whereColumn('salas.idProgramaEstudio', 'programa_estudios.idProgramaEstudio')),
+            ])
+            ->with([
+                'institucion:idInstitucion,nombre',
+                'coordinadorArea:idPersonal,nombre,apellido',
+                'asistenteAreaT1:idPersonal,nombre,apellido',
+                'asistenteAreaT2:idPersonal,nombre,apellido',
+                'salas' => fn ($salas) => $salas
+                    ->where('salas.st_registro', true)
+                    ->select(['salas.idSala', 'salas.idProgramaEstudio', 'salas.nombre'])
+                    ->withCount(['bienes' => fn ($bienes) => $bienes->where('bienes.st_registro', true)])
+                    ->with(['bienes' => fn ($bienes) => $bienes
+                        ->where('bienes.st_registro', true)
+                        ->select(['bienes.idBien', 'bienes.idSala', 'bienes.descripcion'])
+                        ->orderBy('bienes.idBien')
+                        ->limit(3)])
+                    ->orderBy('salas.nombre')
+                    ->limit(3),
+            ])->get();
 
         return response()->json(['listar' => $programas]);
     }
@@ -47,9 +70,9 @@ class ProgramaEstudioController extends Controller
     {
         $programa = Programa_Estudio::with([
             'institucion',
-            'coordinadorArea',
-            'asistenteAreaT1',
-            'asistenteAreaT2',
+            'coordinadorArea:idPersonal,nombre,apellido',
+            'asistenteAreaT1:idPersonal,nombre,apellido',
+            'asistenteAreaT2:idPersonal,nombre,apellido',
         ])->findOrFail($request->id_programa_estudio);
 
         $usuario = Usuario::with('rol')->find((int) session('idUsuario'));
@@ -66,6 +89,11 @@ class ProgramaEstudioController extends Controller
                 abort(403, 'No tienes permisos para consultar este programa de estudio.');
             }
         }
+
+        $programa->setAttribute('salas_count', $programa->salas()->where('st_registro', true)->count());
+        $programa->setAttribute('bienes_count', Bien::query()->where('bienes.st_registro', true)
+            ->whereHas('sala', fn ($salas) => $salas->where('idProgramaEstudio', $programa->idProgramaEstudio))
+            ->count());
 
         return response()->json(['programa' => $programa]);
     }

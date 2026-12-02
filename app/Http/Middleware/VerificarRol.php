@@ -17,10 +17,10 @@ class VerificarRol
             return $next($request);
         }
 
-        $usuario = Usuario::with('rol')->find((int) session('idUsuario', 0));
+        $usuario = Usuario::with(['rol', 'personal'])->find((int) session('idUsuario', 0));
         $rolActual = Permisos::normalizarRol($usuario?->rol?->nombreRol);
 
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol?->st_registro || $rolActual === '') {
+        if (!$usuario || !$usuario->cuentaHabilitada() || $rolActual === '') {
             abort(403, 'No tienes permisos para acceder a este módulo.');
         }
 

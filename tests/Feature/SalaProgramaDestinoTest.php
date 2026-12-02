@@ -6,6 +6,7 @@ use App\Models\Institucion;
 use App\Models\Bien;
 use App\Models\Estado;
 use App\Models\Grupo;
+use App\Models\HistorialAdscripcionSala;
 use App\Models\Inventario;
 use App\Models\Personal;
 use App\Models\Programa_Estudio;
@@ -60,8 +61,7 @@ class SalaProgramaDestinoTest extends TestCase
         $coordinador = $this->crearUsuario('Coordinador de Area', [$origen->idProgramaEstudio]);
 
         $this->sesion($coordinador)->postJson('/sala/editar', $this->datosEdicion($sala, $destino))
-            ->assertStatus(422)
-            ->assertJsonPath('message', 'No se permiten operaciones en un programa inactivo o no autorizado.');
+            ->assertForbidden();
 
         $this->assertDatabaseHas('salas', [
             'idSala' => $sala->idSala,
@@ -148,7 +148,7 @@ class SalaProgramaDestinoTest extends TestCase
             'id' => $sala->idSala,
             'idProgramaEstudio' => $destino->idProgramaEstudio,
             'nombre' => $sala->nombre,
-        ])->assertStatus(422);
+        ])->assertForbidden();
 
         $this->assertDatabaseHas('salas', [
             'idSala' => $sala->idSala,
@@ -171,22 +171,23 @@ class SalaProgramaDestinoTest extends TestCase
         ]);
     }
 
-    public function test_bloquea_cambio_de_programa_con_grupo_activo_o_inactivo(): void
+    public function test_cambio_de_adscripcion_conserva_grupos_activos_e_inactivos(): void
     {
         foreach ([true, false] as $activo) {
             [$origen, $destino] = $this->crearProgramas();
             $sala = $this->crearSala($origen);
-            Grupo::create([
+            $grupo = Grupo::create([
                 'idSala' => $sala->idSala,
                 'nombre' => 'Grupo ' . Str::random(8),
                 'st_registro' => $activo,
             ]);
 
-            $this->intentarCambioBloqueado($sala, $origen, $destino);
+            $this->cambiarAdscripcionConHistorial($sala, $origen, $destino);
+            $this->assertDatabaseHas('grupos', ['idGrupo' => $grupo->idGrupo, 'idSala' => $sala->idSala, 'st_registro' => $activo]);
         }
     }
 
-    public function test_bloquea_cambio_de_programa_con_bien_activo_o_inactivo(): void
+    public function test_cambio_de_adscripcion_conserva_bienes_activos_e_inactivos(): void
     {
         foreach ([true, false] as $activo) {
             [$origen, $destino] = $this->crearProgramas();
@@ -194,36 +195,37 @@ class SalaProgramaDestinoTest extends TestCase
             $bien = $this->crearBien($sala, null, $activo);
 
             $this->assertNull($bien->idGrupo);
-            $this->intentarCambioBloqueado($sala, $origen, $destino);
+            $this->cambiarAdscripcionConHistorial($sala, $origen, $destino);
+            $this->assertDatabaseHas('bienes', ['idBien' => $bien->idBien, 'idSala' => $sala->idSala, 'st_registro' => $activo]);
         }
     }
 
-    public function test_bloquea_cambio_de_programa_con_inventario_abierto(): void
+    public function test_inventario_abierto_impide_cambiar_adscripcion(): void
     {
-        $this->intentarCambioConInventario('ABIERTO');
+        $this->intentarCambioConInventarioAbierto();
     }
 
-    public function test_bloquea_cambio_de_programa_con_inventario_cerrado(): void
+    public function test_inventario_cerrado_conserva_su_historial_al_cambiar_adscripcion(): void
     {
         $this->intentarCambioConInventario('CERRADO');
     }
 
-    public function test_bloquea_cambio_de_programa_con_inventario_anulado(): void
+    public function test_inventario_anulado_conserva_su_historial_al_cambiar_adscripcion(): void
     {
         $this->intentarCambioConInventario('ANULADO');
     }
 
-    public function test_inventario_sin_detalles_tambien_bloquea_el_cambio(): void
+    public function test_inventario_sin_detalles_conserva_su_historial_al_cambiar_adscripcion(): void
     {
         [$origen, $destino] = $this->crearProgramas();
         $sala = $this->crearSala($origen);
         $inventario = $this->crearInventario($sala, 'CERRADO');
 
         $this->assertDatabaseMissing('detalle_inventarios', ['idInventario' => $inventario->idInventario]);
-        $this->intentarCambioBloqueado($sala, $origen, $destino);
+        $this->cambiarAdscripcionConHistorial($sala, $origen, $destino);
     }
 
-    public function test_dependencias_eliminadas_logicamente_tambien_bloquean_el_cambio(): void
+    public function test_grupo_eliminado_logicamente_se_conserva_al_cambiar_adscripcion(): void
     {
         [$origen, $destino] = $this->crearProgramas();
         $sala = $this->crearSala($origen);
@@ -234,34 +236,37 @@ class SalaProgramaDestinoTest extends TestCase
         ]);
         $grupo->delete();
 
-        $this->intentarCambioBloqueado($sala, $origen, $destino);
+        $this->cambiarAdscripcionConHistorial($sala, $origen, $destino);
+        $this->assertDatabaseHas('grupos', ['idGrupo' => $grupo->idGrupo, 'idSala' => $sala->idSala]);
     }
 
-    public function test_bien_eliminado_logicamente_bloquea_el_cambio(): void
+    public function test_bien_eliminado_logicamente_se_conserva_al_cambiar_adscripcion(): void
     {
         [$origen, $destino] = $this->crearProgramas();
         $sala = $this->crearSala($origen);
         $bien = $this->crearBien($sala, null, false);
         $bien->delete();
 
-        $this->intentarCambioBloqueado($sala, $origen, $destino);
+        $this->cambiarAdscripcionConHistorial($sala, $origen, $destino);
+        $this->assertDatabaseHas('bienes', ['idBien' => $bien->idBien, 'idSala' => $sala->idSala]);
     }
 
-    public function test_inventario_eliminado_logicamente_bloquea_el_cambio(): void
+    public function test_inventario_eliminado_logicamente_se_conserva_al_cambiar_adscripcion(): void
     {
         [$origen, $destino] = $this->crearProgramas();
         $sala = $this->crearSala($origen);
         $inventario = $this->crearInventario($sala, 'ANULADO');
         $inventario->delete();
 
-        $this->intentarCambioBloqueado($sala, $origen, $destino);
+        $this->cambiarAdscripcionConHistorial($sala, $origen, $destino);
+        $this->assertDatabaseHas('inventarios', ['idInventario' => $inventario->idInventario, 'idSala' => $sala->idSala]);
     }
 
     public function test_editar_otros_campos_permite_mantener_programa_con_dependencias(): void
     {
         [$origen, $destino] = $this->crearProgramas();
         $sala = $this->crearSala($origen);
-        Grupo::create([
+        $grupo = Grupo::create([
             'idSala' => $sala->idSala,
             'nombre' => 'Grupo conservado ' . Str::random(8),
             'st_registro' => true,
@@ -283,11 +288,11 @@ class SalaProgramaDestinoTest extends TestCase
         ]);
     }
 
-    public function test_bloquea_cambiar_a_null_si_hay_dependencias(): void
+    public function test_admin_puede_dejar_sala_sin_adscripcion_conservando_historial(): void
     {
         [$origen] = $this->crearProgramas();
         $sala = $this->crearSala($origen);
-        Grupo::create([
+        $grupo = Grupo::create([
             'idSala' => $sala->idSala,
             'nombre' => 'Grupo con programa ' . Str::random(8),
             'st_registro' => true,
@@ -298,12 +303,15 @@ class SalaProgramaDestinoTest extends TestCase
             'id' => $sala->idSala,
             'idProgramaEstudio' => null,
             'nombre' => $sala->nombre,
-        ])->assertStatus(409);
+        ])->assertOk();
 
         $this->assertDatabaseHas('salas', [
             'idSala' => $sala->idSala,
-            'idProgramaEstudio' => $origen->idProgramaEstudio,
+            'idProgramaEstudio' => null,
         ]);
+        $this->assertDatabaseHas('grupos', ['idGrupo' => $grupo->idGrupo, 'idSala' => $sala->idSala]);
+        $this->assertTrue(HistorialAdscripcionSala::query()->where('idSala', $sala->idSala)
+            ->where('idProgramaEstudio', $origen->idProgramaEstudio)->whereNotNull('fechaFin')->exists());
     }
 
     public function test_puede_cambiar_a_null_si_no_hay_dependencias_y_es_administrador(): void
@@ -347,11 +355,23 @@ class SalaProgramaDestinoTest extends TestCase
 
     private function crearSala(Programa_Estudio $programa): Sala
     {
-        return Sala::create([
+        $sala = Sala::create([
             'idProgramaEstudio' => $programa->idProgramaEstudio,
             'nombre' => 'Sala ' . Str::random(8),
             'st_registro' => true,
         ]);
+        HistorialAdscripcionSala::create([
+            'idSala' => $sala->idSala,
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idDependencia' => null,
+            'tipoUnidad' => 'PROGRAMA',
+            'nombreUnidad' => $programa->nombre,
+            'fechaInicio' => now(),
+            'fechaFin' => null,
+            'motivo' => 'Adscripción inicial sintética.',
+            'fechaRegistro' => now(),
+        ]);
+        return $sala;
     }
 
     private function crearUsuario(string $nombreRol, array $programas): Usuario
@@ -380,17 +400,26 @@ class SalaProgramaDestinoTest extends TestCase
         ];
     }
 
-    private function intentarCambioBloqueado(Sala $sala, Programa_Estudio $origen, Programa_Estudio $destino): void
+    private function cambiarAdscripcionConHistorial(Sala $sala, Programa_Estudio $origen, Programa_Estudio $destino): void
     {
         $admin = $this->crearUsuario('Administrador', []);
 
         $this->sesion($admin)->postJson('/sala/editar', $this->datosEdicion($sala, $destino))
-            ->assertStatus(409)
-            ->assertJsonPath('men', 'No se puede cambiar el programa de esta sala porque tiene grupos, bienes o inventarios relacionados. Para conservar el historial, debe mantenerse en su programa actual.');
+            ->assertOk();
 
         $this->assertDatabaseHas('salas', [
             'idSala' => $sala->idSala,
+            'idProgramaEstudio' => $destino->idProgramaEstudio,
+        ]);
+        $this->assertDatabaseHas('historial_adscripciones_sala', [
+            'idSala' => $sala->idSala,
             'idProgramaEstudio' => $origen->idProgramaEstudio,
+            'tipoUnidad' => 'PROGRAMA',
+        ]);
+        $this->assertDatabaseHas('historial_adscripciones_sala', [
+            'idSala' => $sala->idSala,
+            'idProgramaEstudio' => $destino->idProgramaEstudio,
+            'fechaFin' => null,
         ]);
     }
 
@@ -398,9 +427,23 @@ class SalaProgramaDestinoTest extends TestCase
     {
         [$origen, $destino] = $this->crearProgramas();
         $sala = $this->crearSala($origen);
-        $this->crearInventario($sala, $estado);
+        $inventario = $this->crearInventario($sala, $estado);
 
-        $this->intentarCambioBloqueado($sala, $origen, $destino);
+        $this->cambiarAdscripcionConHistorial($sala, $origen, $destino);
+        $this->assertDatabaseHas('inventarios', ['idInventario' => $inventario->idInventario, 'idSala' => $sala->idSala, 'idProgramaEstudio' => $origen->idProgramaEstudio]);
+    }
+
+    private function intentarCambioConInventarioAbierto(): void
+    {
+        [$origen, $destino] = $this->crearProgramas();
+        $sala = $this->crearSala($origen);
+        $this->crearInventario($sala, 'ABIERTO');
+        $admin = $this->crearUsuario('Administrador', []);
+        $this->sesion($admin)->postJson('/sala/editar', $this->datosEdicion($sala, $destino))
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'No se puede cambiar la adscripción mientras haya un inventario abierto en la sala.');
+        $this->assertDatabaseHas('salas', ['idSala' => $sala->idSala, 'idProgramaEstudio' => $origen->idProgramaEstudio]);
+        $this->assertDatabaseMissing('historial_adscripciones_sala', ['idSala' => $sala->idSala, 'idProgramaEstudio' => $destino->idProgramaEstudio]);
     }
 
     private function crearBien(Sala $sala, ?Grupo $grupo, bool $activo): Bien

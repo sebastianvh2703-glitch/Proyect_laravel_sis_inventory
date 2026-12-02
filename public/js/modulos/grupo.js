@@ -9,10 +9,6 @@ $(document).ready(function () {
     const modalDetalleGrupo = new bootstrap.Modal(document.getElementById('detalleGrupo'));
     const btnNuevoGrupo = document.querySelector('[data-bs-target="#agregarGrupo"]');
 
-    const formatearTexto = function (valor) {
-        return escaparHtml(valor === null || valor === undefined || valor === '' ? 'Sin dato' : valor);
-    };
-
     if (btnNuevoGrupo) {
         btnNuevoGrupo.style.display = puedeEditar ? '' : 'none';
     }
@@ -26,42 +22,65 @@ $(document).ready(function () {
             });
         }
     }
-    const table = $('#dtGrupo').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
-        order: [[3, 'asc'], [0, 'desc']],
+    const detalleGrupos = crearDataTable('#dtGrupoDetalleBienes', {
+        pageLength: 5,
+        lengthMenu: [[5, 10, 25], [5, 10, 25]],
+        scrollY: '30vh',
+        scrollCollapse: true,
+        scrollX: true,
+        order: [[1, 'asc']],
         columns: [
-            { data: 'idGrupo', render: formatearTexto },
-            { data: 'sala.nombre', render: function (data) { return formatearTexto(data, 'No asignada'); } },
-            { data: 'nombre', render: formatearTexto },
-            { data: 'st_registro', render: function (data, type) {
-                if (type !== 'display' && type !== 'filter') return data === true || data === 1 || data === '1' ? 0 : 1;
-                return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
-            } },
-            { data: 'idGrupo', orderable: false, render: function (id, type, row) {
-                const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVer" data-id="${id}" title="Ver detalles"><i class="bi bi-eye"></i></button>`;
-
-                if (!puedeEditar) {
-                    return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
-                }
-
-                const botonEstado = row.st_registro
-                    ? `<button type="button" class="btn btn-sm btn-outline-danger btnCambiarEstado" data-id="${id}" data-activo="1" title="Desactivar grupo"><i class="bi bi-trash"></i></button>`
-                    : `<button type="button" class="btn btn-sm btn-outline-success btnCambiarEstado" data-id="${id}" data-activo="0" title="Reactivar grupo"><i class="bi bi-check-lg"></i></button>`;
-
-                return `
-                    <div class="d-flex justify-content-center gap-2">
-                        ${verBtn}
-                        ${row.st_registro ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar grupo"><i class="bi bi-pencil"></i></button>` : ''}
-                        ${botonEstado}
-                    </div>`;
-            } }
+            { data: 'idBien' },
+            { data: 'descripcion', render: valor => escaparHtml(valor || 'Sin descripción') },
+            { data: 'cbi', render: valor => escaparHtml(valor || 'S/N') },
+            { data: 'codigoPatrimonial', render: valor => escaparHtml(valor || 'S/N') },
+            { data: null, render: (_valor, _tipo, bien) => escaparHtml([bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || 'Sin marca o modelo') },
+            { data: 'estado.nombre', defaultContent: 'Sin estado', render: valor => escaparHtml(valor || 'Sin estado') }
         ]
     });
+    const parametrosGrupo = new URLSearchParams(window.location.search);
+    const grupoQuerySala = parametrosGrupo.get('id_sala') || '';
+    const filtroGrupoActivo = $('#listaGrupos [data-card-active-filter]');
+    if (grupoQuerySala) filtroGrupoActivo.prop('hidden', false).find('[data-card-active-filter-label]').text(`Filtro activo: sala #${grupoQuerySala}`);
+    const listaGrupos = crearListadoTarjetas('#listaGrupos', {
+        cargar: () => $.get(window.urlListar, grupoQuerySala ? { id_sala: grupoQuerySala } : {}),
+        extraer: respuesta => respuesta?.listar,
+        mensajeCarga: 'Cargando grupos…',
+        mensajeActualizacion: 'Actualizando grupos…',
+        mensajeError: 'No se pudieron cargar los grupos. Compruebe la conexión e inténtelo nuevamente.',
+        mensajeErrorConDatos: 'No se pudieron actualizar los grupos. Se conservan los registros anteriores.',
+        textoBusqueda: grupo => [grupo.idGrupo, grupo.nombre, grupo.observacion, grupo.sala?.nombre, grupo.st_registro ? 'activo' : 'inactivo'].join(' '),
+        despuesDeCargar: grupos => {
+            const $select = $('#listaGruposFiltro0');
+            const seleccionado = $select.val() || grupoQuerySala;
+            const salas = new Map(grupos.filter(grupo => grupo.idSala && grupo.sala?.nombre).map(grupo => [String(grupo.idSala), grupo.sala.nombre]));
+            $select.empty().append($('<option>', { value: '', text: 'Todas las salas' }));
+            salas.forEach((nombre, id) => $select.append($('<option>', { value: id, text: nombre })));
+            if (seleccionado && !salas.has(String(seleccionado))) $select.append($('<option>', { value: seleccionado, text: 'Sala seleccionada' }));
+            $select.val(seleccionado || '');
+        },
+        renderizar: grupo => {
+            const id = Number(grupo.idGrupo);
+            const activa = !!grupo.st_registro;
+            const totalBienes = Number(grupo.bienes_count || 0);
+            const ver = `<button type="button" class="btn btn-outline-info btnVer" data-id="${id}" title="Ver detalle de ${escaparHtml(grupo.nombre)}" data-bs-toggle="tooltip" aria-label="Ver detalle de ${escaparHtml(grupo.nombre)}"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>`;
+            const acciones = !puedeEditar ? ver : `${ver}${activa ? `<button type="button" class="btn btn-outline-primary btnEditar" data-id="${id}" title="Editar grupo" data-bs-toggle="tooltip" aria-label="Editar grupo"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>` : ''}<button type="button" class="btn ${activa ? 'btn-outline-danger' : 'btn-outline-success'} btnCambiarEstado" data-id="${id}" data-activo="${activa ? 1 : 0}" title="${activa ? 'Desactivar' : 'Reactivar'} grupo" data-bs-toggle="tooltip" aria-label="${activa ? 'Desactivar' : 'Reactivar'} grupo"><i class="fa-solid ${activa ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i></button>`;
+            return `<article class="organizacion-card" role="listitem">
+                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Grupo · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(grupo.nombre || 'Sin nombre')}</h5></div><span class="badge ${activa ? 'text-bg-success' : 'text-bg-secondary'}">${activa ? 'Activo' : 'Inactivo'}</span></div>
+                ${grupo.observacion ? `<p class="organizacion-card__description">${escaparHtml(grupo.observacion)}</p>` : ''}
+                <div class="organizacion-card__details"><div class="organizacion-card__detail"><i class="fa-solid fa-door-open" aria-hidden="true"></i><span>${escaparHtml(grupo.sala?.nombre || 'Sin sala asignada')}</span></div></div>
+                <div class="organizacion-card__footer"><div class="organizacion-card__counts"><span class="organizacion-card__count"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span></div><div class="organizacion-card__actions" aria-label="Acciones de grupo">${acciones}</div></div>
+            </article>`;
+        }
+    });
+    $('#listaGrupos [data-card-clear-route-filter]').on('click', function () {
+        parametrosGrupo.delete('id_sala');
+        history.replaceState({}, '', `${window.location.pathname}${parametrosGrupo.toString() ? '?' + parametrosGrupo.toString() : ''}`);
+        window.location.reload();
+    });
+
+    let solicitudDetalleGrupo = 0;
+    let grupoDetalleActual = null;
 
     function llenarSelectSalas() {
         return $.get(window.urlListarSalas, { operativas: 1 }, function (response) {
@@ -74,9 +93,7 @@ $(document).ready(function () {
     }
 
     function listarGrupos() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        listaGrupos.recargar();
     }
 
     function limpiarFormulario() {
@@ -125,45 +142,60 @@ $(document).ready(function () {
         });
     });
 
-    $('#dtGrupo tbody').on('click', '.btnVer', function () {
-        const id = $(this).data('id');
-        $.get(window.urlObtenerId, { id_grupo: id }, function (response) {
+    function estadoDetalleGrupo(estado, mensaje = '') {
+        const $status = $('#detalleGrupoBienesEstado').removeClass('is-loading is-error is-empty');
+        $status.prop('hidden', estado === 'loaded');
+        $status.toggleClass('is-loading', estado === 'loading').toggleClass('is-error', estado === 'error').toggleClass('is-empty', estado === 'empty');
+        $status.find('.organizacion-table-status__spinner').prop('hidden', estado !== 'loading');
+        $status.find('[data-detail-message]').text(mensaje);
+        $status.find('[data-detail-retry]').prop('hidden', estado !== 'error');
+    }
+
+    function cargarDetalleGrupo(id) {
+        const solicitud = ++solicitudDetalleGrupo;
+        grupoDetalleActual = id;
+        estadoDetalleGrupo('loading', 'Cargando bienes del grupo…');
+        $.get(window.urlObtenerId, { id_grupo: id }).done(function (response) {
+            if (solicitud !== solicitudDetalleGrupo) return;
             const grupo = response.grupo || {};
             const bienes = Array.isArray(grupo.bienes) ? grupo.bienes : [];
 
             $('#detalleGrupoSala').text(grupo.sala?.nombre || 'No asignada');
             $('#detalleGrupoNombre').text(grupo.nombre || 'Sin nombre');
             $('#detalleGrupoObservacion').text(grupo.observacion || 'Sin observaciones');
-            $('#detalleGrupoBienes').empty();
-
-            if (!bienes.length) {
-                $('#detalleGrupoBienes').append('<tr><td colspan="6" class="text-muted text-center">Sin bienes registrados</td></tr>');
-            } else {
-                bienes.forEach(function (bien) {
-                    const descripcion = bien.descripcion || 'Sin descripción';
-                    const cbi = bien.cbi || 'S/N';
-                    const marca = bien.marca?.nombre || 'S/M';
-                    const modelo = bien.modelo?.nombre || 'S/M';
-                    const estado = bien.estado?.nombre || 'Sin estado';
-
-                    $('#detalleGrupoBienes').append(`
-                        <tr>
-                            <td>${escaparHtml(bien.idBien ?? 'Sin código')}</td>
-                            <td>${escaparHtml(descripcion)}</td>
-                            <td>${escaparHtml(cbi)}</td>
-                            <td>${escaparHtml(marca)}</td>
-                            <td>${escaparHtml(modelo)}</td>
-                            <td>${escaparHtml(estado)}</td>
-                        </tr>
-                    `);
-                });
-            }
-
+            detalleGrupos.clear().rows.add(bienes).draw();
+            estadoDetalleGrupo(bienes.length ? 'loaded' : 'empty', bienes.length ? '' : 'No hay bienes activos asociados a este grupo.');
+            modalDetalleGrupo.show();
+        }).fail(function (xhr) {
+            if (solicitud !== solicitudDetalleGrupo) return;
+            estadoDetalleGrupo('error', xhr.responseJSON?.message || 'No se pudieron cargar los detalles del grupo.');
             modalDetalleGrupo.show();
         });
+    }
+
+    $('#listaGrupos').on('click', '.btnVer', function (event) {
+        event.stopPropagation();
+        cargarDetalleGrupo(Number($(this).data('id')));
+    });
+    $('#detalleGrupoBienesEstado').on('click', '[data-detail-retry]', function () {
+        if (grupoDetalleActual !== null) cargarDetalleGrupo(grupoDetalleActual);
+    });
+    $('#detalleGrupo').on('shown.bs.modal', function () {
+        requestAnimationFrame(function () {
+            const elemento = document.querySelector('#dtGrupoDetalleBienes');
+            if (!elemento || elemento.getClientRects().length === 0) return;
+
+            detalleGrupos.columns.adjust();
+            detalleGrupos.responsive?.recalc();
+            detalleGrupos.draw(false);
+        });
+    }).on('hidden.bs.modal', function () {
+        solicitudDetalleGrupo++;
+        grupoDetalleActual = null;
     });
 
-    $('#dtGrupo tbody').on('click', '.btnEditar', function () {
+    $('#listaGrupos').on('click', '.btnEditar', function (event) {
+        event.stopPropagation();
         if (!puedeEditar) {
             return;
         }
@@ -180,7 +212,8 @@ $(document).ready(function () {
         });
     });
 
-    $('#dtGrupo tbody').on('click', '.btnCambiarEstado', function () {
+    $('#listaGrupos').on('click', '.btnCambiarEstado', function (event) {
+        event.stopPropagation();
         if (!puedeEditar) {
             return;
         }
@@ -200,10 +233,10 @@ $(document).ready(function () {
                     const respuesta = xhr.responseJSON || {};
                     if (xhr.status === 409 && respuesta.requiere_confirmacion) {
                         const cantidad = Number(respuesta.cantidad_bienes || 0);
-                        const textoBienes = cantidad === 1 ? '1 bien está asociado a este grupo.' : cantidad + ' bienes están asociados a este grupo.';
+                        const textoBienes = cantidad === 1 ? 'Se retirará la asociación de 1 bien con este grupo.' : 'Se retirarán las asociaciones de ' + cantidad + ' bienes con este grupo.';
                         Mconfirmar(
                             'Desactivar grupo con bienes',
-                            textoBienes + ' Si continúas, el grupo quedará inactivo y los bienes conservarán sus datos, pero pasarán a estar sin grupo. ¿Deseas continuar?',
+                            textoBienes + ' Si continúas, el grupo quedará inactivo. Los bienes y sus otras asociaciones se conservarán. ¿Deseas continuar?',
                             function () { desactivarGrupo(true); }
                         );
                         return;
@@ -214,7 +247,7 @@ $(document).ready(function () {
         };
 
         if (!estaActivo) {
-            Mconfirmar('Reactivar grupo', '¿Deseas reactivar este grupo? Los bienes no volverán a asignarse automáticamente.', function () {
+            Mconfirmar('Reactivar grupo', '¿Deseas reactivar este grupo? Las asociaciones retiradas no se restaurarán automáticamente.', function () {
                 desactivarGrupo(false);
             });
             return;

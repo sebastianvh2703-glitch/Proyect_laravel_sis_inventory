@@ -12,10 +12,10 @@ class VerificarSesion
     {
         $idUsuario = (int) session('idUsuario', 0);
         $usuario = $idUsuario > 0
-            ? Usuario::with('rol')->find($idUsuario)
+            ? Usuario::with(['rol', 'personal'])->find($idUsuario)
             : null;
 
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
+        if (!$usuario || !$usuario->cuentaHabilitada()) {
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 

@@ -16,14 +16,39 @@ $(document).ready(function () {
             });
         }
     }
-    const table = $('#dtTipo').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+    const $contenedorTipos = $('#tipoDataTableShell');
+    const $estadoListaTipos = $('#estadoTablaTipos');
+    const $mensajeListaTipos = $('#mensajeTablaTipos');
+    const $reintentarListaTipos = $('#reintentarTablaTipos');
+
+    function actualizarEstadoListaTipos(estado, contexto = {}) {
+        $estadoListaTipos.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoListaTipos.find('.catalogo-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarListaTipos.prop('hidden', estado !== 'error');
+        $contenedorTipos.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoListaTipos.addClass('is-loading');
+            $mensajeListaTipos.text(contexto.tieneFilas ? 'Actualizando tipos…' : 'Cargando tipos…');
+        } else if (estado === 'empty') {
+            $estadoListaTipos.addClass('is-empty');
+            $mensajeListaTipos.text('No hay tipos disponibles.');
+        } else if (estado === 'error') {
+            $estadoListaTipos.addClass('is-error');
+            $mensajeListaTipos.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar los tipos. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar los tipos. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoListaTipos.prop('hidden', true);
+            $mensajeListaTipos.text('');
+        }
+    }
+
+    const controladorCargaTipos = crearControladorCargaDataTable(actualizarEstadoListaTipos);
+    const table = crearDataTable('#dtTipo', {
         order: [[2, 'asc'], [0, 'desc']],
+        scrollX: true,
+        language: { emptyTable: '' },
         columns: [
             { data: 'idTipo' },
             { data: 'nombre' },
@@ -47,10 +72,30 @@ $(document).ready(function () {
     });
 
     function listarTipos() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCargaTipos.iniciar({ tieneFilas: tieneFilasAnteriores });
+
+        $.get(window.urlListar)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaTipos.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const filas = response.listar;
+                if (!controladorCargaTipos.completar(idSolicitud, filas.length > 0)) return;
+                table.clear().rows.add(filas).draw(false);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCargaTipos.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarListaTipos.on('click', listarTipos);
 
     function limpiarFormulario() {
         $('#idTipo').val('');

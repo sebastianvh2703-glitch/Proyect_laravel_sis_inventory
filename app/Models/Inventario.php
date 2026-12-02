@@ -17,6 +17,7 @@ class Inventario extends Model
 
     protected $fillable = [
         'idProgramaEstudio',
+        'idDependencia',
         'idSala',
         'serie',
         'numero',
@@ -40,6 +41,13 @@ class Inventario extends Model
         'idUsuarioModifica',
         'fechaModifica',
         'pcTerminalModifica',
+        'tipoUnidadSnapshot',
+        'nombreUnidadSnapshot',
+        'nombreSalaSnapshot',
+        'idCustodioSnapshot',
+        'nombreCustodioSnapshot',
+        'idEstadoOperativoSnapshot',
+        'nombreEstadoOperativoSnapshot',
     ];
 
 
@@ -57,6 +65,11 @@ class Inventario extends Model
     public function sala()
     {
         return $this->belongsTo(Sala::class, 'idSala', 'idSala');
+    }
+
+    public function dependencia()
+    {
+        return $this->belongsTo(Dependencia::class, 'idDependencia', 'idDependencia');
     }
 
     public function coordinadorArea()

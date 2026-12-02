@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Str;
+use App\Services\NormalizadorImportacionBienes;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -25,6 +26,7 @@ class ImportadorBienesExcel
         $reader->setReadDataOnly(false);
         $libro = $reader->load($ruta);
         $filas = [];
+        $normalizador = new NormalizadorImportacionBienes();
         $resumenHojas = [];
 
         try {
@@ -35,6 +37,11 @@ class ImportadorBienesExcel
                 }
 
                 $mapa = [];
+                $bloqueValido = false;
+                $bloqueActivo = null;
+                $grupoActivo = null;
+                $bloques = [];
+                $numeroBloque = 0;
                 $filasNumeradas = 0;
                 $filasSinEncabezado = 0;
                 $filasSinEncabezadoNumeros = [];
@@ -60,21 +67,59 @@ class ImportadorBienesExcel
                     ), $celdas);
 
                     if ($this->esFilaEncabezado($encabezados)) {
-                        $mapa = $this->mapearColumnas($encabezados);
+                        $numeroBloque++;
+                        [$mapaDetectado, $ambiguedades] = $this->mapearColumnas($encabezados);
+                        $motivos = $ambiguedades;
+                        if (!array_key_exists('numeroExcel', $mapaDetectado) || !array_key_exists('descripcion', $mapaDetectado)) {
+                            $motivos[] = 'El encabezado no identifica de forma inequívoca el número de fila y la descripción.';
+                        }
+                        if (!array_key_exists('cbi', $mapaDetectado) && !array_key_exists('codigoPatrimonial', $mapaDetectado)) {
+                            $motivos[] = 'El encabezado no contiene CBI ni código patrimonial reconocible.';
+                        }
+                        $bloques[] = [
+                            'numero' => $numeroBloque,
+                            'filaEncabezado' => $numeroFila,
+                            'columnas' => array_keys($mapaDetectado),
+                            'filasNumeradas' => 0,
+                            'filasReconocidas' => 0,
+                            'filasNoReconocidas' => 0,
+                            'motivoNoReconocimiento' => $motivos === [] ? null : implode(' ', $motivos),
+                        ];
+                        $bloqueActivo = count($bloques) - 1;
+                        // Un nuevo bloque inicia una tabla independiente; no hereda grupos previos.
+                        $grupoActivo = null;
+                        // Conservar el número de fila para contabilizar un bloque inválido,
+                        // pero nunca reutilizar sus columnas de datos ni el mapa anterior.
+                        $mapa = $mapaDetectado;
+                        $bloqueValido = $motivos === [];
                         $encabezadoDetectado = true;
                         continue;
                     }
 
+                    // Los rótulos de grupo son filas sin número Excel y con un único texto
+                    // que coincide con la convención acreditada MAQUINA [NN].
+                    if ($bloqueValido && ($grupoDetectado = $this->detectarRotuloGrupo($celdas)) !== null) {
+                        $grupoActivo = $grupoDetectado;
+                        continue;
+                    }
+
                     $avisosNumero = [];
-                    $numeroExcel = $this->textoCelda($celdas[0] ?? null, $avisosNumero);
+                    $columnaNumero = $mapa['numeroExcel'] ?? 0;
+                    $numeroExcel = $this->textoCelda($celdas[$columnaNumero] ?? null, $avisosNumero);
                     if ($numeroExcel === null || !ctype_digit(trim($numeroExcel))) {
                         continue;
                     }
 
                     $filasNumeradas++;
-                    if ($mapa === []) {
+                    if ($bloqueActivo !== null) {
+                        $bloques[$bloqueActivo]['filasNumeradas']++;
+                    }
+                    if (!$bloqueValido) {
                         $filasSinEncabezado++;
                         $filasSinEncabezadoNumeros[] = $numeroFila;
+                        if ($bloqueActivo !== null) {
+                            $bloques[$bloqueActivo]['filasNoReconocidas']++;
+                        }
                         continue;
                     }
 
@@ -92,12 +137,18 @@ class ImportadorBienesExcel
                         $referencias[$anio] = $leerCampo('inv' . $anio);
                     }
 
+                    $codigoPatrimonialFuente = $leerCampo('codigoPatrimonial');
+                    $marcaFuente = $leerCampo('marca');
+                    $modeloFuente = $leerCampo('modelo');
                     $valores = [
                         'cbi' => $leerCampo('cbi'),
-                        'codigoPatrimonial' => $leerCampo('codigoPatrimonial'),
+                        'codigoPatrimonial' => $normalizador->normalizarAusencia('codigoPatrimonial', $codigoPatrimonialFuente),
+                        'codigoPatrimonialFuente' => $codigoPatrimonialFuente,
                         'descripcion' => $leerCampo('descripcion'),
-                        'marcaOriginal' => $leerCampo('marca'),
-                        'modeloOriginal' => $leerCampo('modelo'),
+                        'marcaOriginal' => $normalizador->normalizarAusencia('marca', $marcaFuente),
+                        'marcaOriginalFuente' => $marcaFuente,
+                        'modeloOriginal' => $normalizador->normalizarAusencia('modelo', $modeloFuente),
+                        'modeloOriginalFuente' => $modeloFuente,
                         'serieMedida' => $leerCampo('serieMedida'),
                         'estadoExcel' => $leerCampo('estado'),
                         'color' => $leerCampo('color'),
@@ -105,16 +156,25 @@ class ImportadorBienesExcel
                         'referencias' => $referencias,
                     ];
 
-                    $esRotulo = $this->esRotuloMaquina($valores);
+                    $esRotulo = $this->esRotuloGrupo($valores);
+                    if ($esRotulo) {
+                        // Compatibilidad con archivos donde el rótulo aparece en una fila numerada.
+                        $grupoActivo = $this->normalizarNombreGrupo((string) $valores['descripcion']);
+                    }
                     $filas[] = [
                         'key' => hash('sha256', $nombreHoja . "\0" . $numeroFila),
                         'hojaOrigen' => $nombreHoja,
                         'filaOrigen' => $numeroFila,
+                        'bloqueOrigen' => $bloques[$bloqueActivo]['numero'],
+                        'filaEncabezadoOrigen' => $bloques[$bloqueActivo]['filaEncabezado'],
                         'numeroExcel' => trim($numeroExcel),
                         'original' => $valores,
                         'esRotuloMaquina' => $esRotulo,
+                        'esRotuloGrupo' => $esRotulo,
+                        'grupoDetectado' => $grupoActivo,
                         'avisosFormato' => array_values(array_unique($avisos)),
                     ];
+                    $bloques[$bloqueActivo]['filasReconocidas']++;
                 }
 
                 $filasReconocidas = count(array_filter($filas, fn ($fila) => $fila['hojaOrigen'] === $nombreHoja));
@@ -126,6 +186,7 @@ class ImportadorBienesExcel
                     'filasNoReconocidasNumeros' => $filasSinEncabezadoNumeros,
                     'filasSinEncabezado' => $filasSinEncabezado,
                     'encabezadoDetectado' => $encabezadoDetectado,
+                    'bloques' => $bloques,
                     'motivoNoReconocimiento' => $filasSinEncabezado > 0
                         ? 'No se encontró un encabezado compatible antes de estas filas numeradas.'
                         : null,
@@ -152,45 +213,68 @@ class ImportadorBienesExcel
 
     private function esFilaEncabezado(array $celdas): bool
     {
-        $primera = $celdas[0] ?? '';
+        $tieneNumero = count(array_intersect(['n', 'no', 'nro', 'numero'], $celdas)) > 0;
+        $tieneDescripcion = count(array_intersect(['descripciondelbien', 'descripcion'], $celdas)) > 0;
 
-        return in_array($primera, ['n', 'no', 'nro', 'numero'], true)
-            && in_array('cbi', $celdas, true)
-            && in_array('descripciondelbien', $celdas, true);
+        // Reconocer también una cabecera incompleta para invalidar el bloque anterior.
+        // La validación posterior exige CBI o código patrimonial antes de leer filas.
+        return $tieneNumero && $tieneDescripcion;
     }
 
     private function mapearColumnas(array $encabezados): array
     {
-        $mapa = [];
+        $coincidencias = [];
         foreach ($encabezados as $indice => $encabezado) {
-            if (in_array($encabezado, ['2025', 'inv2025'], true)) {
-                $mapa['inv2025'] = $indice;
-            } elseif (in_array($encabezado, ['2024', 'inv2024'], true)) {
-                $mapa['inv2024'] = $indice;
-            } elseif (in_array($encabezado, ['2023', 'inv2023'], true)) {
-                $mapa['inv2023'] = $indice;
-            } elseif ($encabezado === 'cbi') {
-                $mapa['cbi'] = $indice;
-            } elseif (str_starts_with($encabezado, 'cod') && str_contains($encabezado, 'patri')) {
-                $mapa['codigoPatrimonial'] = $indice;
-            } elseif (in_array($encabezado, ['descripciondelbien', 'descripcion'], true)) {
-                $mapa['descripcion'] = $indice;
-            } elseif ($encabezado === 'marca') {
-                $mapa['marca'] = $indice;
-            } elseif ($encabezado === 'modelo') {
-                $mapa['modelo'] = $indice;
-            } elseif (in_array($encabezado, ['seriemedida', 'serie'], true)) {
-                $mapa['serieMedida'] = $indice;
-            } elseif (in_array($encabezado, ['estado', 'est'], true)) {
-                $mapa['estado'] = $indice;
-            } elseif (str_starts_with($encabezado, 'otrasespecificaciones')) {
-                $mapa['otrasEspecificaciones'] = $indice;
-            } elseif ($encabezado === 'color') {
-                $mapa['color'] = $indice;
+            $campo = $this->campoDeEncabezado($encabezado);
+            if ($campo !== null) {
+                $coincidencias[$campo][] = $indice;
             }
         }
 
-        return $mapa;
+        $mapa = [];
+        $ambiguedades = [];
+        foreach ($coincidencias as $campo => $indices) {
+            if (count($indices) > 1) {
+                $ambiguedades[] = 'El encabezado contiene más de una columna para ' . $this->nombreCampo($campo) . '.';
+                continue;
+            }
+            $mapa[$campo] = $indices[0];
+        }
+
+        return [$mapa, $ambiguedades];
+    }
+
+    private function campoDeEncabezado(string $encabezado): ?string
+    {
+        if (in_array($encabezado, ['n', 'no', 'nro', 'numero'], true)) return 'numeroExcel';
+        if (in_array($encabezado, ['2025', 'inv2025'], true)) return 'inv2025';
+        if (in_array($encabezado, ['2024', 'inv2024'], true)) return 'inv2024';
+        if (in_array($encabezado, ['2023', 'inv2023'], true)) return 'inv2023';
+        if ($encabezado === 'cbi') return 'cbi';
+        if (in_array($encabezado, ['codpatr', 'codpat', 'codigopatr', 'codigopatri', 'codigopatrimonial'], true)
+            || (str_starts_with($encabezado, 'cod') && str_contains($encabezado, 'patri'))) {
+            return 'codigoPatrimonial';
+        }
+        if (in_array($encabezado, ['descripciondelbien', 'descripcion'], true)) return 'descripcion';
+        if ($encabezado === 'marca') return 'marca';
+        if ($encabezado === 'modelo') return 'modelo';
+        if (in_array($encabezado, ['seriemedida', 'serie'], true)) return 'serieMedida';
+        if (in_array($encabezado, ['estado', 'est'], true)) return 'estado';
+        if (str_starts_with($encabezado, 'otrasespecificaciones')) return 'otrasEspecificaciones';
+        if ($encabezado === 'color') return 'color';
+
+        return null;
+    }
+
+    private function nombreCampo(string $campo): string
+    {
+        return [
+            'numeroExcel' => 'el número de fila', 'codigoPatrimonial' => 'el código patrimonial',
+            'descripcion' => 'la descripción', 'otrasEspecificaciones' => 'otras especificaciones',
+            'serieMedida' => 'la serie/medida', 'inv2025' => 'INV 2025', 'inv2024' => 'INV 2024',
+            'inv2023' => 'INV 2023', 'cbi' => 'CBI', 'marca' => 'la marca', 'modelo' => 'el modelo',
+            'estado' => 'el estado', 'color' => 'el color',
+        ][$campo] ?? $campo;
     }
 
     private function normalizarEncabezado(string $valor): string
@@ -226,13 +310,40 @@ class ImportadorBienesExcel
         return (string) $celda['formateado'];
     }
 
-    private function esRotuloMaquina(array $valores): bool
+    private function esRotuloGrupo(array $valores): bool
     {
-        $descripcion = Str::ascii(mb_strtolower(trim((string) ($valores['descripcion'] ?? ''))));
-        $descripcion = preg_replace('/\s+/', ' ', $descripcion) ?? '';
+        $descripcion = $this->normalizarNombreGrupo((string) ($valores['descripcion'] ?? ''));
         $sinIdentificadores = collect(['cbi', 'codigoPatrimonial', 'marcaOriginal', 'modeloOriginal', 'serieMedida'])
             ->every(fn ($campo) => trim((string) ($valores[$campo] ?? '')) === '');
 
-        return $sinIdentificadores && preg_match('/^maquina(?:\s+\d+)?$/', $descripcion) === 1;
+        return $sinIdentificadores && $this->esNombreGrupoControlado($descripcion);
+    }
+
+    private function detectarRotuloGrupo(array $celdas): ?string
+    {
+        $textos = array_values(array_filter(array_map(
+            fn (array $celda) => trim((string) ($celda['formateado'] ?? '')),
+            $celdas
+        ), fn (string $texto) => $texto !== ''));
+
+        if (count($textos) !== 1) {
+            return null;
+        }
+
+        $nombre = $this->normalizarNombreGrupo($textos[0]);
+
+        return $this->esNombreGrupoControlado($nombre) ? $nombre : null;
+    }
+
+    private function normalizarNombreGrupo(string $nombre): string
+    {
+        $nombre = Str::ascii(mb_strtoupper(trim($nombre)));
+
+        return preg_replace('/\s+/', ' ', $nombre) ?? $nombre;
+    }
+
+    private function esNombreGrupoControlado(string $nombre): bool
+    {
+        return preg_match('/^(?:MAQUINA(?:\s+PC)?(?:\s+\d{1,3})?|MODULO\s+COMP\.?|OTROS\s+EQUIPOS)$/', $nombre) === 1;
     }
 }

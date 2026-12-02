@@ -16,14 +16,39 @@ $(document).ready(function () {
             });
         }
     }
-    const table = $('#dtMarca').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+    const $contenedorMarcas = $('#marcaDataTableShell');
+    const $estadoListaMarcas = $('#estadoTablaMarcas');
+    const $mensajeListaMarcas = $('#mensajeTablaMarcas');
+    const $reintentarListaMarcas = $('#reintentarTablaMarcas');
+
+    function actualizarEstadoListaMarcas(estado, contexto = {}) {
+        $estadoListaMarcas.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoListaMarcas.find('.catalogo-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarListaMarcas.prop('hidden', estado !== 'error');
+        $contenedorMarcas.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoListaMarcas.addClass('is-loading');
+            $mensajeListaMarcas.text(contexto.tieneFilas ? 'Actualizando marcas…' : 'Cargando marcas…');
+        } else if (estado === 'empty') {
+            $estadoListaMarcas.addClass('is-empty');
+            $mensajeListaMarcas.text('No hay marcas disponibles.');
+        } else if (estado === 'error') {
+            $estadoListaMarcas.addClass('is-error');
+            $mensajeListaMarcas.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar las marcas. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar las marcas. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoListaMarcas.prop('hidden', true);
+            $mensajeListaMarcas.text('');
+        }
+    }
+
+    const controladorCargaMarcas = crearControladorCargaDataTable(actualizarEstadoListaMarcas);
+    const table = crearDataTable('#dtMarca', {
         order: [[2, 'asc'], [0, 'desc']],
+        scrollX: true,
+        language: { emptyTable: '' },
         columns: [
             { data: 'idMarca' },
             { data: 'nombre' },
@@ -47,10 +72,30 @@ $(document).ready(function () {
     });
 
     function listarMarcas() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCargaMarcas.iniciar({ tieneFilas: tieneFilasAnteriores });
+
+        $.get(window.urlListar)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaMarcas.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const filas = response.listar;
+                if (!controladorCargaMarcas.completar(idSolicitud, filas.length > 0)) return;
+                table.clear().rows.add(filas).draw(false);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCargaMarcas.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarListaMarcas.on('click', listarMarcas);
 
     function limpiarFormulario() {
         $('#idMarca').val('');

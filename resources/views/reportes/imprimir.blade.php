@@ -133,20 +133,20 @@
             </div>
         @else
             <div class="encabezado">
-                <h1>Inventario {{ $inventario['sala']['nombre'] ?? 'No asignada' }}</h1>
+                <h1>Inventario {{ $inventario['nombreSalaSnapshot'] ?? $inventario['sala']['nombre'] ?? 'No asignada' }}</h1>
                 <div class="muted">Emitido: {{ now()->format('d/m/Y H:i') }}</div>
             </div>
 
             <table class="datos-principales">
                 <tr>
-                    <th>Programa</th>
-                    <td>{{ $inventario['programa_estudio']['nombre'] ?? $inventario['programaEstudio']['nombre'] ?? 'No asignado' }}</td>
+                    <th>Unidad organizacional</th>
+                    <td>{{ $inventario['nombreUnidadSnapshot'] ?? $inventario['programa_estudio']['nombre'] ?? $inventario['programaEstudio']['nombre'] ?? $inventario['dependencia']['nombre'] ?? 'No asignado' }}</td>
                     <th>Correlativo</th>
                     <td>{{ (($inventario['serie'] ?? '') . '-' . ($inventario['numero'] ?? '')) ?: 'Sin correlativo' }}</td>
                 </tr>
                 <tr>
                     <th>Sala</th>
-                    <td>{{ $inventario['sala']['nombre'] ?? 'No asignada' }}</td>
+                    <td>{{ $inventario['nombreSalaSnapshot'] ?? $inventario['sala']['nombre'] ?? 'No asignada' }}</td>
                     <th>Fecha entrega</th>
                     <td>{{ !empty($inventario['fechaEntrega']) ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('d/m/Y')  : 'Sin fecha' }}</td>
                 </tr>
@@ -192,7 +192,7 @@
                     </thead>
                     <tbody>
                         @php
-                            $agrupado = $detalles->groupBy(fn ($detalle) => $detalle->nombreGrupo ?: 'OTROS BIENES');
+                            $agrupado = $detalles->groupBy(fn ($detalle) => $detalle->nombreGruposHistoricos ?: 'OTROS BIENES');
                             $indiceGeneral = 1;
                         @endphp
 
@@ -211,9 +211,9 @@
                                     <td>{{ $detalle->nombreMarca ?: 'S/M' }}</td>
                                     <td>{{ $detalle->nombreModelo ?: 'S/M' }}</td>
                                     <td>{{ $detalle->serieMedida ?: 'S/N' }}</td>
-                                    <td>{{ $detalle->nombreEstado ?: 'Sin estado' }}</td>
+                                    <td>{{ $detalle->condicionFisicaSnapshot ?: ($detalle->nombreEstado ?: 'Sin estado') }}</td>
                                     <td>{{ $detalle->otrasEspecificaciones ?: 'Sin especificaciones' }}</td>
-                                    <td>{{ $detalle->codigoPatrimonial }}</td>
+                                    <td>{{ ($detalle->codigoPatrimonial ?: 'S/N') }}</td>
                                     <td>{{ $detalle->color }}</td>
                                 </tr>
                             @endforeach
@@ -231,9 +231,9 @@
                                     <td>{{ $detalle->nombreMarca ?: 'S/M' }}</td>
                                     <td>{{ $detalle->nombreModelo ?: 'S/M' }}</td>
                                     <td>{{ $detalle->serieMedida ?: 'S/N' }}</td>
-                                    <td>{{ $detalle->nombreEstado ?: 'Sin estado' }}</td>
+                                    <td>{{ $detalle->condicionFisicaSnapshot ?: ($detalle->nombreEstado ?: 'Sin estado') }}</td>
                                     <td>{{ $detalle->otrasEspecificaciones ?: 'Sin especificaciones' }}</td>
-                                    <td>{{ $detalle->codigoPatrimonial }}</td>
+                                    <td>{{ ($detalle->codigoPatrimonial ?: 'S/N') }}</td>
                                     <td>{{ $detalle->color }}</td>
                                 </tr>
                             @endforeach

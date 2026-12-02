@@ -21,24 +21,74 @@ $(document).ready(function () {
     const formatearTexto = function (valor, reemplazo = 'Sin dato') {
         return valor === null || valor === undefined || valor === '' ? reemplazo : escaparTexto(valor);
     };
+    const botonesDisponibles = $.fn.dataTable.ext.buttons || {};
+    const exportacionHTML5Disponible = ['copyHtml5', 'excelHtml5', 'pdfHtml5']
+        .every(function (nombre) { return Object.prototype.hasOwnProperty.call(botonesDisponibles, nombre); });
+    const exportOptionsBienes = { columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
+    const $contenedorBienes = $('#bienDataTableShell');
+    const $estadoLista = $('#estadoTablaBienes');
+    const $mensajeLista = $('#mensajeTablaBienes');
+    const $reintentarLista = $('#reintentarTablaBienes');
+
+    function actualizarEstadoLista(estado, contexto = {}) {
+        $estadoLista.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoLista.find('.bien-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarLista.prop('hidden', estado !== 'error');
+        $contenedorBienes.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoLista.addClass('is-loading');
+            $mensajeLista.text(contexto.tieneFilas ? 'Actualizando bienes…' : 'Cargando bienes…');
+        } else if (estado === 'empty') {
+            $estadoLista.addClass('is-empty');
+            $mensajeLista.text('No hay bienes disponibles.');
+        } else if (estado === 'error') {
+            $estadoLista.addClass('is-error');
+            $mensajeLista.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar los bienes. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar los bienes. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoLista.prop('hidden', true);
+            $mensajeLista.text('');
+        }
+    }
+
+    const controladorCarga = crearControladorCargaDataTable(actualizarEstadoLista);
     const table = $('#dtBien').DataTable({
         paging: true,
         searching: true,
         ordering: true,
-        order: [[9, 'asc'], [0, 'desc']],
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+        order: [[10, 'asc'], [0, 'desc']],
+        responsive: false,
+        scrollX: true,
+        scrollY: '60vh',
+        scrollCollapse: true,
+        autoWidth: true,
+        layout: {
+            topStart: ['pageLength', 'buttons'],
+            topEnd: 'search',
+            bottomStart: 'info',
+            bottomEnd: 'paging'
+        },
+        language: {
+            emptyTable: ''
+        },
+        buttons: exportacionHTML5Disponible ? [
+            { extend: 'copyHtml5', text: 'Copiar', exportOptions: exportOptionsBienes },
+            { extend: 'excelHtml5', text: 'Excel', exportOptions: exportOptionsBienes },
+            { extend: 'pdfHtml5', text: 'PDF', exportOptions: exportOptionsBienes }
+        ] : [],
         columns: [
             { data: 'idBien', render: formatearTexto },
             { data: 'sala', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'No asignada'; } },
-            { data: 'grupo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin grupo'; } },
+            { data: 'grupos', render: function (data) { return Array.isArray(data) && data.length ? data.map(grupo => escaparTexto(grupo.nombre)).join(', ') : 'Sin grupo'; } },
             { data: 'tipo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin tipo'; } },
             { data: 'estado', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin estado'; } },
             { data: 'cbi', render: function (data) { return formatearTexto(data, 'S/N'); } },
-            { data: 'codigoPatrimonial', render: function (data) { return formatearTexto(data, 'Sin código patrimonial'); } },
-            { data: 'color', render: function (data) { return formatearTexto(data, 'Sin color'); } },
-            { data: 'descripcion', render: function (data) { return formatearTexto(data, 'Sin descripción'); } },
+            { data: 'codigoPatrimonial', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'color', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'descripcion', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'estado_operativo.nombre', defaultContent: 'Pendiente de clasificación', render: function (data) { return formatearTexto(data, 'Pendiente de clasificación'); } },
             { data: 'st_registro', render: function (data, type) {
                 if (type !== 'display' && type !== 'filter') return data ? 0 : 1;
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
@@ -57,6 +107,118 @@ $(document).ready(function () {
                 return '<div class="d-flex justify-content-center gap-2">' + verBtn + botonEditar + botonEstado + '</div>';
             } }
         ]
+    });
+    const parametrosBienes = new URLSearchParams(window.location.search);
+    let bienQuerySala = parametrosBienes.get('idSala') || '';
+    let bienQueryGrupo = parametrosBienes.get('idGrupo') || '';
+    let bienQueryPrograma = parametrosBienes.get('idProgramaEstudio') || '';
+    if (bienQuerySala || bienQueryGrupo || bienQueryPrograma) {
+        $('#bienFiltroActivo').prop('hidden', false);
+        $('#bienFiltroActivoTexto').text(bienQueryPrograma
+            ? `Filtro activo: programa #${bienQueryPrograma}`
+            : (bienQuerySala ? `Filtro activo: sala #${bienQuerySala}` : `Filtro activo: grupo #${bienQueryGrupo}`));
+    }
+
+    function poblarFiltroBienes(selector, opciones, placeholder, seleccion = '') {
+        const $select = $(selector);
+        const previo = $select.val() || seleccion;
+        $select.empty().append($('<option>', { value: '', text: placeholder }));
+        opciones.forEach((nombre, valor) => $select.append($('<option>', { value: valor, text: nombre })));
+        if (previo && !opciones.has(previo)) $select.append($('<option>', { value: previo, text: 'Selección actual' }));
+        $select.val(previo || '');
+    }
+
+    function aplicarFiltroColumnaBienes(selector, indice, obtenerValores) {
+        const valor = $(selector).val() || '';
+        const buscar = crearFiltroExactoDataTable(valor, obtenerValores);
+        table.column(indice).search(buscar).draw();
+    }
+    $('#filtroBienSala').on('change', () => aplicarFiltroColumnaBienes('#filtroBienSala', 1, bien => bien.sala?.idSala));
+    $('#filtroBienGrupo').on('change', () => aplicarFiltroColumnaBienes('#filtroBienGrupo', 2, bien => (bien.grupos || []).map(grupo => grupo.idGrupo)));
+    $('#filtroBienTipo').on('change', () => aplicarFiltroColumnaBienes('#filtroBienTipo', 3, bien => bien.tipo?.idTipo));
+    $('#filtroBienEstado').on('change', () => aplicarFiltroColumnaBienes('#filtroBienEstado', 4, bien => bien.estado?.idEstado));
+    $('#filtroBienEstadoOperativo').on('change', () => aplicarFiltroColumnaBienes('#filtroBienEstadoOperativo', 9, bien => bien.estado_operativo?.idEstadoOperativo));
+    $('#filtroBienPrograma').on('change', function () {
+        const nuevoPrograma = String($(this).val() || '');
+        if (nuevoPrograma !== bienQueryPrograma) {
+            bienQuerySala = '';
+            bienQueryGrupo = '';
+            parametrosBienes.delete('idSala');
+            parametrosBienes.delete('idGrupo');
+            $('#filtroBienSala, #filtroBienGrupo').val('');
+            aplicarFiltroColumnaBienes('#filtroBienSala', 1, bien => bien.sala?.idSala);
+            aplicarFiltroColumnaBienes('#filtroBienGrupo', 2, bien => (bien.grupos || []).map(grupo => grupo.idGrupo));
+        }
+        bienQueryPrograma = nuevoPrograma;
+        if (bienQueryPrograma) parametrosBienes.set('idProgramaEstudio', bienQueryPrograma);
+        else parametrosBienes.delete('idProgramaEstudio');
+        const tieneFiltroRuta = !!(bienQueryPrograma || bienQuerySala || bienQueryGrupo);
+        $('#bienFiltroActivo').prop('hidden', !tieneFiltroRuta);
+        $('#bienFiltroActivoTexto').text(bienQueryPrograma
+            ? `Filtro activo: programa #${bienQueryPrograma}`
+            : (bienQuerySala ? `Filtro activo: sala #${bienQuerySala}` : (bienQueryGrupo ? `Filtro activo: grupo #${bienQueryGrupo}` : '')));
+        history.replaceState({}, '', `${window.location.pathname}${parametrosBienes.toString() ? '?' + parametrosBienes.toString() : ''}`);
+        listarBienes();
+    });
+    $('#limpiarFiltrosBienes').on('click', function () {
+        if (bienQuerySala || bienQueryGrupo || bienQueryPrograma) {
+            $('#quitarFiltroBien').trigger('click');
+            return;
+        }
+        $('#filtroBienPrograma, #filtroBienSala, #filtroBienGrupo, #filtroBienTipo, #filtroBienEstado, #filtroBienEstadoOperativo').val('');
+        [
+            ['#filtroBienSala', 1, bien => bien.sala?.idSala],
+            ['#filtroBienGrupo', 2, bien => (bien.grupos || []).map(grupo => grupo.idGrupo)],
+            ['#filtroBienTipo', 3, bien => bien.tipo?.idTipo],
+            ['#filtroBienEstado', 4, bien => bien.estado?.idEstado],
+            ['#filtroBienEstadoOperativo', 9, bien => bien.estado_operativo?.idEstadoOperativo]
+        ].forEach(([selector, indice, obtenerValores]) => aplicarFiltroColumnaBienes(selector, indice, obtenerValores));
+    });
+    $('#quitarFiltroBien').on('click', function () {
+        parametrosBienes.delete('idProgramaEstudio');
+        parametrosBienes.delete('idSala');
+        parametrosBienes.delete('idGrupo');
+        bienQueryPrograma = '';
+        history.replaceState({}, '', `${window.location.pathname}${parametrosBienes.toString() ? '?' + parametrosBienes.toString() : ''}`);
+        window.location.reload();
+    });
+
+    const botonesExportacion = new WeakMap();
+    const controladorExportacion = crearControladorExportacionDataTable(function (procesando, tipo) {
+        const nombres = { copyHtml5: 'Copiando', excelHtml5: 'Preparando Excel', pdfHtml5: 'Preparando PDF' };
+        const $estadoExportacion = $('#estadoExportacionBienes');
+        const $mensajeExportacion = $('#mensajeExportacionBienes');
+
+        if (procesando) {
+            $estadoExportacion.prop('hidden', false);
+            $mensajeExportacion.text((nombres[tipo] || 'Procesando exportación') + '…');
+            table.buttons().nodes().to$().each(function () {
+                botonesExportacion.set(this, {
+                    disabled: this.disabled,
+                    ariaDisabled: this.getAttribute('aria-disabled')
+                });
+                this.disabled = true;
+                this.setAttribute('aria-disabled', 'true');
+            });
+            return;
+        }
+
+        $estadoExportacion.prop('hidden', true);
+        $mensajeExportacion.text('');
+        table.buttons().nodes().to$().each(function () {
+            const estadoAnterior = botonesExportacion.get(this);
+            if (!estadoAnterior) return;
+            this.disabled = estadoAnterior.disabled;
+            if (estadoAnterior.ariaDisabled === null) this.removeAttribute('aria-disabled');
+            else this.setAttribute('aria-disabled', estadoAnterior.ariaDisabled);
+            botonesExportacion.delete(this);
+        });
+    });
+
+    table.on('buttons-processing.dt', function (_event, procesando, _boton, _tabla, _nodo, config) {
+        const tipo = config?.extend;
+        if (!['copyHtml5', 'excelHtml5', 'pdfHtml5'].includes(tipo)) return;
+        controladorExportacion.actualizar(!!procesando, tipo);
     });
 
     function poblarSelect(selector, data, valueField, labelField, placeholder) {
@@ -98,7 +260,7 @@ $(document).ready(function () {
         });
     }
 
-    function llenarSelectGrupos(idSala, grupoActual, idGrupoActual, formulario = solicitudFormularioActual) {
+    function llenarSelectGrupos(idSala, gruposActuales, formulario = solicitudFormularioActual) {
         const salaSolicitada = String(idSala || '');
         const salaSeleccionada = String($('#idSalaBien').val() || '');
 
@@ -107,7 +269,7 @@ $(document).ready(function () {
         }
 
         const solicitud = ++solicitudGruposActual;
-        poblarSelect('#idGrupoBien', [], 'idGrupo', 'nombre', 'Seleccione un grupo');
+        const select = $('#idGruposBien').empty();
 
         if (!salaSolicitada) {
             return $.Deferred().resolve().promise();
@@ -119,10 +281,13 @@ $(document).ready(function () {
                 return;
             }
 
-            poblarSelect('#idGrupoBien', response.listar || [], 'idGrupo', 'nombre', 'Seleccione un grupo');
-            if (String(grupoActual?.idSala || idSala) === String(idSala)) {
-                conservarOpcionActual('#idGrupoBien', grupoActual, idGrupoActual);
-            }
+            const opciones = new Map((response.listar || []).map(grupo => [String(grupo.idGrupo), grupo]));
+            (gruposActuales || []).forEach(grupo => {
+                if (String(grupo.idSala || '') === String(idSala)) opciones.set(String(grupo.idGrupo), grupo);
+            });
+            select.empty();
+            opciones.forEach(grupo => select.append($('<option>').val(grupo.idGrupo).text(grupo.nombre || 'Grupo histórico')));
+            select.val((gruposActuales || []).filter(grupo => String(grupo.idSala || idSala) === String(idSala)).map(grupo => String(grupo.idGrupo)));
         });
 
         peticion.fail(function () {
@@ -229,15 +394,67 @@ $(document).ready(function () {
     }
 
     function listarBienes() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCarga.iniciar({ tieneFilas: tieneFilasAnteriores });
+
+        const parametros = {};
+        if (bienQueryPrograma) parametros.idProgramaEstudio = bienQueryPrograma;
+        if (bienQuerySala) parametros.idSala = bienQuerySala;
+        if (bienQueryGrupo) parametros.idGrupo = bienQueryGrupo;
+        $.get(window.urlListar, parametros)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCarga.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const filas = response.listar;
+                const salas = new Map();
+                const grupos = new Map();
+                const tipos = new Map();
+                const estados = new Map();
+                const estadosOperativos = new Map();
+                filas.forEach(bien => {
+                    if (bien.sala?.idSala) salas.set(String(bien.sala.idSala), bien.sala.nombre || 'Sala');
+                    (bien.grupos || []).forEach(grupo => grupos.set(String(grupo.idGrupo), grupo.nombre || 'Grupo'));
+                    if (bien.tipo?.idTipo) tipos.set(String(bien.tipo.idTipo), bien.tipo.nombre || 'Tipo');
+                    if (bien.estado?.idEstado) estados.set(String(bien.estado.idEstado), bien.estado.nombre || 'Estado');
+                    if (bien.estado_operativo?.idEstadoOperativo) estadosOperativos.set(String(bien.estado_operativo.idEstadoOperativo), bien.estado_operativo.nombre || 'Estado operativo');
+                });
+                poblarFiltroBienes('#filtroBienSala', salas, 'Todas las salas', bienQuerySala);
+                poblarFiltroBienes('#filtroBienGrupo', grupos, 'Todos los grupos', bienQueryGrupo);
+                poblarFiltroBienes('#filtroBienTipo', tipos, 'Todos los tipos');
+                poblarFiltroBienes('#filtroBienEstado', estados, 'Todos los estados');
+                poblarFiltroBienes('#filtroBienEstadoOperativo', estadosOperativos, 'Todos los estados operativos');
+                if (!controladorCarga.completar(idSolicitud, filas.length > 0)) return;
+                table.clear().rows.add(filas).draw(false);
+                if (bienQuerySala && salas.has(bienQuerySala)) $('#filtroBienSala').val(bienQuerySala);
+                if (bienQueryGrupo && grupos.has(bienQueryGrupo)) $('#filtroBienGrupo').val(bienQueryGrupo);
+                if (bienQueryPrograma) $('#filtroBienPrograma').val(bienQueryPrograma);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCarga.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarLista.on('click', listarBienes);
+
+    $.get(window.urlListarProgramas, { operativos: 1 }).done(function (response) {
+        const programas = new Map((response.listar || []).map(programa => [String(programa.idProgramaEstudio), programa.nombre || 'Programa']));
+        poblarFiltroBienes('#filtroBienPrograma', programas, 'Todos los programas', bienQueryPrograma);
+        if (bienQueryPrograma && programas.has(String(bienQueryPrograma))) $('#filtroBienPrograma').val(String(bienQueryPrograma));
+    }).fail(function () {
+        // Si falla la carga del catálogo, se conserva la tabla y su filtro por ruta.
+    });
 
     function limpiarFormulario() {
         $('#idBien').val('');
         $('#idSalaBien').val('');
-        $('#idGrupoBien').val('');
+        $('#idGruposBien').val([]);
         $('#idTipoBien').val('');
         $('#idEstadoBien').val('');
         $('#idMarcaBien').val('');
@@ -279,7 +496,7 @@ $(document).ready(function () {
 
         const id = $('#idBien').val();
         const idSala = $('#idSalaBien').val() || null;
-        const idGrupo = $('#idGrupoBien').val() || null;
+        const idGrupos = $('#idGruposBien').val() || [];
         const idTipo = $('#idTipoBien').val();
         const idEstado = $('#idEstadoBien').val();
         const idMarca = $('#idMarcaBien').val() || null;
@@ -308,7 +525,7 @@ $(document).ready(function () {
 
         const payload = {
             idSala,
-            idGrupo,
+            idGrupos,
             idTipo,
             idEstado,
             idMarca,
@@ -356,11 +573,16 @@ $(document).ready(function () {
             const bien = response.bien || {};
             $('#detalleBienId').text(bien.idBien ?? 'Sin código');
             $('#detalleBienSala').text(bien.sala?.nombre || 'No asignada');
-            $('#detalleBienGrupo').text(bien.grupo?.nombre || 'Sin grupo');
+            $('#detalleBienUnidad').text(bien.sala?.programa_estudio?.nombre || bien.sala?.programaEstudio?.nombre || bien.sala?.dependencia?.nombre || 'Pendiente de clasificación');
+            $('#detalleBienCustodio').text(bien.custodia_vigente?.personal ? `${bien.custodia_vigente.personal.nombre} ${bien.custodia_vigente.personal.apellido}` : 'Sin responsable');
+            $('#detalleBienEstadoOperativo').text(bien.estado_operativo?.nombre || 'Pendiente de clasificación');
+            $('#detalleBienMovimientos').attr('href', `${window.urlMovimientosBien}?bien=${encodeURIComponent(bien.idBien)}`);
+            $('#detalleBienGrupo').text((bien.grupos || []).map(grupo => grupo.nombre).filter(Boolean).join(', ') || 'Sin grupo');
             $('#detalleBienTipo').text(bien.tipo?.nombre || 'Sin tipo');
             $('#detalleBienEstado').text(bien.estado?.nombre || 'Sin estado');
+            $('#detalleBienCondicionFisica').text(bien.condicionFisicaActual || bien.estado?.nombre || 'Pendiente de clasificación');
             $('#detalleBienCbi').text(bien.cbi || 'S/N');
-            $('#detalleBienCodigoPatrimonial').text(bien.codigoPatrimonial || 'Sin código patrimonial');
+            $('#detalleBienCodigoPatrimonial').text(bien.codigoPatrimonial || 'S/N');
             $('#detalleBienColor').text(bien.color || 'Sin color');
             $('#detalleBienMarca').text(bien.marca?.nombre || 'S/M');
             $('#detalleBienModelo').text(bien.modelo?.nombre || 'S/M');
@@ -466,7 +688,7 @@ $(document).ready(function () {
                 if (formulario !== solicitudFormularioActual) return;
 
                 return $.when(
-                    llenarSelectGrupos(bien.idSala, bien.grupo, bien.idGrupo, formulario),
+                    llenarSelectGrupos(bien.idSala, bien.grupos || [], formulario),
                     llenarSelectModelos(bien.idMarca, bien.modelo, bien.idModelo, bien.idMarca, formulario)
                 ).then(function () {
                     if (formulario === solicitudFormularioActual) modalBien.show();
@@ -500,5 +722,6 @@ $(document).ready(function () {
         limpiarFormulario();
         cargarOpcionesBase();
     });
-    $.when(cargarOpcionesBase()).then(listarBienes);
+    cargarOpcionesBase();
+    listarBienes();
 });

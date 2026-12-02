@@ -20,6 +20,24 @@
                     </div>
                 </div>
 
+                <form id="perfilContactoForm" action="{{ route('perfil.contacto.actualizar') }}" data-load-url="{{ route('perfil.contacto') }}" class="mt-3" novalidate>
+                    @csrf
+                    <div class="mb-3">
+                        <label for="perfilEmail" class="form-label">Correo electrónico</label>
+                        <input type="email" class="form-control" id="perfilEmail" name="email" maxlength="100" autocomplete="email">
+                        <div class="invalid-feedback" id="perfilEmailError"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="perfilTelefono" class="form-label">Teléfono</label>
+                        <input type="text" class="form-control" id="perfilTelefono" name="telefono" maxlength="20" autocomplete="tel">
+                        <div class="invalid-feedback" id="perfilTelefonoError"></div>
+                    </div>
+                    <div id="perfilContactoMensaje" class="small mb-3" aria-live="polite"></div>
+                    <button type="submit" class="btn btn-primary btn-sm" id="guardarPerfilContacto" disabled>
+                        <i class="bi bi-check-lg"></i> Guardar contacto
+                    </button>
+                </form>
+
                 <div class="settings-row">
                     <div>
                         <label class="settings-row__label">Tema oscuro</label>

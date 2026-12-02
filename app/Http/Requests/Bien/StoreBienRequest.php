@@ -7,6 +7,18 @@ use Illuminate\Validation\Rule;
 
 class StoreBienRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $cbi = $this->input('cbi');
+        if (is_string($cbi) && (trim($cbi) === '' || mb_strtoupper(trim($cbi)) === 'S/N')) {
+            $this->merge(['cbi' => null]);
+        }
+        $codigoPatrimonial = $this->input('codigoPatrimonial');
+        if (is_string($codigoPatrimonial) && (trim($codigoPatrimonial) === '' || mb_strtoupper(trim($codigoPatrimonial)) === 'S/N')) {
+            $this->merge(['codigoPatrimonial' => null]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -17,6 +29,8 @@ class StoreBienRequest extends FormRequest
         return [
             'idSala' => ['nullable', 'integer', Rule::exists('salas', 'idSala')->where('st_registro', true)->whereNull('deleted_at')],
             'idGrupo' => ['nullable', 'integer', Rule::exists('grupos', 'idGrupo')->where('st_registro', true)->whereNull('deleted_at')],
+            'idGrupos' => ['sometimes', 'array'],
+            'idGrupos.*' => ['required', 'integer', 'distinct', Rule::exists('grupos', 'idGrupo')->where('st_registro', true)->whereNull('deleted_at')],
             'idTipo' => ['required', 'integer', Rule::exists('tipos', 'idTipo')->where('st_registro', true)->whereNull('deleted_at')],
             'idEstado' => ['required', 'integer', Rule::exists('estados', 'idEstado')->where('st_registro', true)->whereNull('deleted_at')],
             'idMarca' => ['nullable', 'integer', Rule::exists('marcas', 'idMarca')->where('st_registro', true)->whereNull('deleted_at')],

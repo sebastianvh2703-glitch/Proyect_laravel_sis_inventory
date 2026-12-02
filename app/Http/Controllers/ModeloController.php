@@ -6,6 +6,7 @@ use App\Helpers\Permisos;
 use App\Http\Requests\Modelo\StoreModeloRequest;
 use App\Http\Requests\Modelo\UpdateModeloRequest;
 use App\Models\Modelo;
+use App\Services\ConteosCatalogo;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
@@ -42,10 +43,14 @@ class ModeloController extends Controller
         return response()->json(['men' => 'Modelo registrado con éxito.']);
     }
 
-    public function obtenerModeloPorId(Request $request)
+    public function obtenerModeloPorId(Request $request, ConteosCatalogo $conteos)
     {
         $id = $request->input('idModelo', $request->input('id_modelo', $request->input('id')));
-        $modelo = Modelo::findOrFail($id);
+        $request->merge(['catalogo_id' => $id]);
+        $request->validate(['catalogo_id' => ['required', 'integer', 'min:1']]);
+        $modelo = Modelo::with('marca:idMarca,nombre,st_registro')
+            ->withCount(['bienes' => fn ($bienes) => $conteos->limitarBienesAlAmbito($bienes)])
+            ->findOrFail((int) $request->input('catalogo_id'));
         return response()->json(['modelo' => $modelo]);
     }
 

@@ -34,25 +34,8 @@ class CatalogosSeeder extends Seeder
             ]
         );
 
-        $coordinador = Personal::firstOrCreate(
-            ['dni' => '10000001'],
-            [
-                'apellido' => 'Coordinador',
-                'nombre' => 'Área',
-                'email' => 'coordinador@institucion.edu.pe',
-                'pcTerminalCrea' => 'SEEDER',
-            ]
-        );
-
-        $asistente = Personal::firstOrCreate(
-            ['dni' => '10000002'],
-            [
-                'apellido' => 'Asistente',
-                'nombre' => 'Área',
-                'email' => 'asistente@institucion.edu.pe',
-                'pcTerminalCrea' => 'SEEDER',
-            ]
-        );
+        $coordinador = $this->buscarOCrearPersonal('Coordinador', 'Área', 'coordinador@institucion.edu.pe');
+        $asistente = $this->buscarOCrearPersonal('Asistente', 'Área', 'asistente@institucion.edu.pe');
 
         $programas = [
             'Ingeniería de Sistemas' => 'Programa académico principal.',
@@ -147,5 +130,34 @@ class CatalogosSeeder extends Seeder
         }
 
         return Estado::where('nombre', 'BUENO')->firstOrFail();
+    }
+
+    private function buscarOCrearPersonal(string $apellido, string $nombre, string $email): Personal
+    {
+        $coincidencias = Personal::withTrashed()
+            ->where('apellido', $apellido)
+            ->where('nombre', $nombre)
+            ->get();
+
+        if ($coincidencias->count() > 1) {
+            throw new \RuntimeException("Hay más de un Personal {$nombre} {$apellido}; se requiere revisión manual.");
+        }
+
+        if ($coincidencias->isNotEmpty()) {
+            $personal = $coincidencias->first();
+            if ($personal->trashed()) {
+                throw new \RuntimeException("El Personal {$nombre} {$apellido} está eliminado; no se creó otro registro.");
+            }
+
+            return $personal;
+        }
+
+        return Personal::create([
+            'apellido' => $apellido,
+            'nombre' => $nombre,
+            'email' => $email,
+            'st_registro' => true,
+            'pcTerminalCrea' => 'SEEDER',
+        ]);
     }
 }

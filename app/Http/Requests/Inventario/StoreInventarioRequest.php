@@ -15,7 +15,7 @@ class StoreInventarioRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'idProgramaEstudio' => ['required', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where(fn ($query) => $query->where('st_registro', true))],
+            'idProgramaEstudio' => ['nullable', 'integer', Rule::exists('programa_estudios', 'idProgramaEstudio')->where(fn ($query) => $query->where('st_registro', true))],
             'idSala' => ['required', 'integer', Rule::exists('salas', 'idSala')->where(fn ($query) => $query->where('st_registro', true))],
             'serie' => ['required', 'string', 'max:10', 'regex:/^\d{4}-(I|II)$/'],
             'inventarioDRELM' => ['nullable', 'boolean'],

@@ -36,6 +36,16 @@ class UsuarioSeederDemoTest extends TestCase
         $this->assertSame(1, Usuario::count());
     }
 
+    public function test_seeders_de_personal_demo_no_generan_documentos_ficticios(): void
+    {
+        (new RolSeeder())->run();
+        (new PersonalSeeder())->run();
+        $personal = Personal::where('nombre', 'Administrador')->where('apellido', 'Sistema')->firstOrFail();
+
+        $this->assertNull($personal->dni);
+        $this->assertDatabaseMissing('documentos_personal', ['idPersonal' => $personal->idPersonal]);
+    }
+
     public function test_conserva_admin_demo_existente_sin_pedir_ni_cambiar_contrasena(): void
     {
         $rol = Rol::create(['nombreRol' => 'Administrador', 'pcTerminalCrea' => 'TEST']);

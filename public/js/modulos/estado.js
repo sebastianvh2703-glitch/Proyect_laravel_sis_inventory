@@ -16,14 +16,39 @@ $(document).ready(function () {
             });
         }
     }
-    const table = $('#dtEstado').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+    const $contenedorEstados = $('#estadoDataTableShell');
+    const $estadoListaEstados = $('#estadoTablaEstados');
+    const $mensajeListaEstados = $('#mensajeTablaEstados');
+    const $reintentarListaEstados = $('#reintentarTablaEstados');
+
+    function actualizarEstadoListaEstados(estado, contexto = {}) {
+        $estadoListaEstados.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoListaEstados.find('.catalogo-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarListaEstados.prop('hidden', estado !== 'error');
+        $contenedorEstados.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoListaEstados.addClass('is-loading');
+            $mensajeListaEstados.text(contexto.tieneFilas ? 'Actualizando estados…' : 'Cargando estados…');
+        } else if (estado === 'empty') {
+            $estadoListaEstados.addClass('is-empty');
+            $mensajeListaEstados.text('No hay estados disponibles.');
+        } else if (estado === 'error') {
+            $estadoListaEstados.addClass('is-error');
+            $mensajeListaEstados.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar los estados. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar los estados. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoListaEstados.prop('hidden', true);
+            $mensajeListaEstados.text('');
+        }
+    }
+
+    const controladorCargaEstados = crearControladorCargaDataTable(actualizarEstadoListaEstados);
+    const table = crearDataTable('#dtEstado', {
         order: [[2, 'asc'], [0, 'desc']],
+        scrollX: true,
+        language: { emptyTable: '' },
         columns: [
             { data: 'idEstado' },
             { data: 'nombre' },
@@ -47,10 +72,30 @@ $(document).ready(function () {
     });
 
     function listarEstados() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCargaEstados.iniciar({ tieneFilas: tieneFilasAnteriores });
+
+        $.get(window.urlListar)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaEstados.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const filas = response.listar;
+                if (!controladorCargaEstados.completar(idSolicitud, filas.length > 0)) return;
+                table.clear().rows.add(filas).draw(false);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCargaEstados.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarListaEstados.on('click', listarEstados);
 
     function limpiarFormulario() {
         $('#idEstado').val('');

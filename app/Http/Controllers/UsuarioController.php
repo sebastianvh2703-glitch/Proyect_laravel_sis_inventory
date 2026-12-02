@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Helpers\Permisos;
 use App\Http\Requests\Usuario\StoreUsuarioRequest;
 use App\Http\Requests\Usuario\UpdateUsuarioRequest;
+use App\Http\Requests\Usuario\ActualizarPerfilContactoRequest;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Models\Usuario_Programaestudio;
+use App\Services\ProteccionAdministrador;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,6 +18,99 @@ use Illuminate\Validation\Rule;
 
 class UsuarioController extends Controller
 {
+    public function obtenerPerfilContacto()
+    {
+        $usuario = $this->usuarioPerfilHabilitado();
+
+        return response()->json(['perfil' => [
+            'email' => $usuario->personal->email,
+            'telefono' => $usuario->personal->telefono,
+        ]]);
+    }
+
+    public function actualizarPerfilContacto(ActualizarPerfilContactoRequest $request)
+    {
+        try {
+            $perfil = DB::transaction(function () use ($request): array {
+                $usuario = $this->usuarioPerfilHabilitado();
+                $personal = $usuario->personal;
+                $datos = $request->validated();
+
+                if (array_key_exists('email', $datos)) {
+                    $personal->email = $datos['email'];
+                }
+
+                if (array_key_exists('telefono', $datos)) {
+                    $personal->telefono = $datos['telefono'];
+                }
+
+                $personal->save();
+
+                return [
+                    'email' => $personal->email,
+                    'telefono' => $personal->telefono,
+                ];
+            });
+        } catch (QueryException $exception) {
+            if (!$this->esColisionUnicaEmail($exception)) {
+                throw $exception;
+            }
+
+            return response()->json([
+                'message' => 'Los datos proporcionados no son válidos.',
+                'errors' => ['email' => ['Este correo electrónico ya está registrado.']],
+            ], 422);
+        }
+
+        return response()->json([
+            'men' => 'Datos de contacto actualizados.',
+            'perfil' => $perfil,
+        ]);
+    }
+
+    private function usuarioPerfilHabilitado(): Usuario
+    {
+        $usuario = Usuario::with(['personal', 'rol'])->find((int) session('idUsuario', 0));
+
+        abort_unless(
+            $usuario
+                && $usuario->cuentaHabilitada()
+                && $usuario->personal
+                && !$usuario->personal->trashed(),
+            403,
+            'La cuenta no está habilitada para editar el perfil.'
+        );
+
+        return $usuario;
+    }
+
+    private function esColisionUnicaEmail(QueryException $exception): bool
+    {
+        $sql = $exception->getSql();
+        if (!preg_match('/^\s*update\s+(?:"personales"|`personales`|\[personales\]|personales)\s+set\b/i', $sql)
+            || !preg_match('/(?:\bset\s+|,\s*)(?:"email"|`email`|\[email\]|email)\s*=\s*\?/i', $sql)) {
+            return false;
+        }
+
+        $info = $exception->errorInfo ?? [];
+        $sqlState = (string) ($info[0] ?? '');
+        $driverCode = (int) ($info[1] ?? 0);
+        $driverMessage = (string) ($info[2] ?? '');
+        $connection = DB::connection($exception->connectionName);
+
+        return match ($connection->getDriverName()) {
+            'sqlite' => $sqlState === '23000'
+                && $driverCode === 19
+                && preg_match('/^UNIQUE constraint failed:\s*(?:main\.)?personales\.email$/i', $driverMessage) === 1,
+            'mysql', 'mariadb' => $sqlState === '23000'
+                && $driverCode === 1062
+                && preg_match('/for key\s+[\'"`](?:personales\.)?personales_email_unique[\'"`]/i', $driverMessage) === 1,
+            'pgsql' => $sqlState === '23505'
+                && preg_match('/duplicate key value violates unique constraint\s+[\'"`]personales_email_unique[\'"`]/i', $driverMessage) === 1,
+            default => false,
+        };
+    }
+
     public function mostrarVistaAcceso()
     {
         return view('paginas.index');
@@ -27,31 +123,31 @@ class UsuarioController extends Controller
             'password' => ['required', 'string', 'max:255'],
         ]);
 
-        $usuarioBase = DB::table('usuarios')
-            ->join('roles', 'usuarios.idRol', 'roles.idRol')
-            ->join('personales', 'usuarios.idPersonal', 'personales.idPersonal')
-            ->where('usuarios.nickname', $request->nickname)
-            ->select('usuarios.*', 'roles.nombreRol', 'roles.st_registro as rolActivo', 'personales.nombre as nombrePersonal', 'personales.st_registro as personalActivo')
+        $usuario = Usuario::withTrashed()
+            ->with([
+                'rol' => fn ($query) => $query->withTrashed(),
+                'personal' => fn ($query) => $query->withTrashed(),
+            ])
+            ->where('nickname', $request->nickname)
             ->first();
 
-        if ($usuarioBase && Hash::check($request->password, $usuarioBase->password)) {
-            if (!$usuarioBase->st_registro) {
+        if ($usuario && Hash::check($request->password, $usuario->password)) {
+            if (!$usuario->st_registro || $usuario->trashed()) {
                 return response()->json(['success' => 'Tu usuario está desactivado. Comunícate con el administrador del sistema para solicitar su activación.']);
             }
-            if (!$usuarioBase->rolActivo || !$usuarioBase->personalActivo) {
+            if (!$usuario->cuentaHabilitada()) {
                 return response()->json(['success' => 'Tu usuario, rol o personal está inactivo. Comunícate con el administrador del sistema.']);
             }
 
-            $usuario = $usuarioBase;
             $request->session()->regenerate();
             $programasPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
             session([
-                'usuario' => $usuario->nombrePersonal,
+                'usuario' => $usuario->personal->nombre,
                 'idRol' => $usuario->idRol,
-                'rol' => $usuario->nombreRol,
-                'nomRol' => $usuario->nombreRol,
-                'nombreRol' => $usuario->nombreRol,
+                'rol' => $usuario->rol->nombreRol,
+                'nomRol' => $usuario->rol->nombreRol,
+                'nombreRol' => $usuario->rol->nombreRol,
                 'idUsuario' => $usuario->idUsuario,
                 'id_usuario' => $usuario->idUsuario,
                 'idPersonal' => $usuario->idPersonal,
@@ -69,7 +165,12 @@ class UsuarioController extends Controller
     {
         $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
         $rolActual = Permisos::normalizarRol((string) ($usuarioActual?->rol?->nombreRol ?? ''));
-        $query = Usuario::with(['personal', 'rol']);
+        $query = Usuario::query()
+            ->select(['idUsuario', 'nickname', 'idPersonal', 'idRol', 'st_registro'])
+            ->with([
+                'personal:idPersonal,apellido,nombre',
+                'rol:idRol,nombreRol',
+            ]);
 
         if ($rolActual === 'COORDINADOR' && $usuarioActual->st_registro && $usuarioActual->rol?->st_registro) {
             $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuarioActual->idUsuario);
@@ -90,7 +191,14 @@ class UsuarioController extends Controller
         $usuarios = $query
             ->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('nickname')
-            ->get();
+            ->get()
+            ->map(fn (Usuario $usuario) => [
+                'idUsuario' => $usuario->idUsuario,
+                'nickname' => $usuario->nickname,
+                'personal' => $usuario->personal?->only(['apellido', 'nombre']),
+                'rol' => $usuario->rol?->only(['nombreRol']),
+                'st_registro' => $usuario->st_registro,
+            ]);
 
         return response()->json(['listar' => $usuarios]);
     }
@@ -119,7 +227,7 @@ class UsuarioController extends Controller
 
         return response()->json([
             'men' => 'Usuario registrado con éxito.',
-            'usuario' => $usuario,
+            'usuario' => $usuario->only(['idUsuario', 'nickname', 'st_registro']),
         ]);
     }
 
@@ -130,15 +238,24 @@ class UsuarioController extends Controller
         abort_unless(Permisos::puedeGestionarUsuario($usuarioActual, $usuario), 403, 'No tienes permisos para consultar este usuario.');
 
         $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuarioActual->idUsuario);
-        $usuario->load(['usuarioProgramaEstudios' => function ($asignaciones) use ($idsProgramas) {
-            $asignaciones->whereIn('idProgramaEstudio', $idsProgramas ?: [0])->with('programaEstudio');
-        }]);
+        $asignaciones = $usuario->usuarioProgramaEstudios()
+            ->whereIn('idProgramaEstudio', $idsProgramas ?: [0])
+            ->get(['idUsuarioProgramaEstudio', 'idUsuario', 'idProgramaEstudio', 'acceso'])
+            ->map(fn (Usuario_Programaestudio $asignacion) => $asignacion->only(['idProgramaEstudio', 'acceso']))
+            ->values();
 
         $permisosGuardados = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->where('puede_editar', true)->pluck('catalogo')->all();
         $tieneConfiguracion = DB::table('usuario_catalogos')->where('idUsuario', $usuario->idUsuario)->exists();
-        $usuario->permisosCatalogos = $tieneConfiguracion ? $permisosGuardados : Permisos::catalogosDisponibles();
-
-        return response()->json(['usuario' => $usuario]);
+        return response()->json(['usuario' => [
+            'idUsuario' => $usuario->idUsuario,
+            'nickname' => $usuario->nickname,
+            'idPersonal' => $usuario->idPersonal,
+            'idRol' => $usuario->idRol,
+            'st_registro' => $usuario->st_registro,
+            'rol' => $usuario->rol?->only(['idRol', 'nombreRol']),
+            'usuario_programa_estudios' => $asignaciones,
+            'permisosCatalogos' => $tieneConfiguracion ? $permisosGuardados : Permisos::catalogosDisponibles(),
+        ]]);
     }
 
     public function actualizarUsuario(UpdateUsuarioRequest $request)
@@ -148,8 +265,30 @@ class UsuarioController extends Controller
             'permisosCatalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
         ])['permisosCatalogos'] ?? [];
 
-        DB::transaction(function () use ($request, $permisosCatalogos) {
-            $usuario = Usuario::findOrFail($request->id);
+        $puedeActualizar = DB::transaction(function () use ($request, $permisosCatalogos) {
+            $proteccionAdministrador = app(ProteccionAdministrador::class);
+            $administradoresFuncionales = $proteccionAdministrador->bloquearYObtenerAdministradoresFuncionales();
+            $usuario = Usuario::query()->lockForUpdate()->findOrFail($request->id);
+            $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
+            abort_unless(
+                Permisos::puedeGestionarUsuario($usuarioActual, $usuario),
+                403,
+                'No tienes permisos para actualizar este usuario.'
+            );
+            $rolSolicitado = Rol::findOrFail($request->idRol);
+
+            $esAdministradorFuncional = $administradoresFuncionales->contains(
+                fn (Usuario $administrador) => (int) $administrador->idUsuario === (int) $usuario->idUsuario
+            );
+            $dejaDeSerAdministrador = Permisos::normalizarRol($rolSolicitado->nombreRol) !== 'ADMINISTRADOR';
+
+            if ($esAdministradorFuncional && $dejaDeSerAdministrador
+                && $proteccionAdministrador->dejaSinAdministradorFuncional(
+                    $administradoresFuncionales,
+                    [(int) $usuario->idUsuario]
+                )) {
+                return false;
+            }
 
             $data = [
                 'nickname' => trim($request->nickname),
@@ -164,7 +303,16 @@ class UsuarioController extends Controller
             $usuario->update($data);
             $this->sincronizarProgramas($usuario, $request->input('programas', []));
             $this->sincronizarPermisosCatalogos($usuario, $permisosCatalogos);
+
+            return true;
         });
+
+        if (!$puedeActualizar) {
+            return response()->json([
+                'message' => ProteccionAdministrador::MENSAJE_SIN_ADMINISTRADOR_FUNCIONAL,
+                'errors' => ['administrador' => [ProteccionAdministrador::MENSAJE_SIN_ADMINISTRADOR_FUNCIONAL]],
+            ], 422);
+        }
 
         return response()->json(['men' => 'Usuario actualizado con éxito.']);
     }
@@ -247,20 +395,8 @@ class UsuarioController extends Controller
         ]);
 
         $resultado = DB::transaction(function () use ($request) {
-            $idsRolesAdministrador = Rol::query()
-                ->get()
-                ->filter(fn ($rol) => Permisos::normalizarRol($rol->nombreRol) === 'ADMINISTRADOR')
-                ->pluck('idRol')
-                ->map(fn ($id) => (int) $id)
-                ->all();
-
-            if ($idsRolesAdministrador !== []) {
-                Rol::query()
-                    ->whereIn('idRol', $idsRolesAdministrador)
-                    ->orderBy('idRol')
-                    ->lockForUpdate()
-                    ->get();
-            }
+            $proteccionAdministrador = app(ProteccionAdministrador::class);
+            $administradoresFuncionales = $proteccionAdministrador->bloquearYObtenerAdministradoresFuncionales();
 
             $usuario = Usuario::with('rol')
                 ->lockForUpdate()
@@ -277,13 +413,15 @@ class UsuarioController extends Controller
 
             $nuevoEstado = !$usuario->st_registro;
 
-            if (!$nuevoEstado && $rolObjetivo === 'ADMINISTRADOR') {
-                $administradoresActivos = Usuario::query()
-                    ->whereIn('idRol', $idsRolesAdministrador)
-                    ->where('st_registro', true)
-                    ->count();
+            $esAdministradorFuncional = $administradoresFuncionales->contains(
+                fn (Usuario $administrador) => (int) $administrador->idUsuario === (int) $usuario->idUsuario
+            );
 
-                if ($administradoresActivos <= 1) {
+            if (!$nuevoEstado && $rolObjetivo === 'ADMINISTRADOR' && $esAdministradorFuncional) {
+                if ($proteccionAdministrador->dejaSinAdministradorFuncional(
+                    $administradoresFuncionales,
+                    [(int) $usuario->idUsuario]
+                )) {
                     return ['puede_cambiar' => false];
                 }
             }
@@ -298,7 +436,8 @@ class UsuarioController extends Controller
 
         if (!$resultado['puede_cambiar']) {
             return response()->json([
-                'message' => 'No se puede desactivar el último Administrador activo.',
+                'message' => ProteccionAdministrador::MENSAJE_ULTIMO_ADMINISTRADOR_ACTIVO,
+                'errors' => ['administrador' => [ProteccionAdministrador::MENSAJE_ULTIMO_ADMINISTRADOR_ACTIVO]],
             ], 422);
         }
 

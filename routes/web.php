@@ -2,12 +2,16 @@
 
 use App\Http\Controllers\BienController;
 use App\Http\Controllers\Detalle_InventarioController;
+use App\Http\Controllers\DependenciaController;
+use App\Http\Controllers\AdministrarAlcanceBienesController;
+use App\Http\Controllers\OperacionesBienController;
 use App\Http\Controllers\EstadoController;
 use App\Http\Controllers\GrupoController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstitucionController;
 use App\Http\Controllers\ImportacionBienesController;
 use App\Http\Controllers\InventarioController;
+use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\ModeloController;
 use App\Http\Controllers\PersonalController;
@@ -18,6 +22,8 @@ use App\Http\Controllers\SalaController;
 use App\Http\Controllers\TipoController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\Usuario_ProgramaestudioController;
+use App\Http\Middleware\NoStorePrivateResponse;
+use App\Http\Middleware\ProtegerConsultaIdentidad;
 use Illuminate\Support\Facades\Route;
 
 Route::controller(UsuarioController::class)->group(function () {
@@ -25,7 +31,59 @@ Route::controller(UsuarioController::class)->group(function () {
     Route::post('login-usuario', 'iniciarSesion')->middleware('throttle:5,1')->name('login.usuario');
 });
 
+Route::middleware(NoStorePrivateResponse::class)->group(function () {
+    Route::post('personal/consultar-identidad', [PersonalController::class, 'consultarIdentidad'])
+        ->middleware(ProtegerConsultaIdentidad::class)
+        ->name('personal.consultar-identidad');
+
+    Route::middleware('sesion')->controller(UsuarioController::class)->group(function () {
+        Route::get('perfil/contacto', 'obtenerPerfilContacto')->name('perfil.contacto');
+        Route::post('perfil/contacto', 'actualizarPerfilContacto')->name('perfil.contacto.actualizar');
+    });
+});
+
 Route::middleware('sesion')->group(function () {
+    Route::middleware([NoStorePrivateResponse::class, 'rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA'])
+        ->controller(NotificacionController::class)->group(function () {
+            Route::get('notificaciones', 'index')->name('notificaciones.lista');
+            Route::post('notificaciones/{id}/leer', 'marcarLeida')->whereNumber('id')->name('notificaciones.leer');
+            Route::post('notificaciones/leer-todas', 'marcarTodasLeidas')->name('notificaciones.leer-todas');
+        });
+
+    Route::controller(OperacionesBienController::class)->group(function () {
+        Route::get('modulo/movimientos-bienes', 'index')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('movimientos.index');
+        Route::get('movimientos-bienes/opciones', 'opciones')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('movimientos.opciones');
+        Route::get('movimientos-bienes/salas/{idSala}/grupos', 'gruposSala')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('movimientos.grupos-sala');
+        Route::get('movimientos-bienes/listar', 'listar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('movimientos.lista');
+        Route::get('movimientos-bienes/prestamos', 'prestamos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('movimientos.prestamos');
+        Route::get('movimientos-bienes/alertas', 'alertas')->middleware([NoStorePrivateResponse::class, 'rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA'])->name('movimientos.alertas');
+        Route::post('movimientos-bienes/custodio', 'custodio')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.custodio');
+        Route::post('movimientos-bienes/registrar', 'movimiento')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.registrar');
+        Route::post('movimientos-bienes/prestar', 'prestar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.prestar');
+        Route::post('movimientos-bienes/extender', 'extenderPrestamo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.extender');
+        Route::post('movimientos-bienes/devolver', 'devolverPrestamo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.devolver');
+        Route::post('movimientos-bienes/incidencia', 'registrarIncidencia')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.incidencia');
+        Route::post('movimientos-bienes/incidencia/confirmar', 'confirmarIncidencia')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.incidencia.confirmar');
+        Route::post('movimientos-bienes/reactivar', 'reactivar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.reactivar');
+        Route::post('movimientos-bienes/estado-operativo', 'cambiarEstadoOperativo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.estado-operativo');
+        Route::post('movimientos-bienes/revertir', 'revertirMovimiento')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.revertir');
+    });
+    Route::controller(AdministrarAlcanceBienesController::class)->middleware('rol:ADMINISTRADOR')->group(function () {
+        Route::get('modulo/alcances-bienes', 'index')->name('alcance-bienes.index');
+        Route::get('alcances-bienes/usuarios', 'usuarios')->name('alcance-bienes.usuarios');
+        Route::get('alcances-bienes/dependencias', 'dependencias')->name('alcance-bienes.dependencias');
+        Route::get('alcances-bienes/obtener', 'obtener')->name('alcance-bienes.obtener');
+        Route::post('alcances-bienes/guardar', 'guardar')->name('alcance-bienes.guardar');
+    });
+    Route::controller(DependenciaController::class)->group(function () {
+        Route::get('modulo/dependencias', 'index')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('dependencia.index');
+        Route::get('dependencia/listar', 'listar')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('dependencia.lista');
+        Route::get('dependencia/obtener', 'obtener')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('dependencia.obtener');
+        Route::post('dependencia/agregar', 'guardar')->middleware('rol:ADMINISTRADOR')->name('dependencia.agregar');
+        Route::post('dependencia/editar', 'actualizar')->middleware('rol:ADMINISTRADOR')->name('dependencia.editar');
+        Route::post('dependencia/estado', 'cambiarEstado')->middleware('rol:ADMINISTRADOR')->name('dependencia.estado');
+    });
+
     Route::controller(HomeController::class)->group(function () {
         Route::get('home', 'index')->name('home.index');
         Route::get('salir', 'salirSistema')->name('salir.index');
@@ -56,6 +114,7 @@ Route::middleware('sesion')->group(function () {
             return view('paginas.Mreporte');
         })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.index');
         Route::get('reporte/programas', 'listarProgramas')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.programas');
+        Route::get('reporte/dependencias', 'listarDependencias')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.dependencias');
         Route::get('reporte/salas', 'listarSalas')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.salas');
         Route::get('reporte/inventarios', 'listarInventarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.inventarios');
         Route::get('reporte/excel', 'exportarExcel')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.excel');
@@ -93,9 +152,7 @@ Route::middleware('sesion')->group(function () {
         Route::post('inventario/eliminar', 'eliminarInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('inventario.eliminar');
         Route::post('inventario/estado', 'cambiarEstadoInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('inventario.estado');
         Route::post('inventario/correlativo', 'correlativoInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.correlativo');
-        Route::get('modulo/inventarios', function () {
-            return view('paginas.Minventario');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.index');
+        Route::get('modulo/inventarios', 'moduloInventarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('inventario.index');
     });
 
     Route::controller(Detalle_InventarioController::class)->group(function () {
@@ -142,7 +199,7 @@ Route::middleware('sesion')->group(function () {
     Route::controller(RolController::class)->group(function () {
         Route::get('rol/listar', 'listarRoles')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('rol.lista');
         Route::post('rol/agregar', 'guardarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.agregar');
-        Route::get('rol/obtener', 'obtenerRolPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.rol');
+        Route::get('rol/obtener', 'obtenerRolPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.rol');
         Route::post('rol/editar', 'actualizarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.editar');
         Route::post('rol/eliminar', 'eliminarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.eliminar');
         Route::get('modulo/roles', function () {
@@ -171,9 +228,7 @@ Route::middleware('sesion')->group(function () {
         Route::get('personal/obtener', 'obtenerPersonalPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.personal');
         Route::post('personal/editar', 'actualizarPersonal')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.editar');
         Route::post('personal/eliminar', 'eliminarPersonal')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.eliminar');
-        Route::get('modulo/personales', function () {
-            return view('paginas.Mpersonal');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.index');
+        Route::get('modulo/personales', 'index')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.index');
     });
 
     Route::controller(ProgramaEstudioController::class)->group(function () {
@@ -190,7 +245,7 @@ Route::middleware('sesion')->group(function () {
     Route::controller(ModeloController::class)->group(function () {
         Route::get('modelo/listar', 'listarModelos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('modelo.lista');
         Route::post('modelo/agregar', 'guardarModelo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.agregar');
-        Route::get('modelo/obtener', 'obtenerModeloPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.modelo');
+        Route::get('modelo/obtener', 'obtenerModeloPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.modelo');
         Route::post('modelo/editar', 'actualizarModelo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.editar');
         Route::post('modelo/eliminar', 'eliminarModelo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.eliminar');
         Route::get('modulo/modelos', function () {

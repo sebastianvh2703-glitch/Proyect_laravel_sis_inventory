@@ -17,6 +17,7 @@ class Sala extends Model
 
     protected $fillable = [
         'idProgramaEstudio',
+        'idDependencia',
         'nombre',
         'ubicacion',
         'observacion',
@@ -38,6 +39,16 @@ class Sala extends Model
     public function programaEstudio()
     {
         return $this->belongsTo(Programa_Estudio::class, 'idProgramaEstudio', 'idProgramaEstudio');
+    }
+
+    public function dependencia()
+    {
+        return $this->belongsTo(Dependencia::class, 'idDependencia', 'idDependencia');
+    }
+
+    public function historialAdscripciones()
+    {
+        return $this->hasMany(HistorialAdscripcionSala::class, 'idSala', 'idSala')->orderBy('fechaRegistro');
     }
 
     public function grupos()

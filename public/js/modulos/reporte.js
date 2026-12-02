@@ -1,5 +1,7 @@
 $(document).ready(function () {
     let inventarioSeleccionadoId = null;
+    let solicitudSalas = 0;
+    let solicitudInventarios = 0;
 
     function escaparHtml(valor) {
         return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
@@ -49,6 +51,15 @@ $(document).ready(function () {
                 const texto = !serie && !numero ? 'Sin correlativo' : `${serie || 'Sin serie'}-${numero || 'Sin número'}`;
                 return type === 'display' ? escaparHtml(texto) : texto;
             } },
+            { data: null, render: function (_data, type, row) {
+                const tipo = row.tipoUnidadSnapshot === 'DEPENDENCIA' ? 'Dependencia' : row.tipoUnidadSnapshot === 'PROGRAMA' ? 'Programa' : 'Unidad pendiente';
+                const texto = `${tipo}: ${row.nombreUnidadSnapshot || 'Sin unidad registrada'}`;
+                return type === 'display' ? escaparHtml(texto) : texto;
+            } },
+            { data: null, render: function (_data, type, row) {
+                const texto = row.nombreSalaSnapshot || row.sala?.nombre || 'Sin sala registrada';
+                return type === 'display' ? escaparHtml(texto) : texto;
+            } },
             { data: 'inventarioDRELM', render: function (data, type) {
                 const texto = data === true || data === 1 || data === '1' || String(data).toLowerCase() === 'drelm' ? 'DRELM' : 'Interno';
                 return type === 'display' ? escaparHtml(texto) : texto;
@@ -82,54 +93,49 @@ $(document).ready(function () {
         }
     });
 
-    function cargarProgramas() {
-        $.get(window.urlListarProgramas, function (response) {
-            const select = $('#programaReporte');
-            select.empty().append('<option value="">Seleccione un programa</option>');
-
-            const programas = response.listar || [];
-            programas.forEach(function (programa) {
-                select.append($('<option>', { value: programa.idProgramaEstudio, text: programa.nombre || 'Programa sin nombre' }));
-            });
-
-            if (programas.length === 1) {
-                select.val(String(programas[0].idProgramaEstudio));
-                cargarSalas(programas[0].idProgramaEstudio);
-            } else {
-                $('#salaReporte').empty().prop('disabled', true).append($('<option>', { value: '', text: 'Seleccione un programa primero', disabled: true, selected: true }));
-            }
-
+    function cargarFiltros() {
+        $.when($.get(window.urlListarProgramas), $.get(window.urlListarDependencias)).done(function (programasResult, dependenciasResult) {
+            const programas = programasResult[0].listar || [];
+            const dependencias = dependenciasResult[0].listar || [];
+            const $programa = $('#programaReporte').empty().append('<option value="">Todos los programas</option>');
+            const $dependencia = $('#dependenciaReporte').empty().append('<option value="">Todas las dependencias</option>');
+            programas.forEach(p => $programa.append($('<option>', { value: p.idProgramaEstudio, text: p.nombre || 'Programa sin nombre' })));
+            dependencias.forEach(d => $dependencia.append($('<option>', { value: d.idDependencia, text: d.nombre || 'Dependencia sin nombre' })));
+            if (programas.length === 1 && dependencias.length === 0) $programa.val(String(programas[0].idProgramaEstudio));
+            if (dependencias.length === 1 && programas.length === 0) $dependencia.val(String(dependencias[0].idDependencia));
+            cargarSalas($programa.val(), $dependencia.val());
             actualizarTituloReporte();
             listarInventarios();
+        }).fail(function () {
+            mostrarNotyf('error', 'No se pudieron cargar los filtros organizacionales.');
         });
     }
 
-    function cargarSalas(idPrograma) {
+    function cargarSalas(idPrograma, idDependencia) {
+        const solicitud = ++solicitudSalas;
         const select = $('#salaReporte');
-        select.empty();
-
-        if (!idPrograma) {
-            select.append($('<option>', { value: '', text: 'Seleccione un programa primero', disabled: true, selected: true }));
-            select.prop('disabled', true);
-            return;
-        }
-
-        select.prop('disabled', false).append('<option value="">Todas las salas</option>');
-
-        $.get(window.urlListarSalas, { id_programa_estudio: idPrograma }, function (response) {
+        select.empty().prop('disabled', false).append('<option value="">Todas las salas</option>');
+        $.get(window.urlListarSalas, {
+            id_programa_estudio: idPrograma || undefined,
+            id_dependencia: idDependencia || undefined
+        }, function (response) {
+            if (solicitud !== solicitudSalas) return;
             (response.listar || []).forEach(function (sala) {
                 select.append($('<option>', { value: sala.idSala, text: sala.nombre || 'Sala sin nombre' }));
             });
         }).fail(function () {
+            if (solicitud !== solicitudSalas) return;
             select.empty().append($('<option>', { value: '', text: 'No se pudieron cargar las salas' }));
+            mostrarNotyf('error', 'No se pudieron cargar las salas para este filtro.');
         });
     }
 
     function actualizarTituloReporte() {
         const programa = $('#programaReporte option:selected').text();
+        const dependencia = $('#dependenciaReporte option:selected').text();
         const sala = $('#salaReporte option:selected').text();
 
-        const programaLabel = programa && programa !== 'Seleccione un programa' ? programa : 'Todos los programas';
+        const programaLabel = $('#programaReporte').val() ? programa : ($('#dependenciaReporte').val() ? dependencia : 'Todas las unidades');
         const salaLabel = sala && sala !== 'Seleccione una sala' ? sala : 'Todas las salas';
 
         $('#reporteSubtitulo').text(`${programaLabel} · ${salaLabel}`);
@@ -148,13 +154,17 @@ $(document).ready(function () {
     }
 
     function listarInventarios() {
+        const solicitud = ++solicitudInventarios;
         const idPrograma = $('#programaReporte').val();
+        const idDependencia = $('#dependenciaReporte').val();
         const idSala = $('#salaReporte').val();
 
         $.get(window.urlListarInventarios, {
             id_programa_estudio: idPrograma || undefined,
+            id_dependencia: idDependencia || undefined,
             id_sala: idSala || undefined
         }, function (response) {
+            if (solicitud !== solicitudInventarios) return;
             const inventarios = response.listar || [];
             table.clear().rows.add(inventarios).draw();
             if (inventarioSeleccionadoId && !inventarios.some(item => String(item.idInventario) === String(inventarioSeleccionadoId))) {
@@ -166,21 +176,38 @@ $(document).ready(function () {
             actualizarSeleccionReporte();
             actualizarTituloReporte();
         }).fail(function () {
-            table.clear().draw();
-            actualizarSeleccionReporte();
-            actualizarTituloReporte();
+            if (solicitud !== solicitudInventarios) return;
+            mostrarNotyf('error', 'No se pudieron actualizar los inventarios. Se conservan los resultados anteriores.');
         });
     }
 
     $('#programaReporte').on('change', function () {
         const idPrograma = $(this).val();
+        if (idPrograma) $('#dependenciaReporte').val('');
         inventarioSeleccionadoId = null;
-        cargarSalas(idPrograma);
+        cargarSalas(idPrograma, $('#dependenciaReporte').val());
+        listarInventarios();
+    });
+
+    $('#dependenciaReporte').on('change', function () {
+        const idDependencia = $(this).val();
+        if (idDependencia) $('#programaReporte').val('');
+        inventarioSeleccionadoId = null;
+        cargarSalas($('#programaReporte').val(), idDependencia);
         listarInventarios();
     });
 
     $('#salaReporte').on('change', function () {
         inventarioSeleccionadoId = null;
+        listarInventarios();
+        actualizarTituloReporte();
+    });
+
+    $('#limpiarFiltrosReporte').on('click', function () {
+        $('#programaReporte').val('');
+        $('#dependenciaReporte').val('');
+        inventarioSeleccionadoId = null;
+        cargarSalas('', '');
         listarInventarios();
         actualizarTituloReporte();
     });
@@ -204,10 +231,12 @@ $(document).ready(function () {
             return;
         }
         const idPrograma = $('#programaReporte').val();
+        const idDependencia = $('#dependenciaReporte').val();
         const idSala = $('#salaReporte').val();
         const url = new URL(window.urlExportarExcel, window.location.origin);
 
         if (idPrograma) url.searchParams.set('id_programa_estudio', idPrograma);
+        if (idDependencia) url.searchParams.set('id_dependencia', idDependencia);
         if (idSala) url.searchParams.set('id_sala', idSala);
         if (inventarioSeleccionadoId) url.searchParams.set('id_inventario', inventarioSeleccionadoId);
 
@@ -220,15 +249,17 @@ $(document).ready(function () {
             return;
         }
         const idPrograma = $('#programaReporte').val();
+        const idDependencia = $('#dependenciaReporte').val();
         const idSala = $('#salaReporte').val();
         const url = new URL(window.urlImprimirReporte, window.location.origin);
 
         if (idPrograma) url.searchParams.set('id_programa_estudio', idPrograma);
+        if (idDependencia) url.searchParams.set('id_dependencia', idDependencia);
         if (idSala) url.searchParams.set('id_sala', idSala);
         if (inventarioSeleccionadoId) url.searchParams.set('id_inventario', inventarioSeleccionadoId);
 
         window.open(url.toString(), '_blank');
     });
 
-    cargarProgramas();
+    cargarFiltros();
 });

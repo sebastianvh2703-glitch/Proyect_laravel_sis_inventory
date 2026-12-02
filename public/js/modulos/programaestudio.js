@@ -1,6 +1,7 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
     const modalProgramaEstudio = new bootstrap.Modal(document.getElementById('agregarProgramaEstudio'));
+    const modalDetallePrograma = bootstrap.Modal.getOrCreateInstance('#detallePrograma');
     const btnNuevoPrograma = document.querySelector('[data-bs-target="#agregarProgramaEstudio"]');
 
     if (btnNuevoPrograma) {
@@ -16,48 +17,104 @@ $(document).ready(function () {
             });
         }
     }
-    const table = $('#dtProgramaEstudio').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
-        order: [[4, 'asc'], [0, 'desc']],
-        columns: [
-            { data: 'idProgramaEstudio' },
-            { data: 'institucion', render: function (data, type, row) {
-                return data?.nombre || row?.institucion?.nombre || row?.institucion_nombre || 'No asignada';
-            } },
-            { data: 'nombre' },
-            { data: 'coordinadorArea', render: function (data, type, row) {
-                const persona = data || row?.coordinadorArea || row?.coordinador_area;
-                if (!persona) return 'No asignado';
-                return `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'No asignado';
-            } },
-            { data: 'st_registro', render: function (data, type) {
-                const activo = data === true || data === 1 || data === '1';
-                if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
-                return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
-            } },
-            { data: 'idProgramaEstudio', orderable: false, render: function (id, type, row) {
-                if (!puedeEditar) {
-                    return '<span class="text-muted small">Solo lectura</span>';
-                }
+    const escaparHtml = valor => String(valor ?? '').replace(/[&<>"']/g, caracter => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter]);
+    const listaProgramas = crearListadoTarjetas('#listaProgramasEstudio', {
+        cargar: () => $.get(window.urlListar),
+        extraer: respuesta => respuesta?.listar,
+        mensajeCarga: 'Cargando programas de estudio…',
+        mensajeActualizacion: 'Actualizando programas…',
+        mensajeError: 'No se pudieron cargar los programas. Compruebe la conexión e inténtelo nuevamente.',
+        mensajeErrorConDatos: 'No se pudieron actualizar los programas. Se conservan los registros anteriores.',
+        textoBusqueda: programa => [
+            programa.idProgramaEstudio, programa.nombre, programa.institucion?.nombre,
+            programa.coordinadorArea?.nombre, programa.coordinadorArea?.apellido,
+            programa.asistenteAreaT1?.nombre, programa.asistenteAreaT1?.apellido,
+            programa.asistenteAreaT2?.nombre, programa.asistenteAreaT2?.apellido,
+            ...(programa.salas || []).flatMap(sala => [sala.nombre, ...(sala.bienes || []).map(bien => bien.descripcion)]),
+            programa.st_registro ? 'activo' : 'inactivo'
+        ].join(' '),
+        despuesDeCargar: programas => {
+            const filtroInstitucion = $('#listaProgramasEstudioFiltro0');
+            const seleccionada = filtroInstitucion.val() || '';
+            const instituciones = new Map(programas
+                .filter(programa => programa.institucion?.idInstitucion && programa.institucion?.nombre)
+                .map(programa => [String(programa.institucion.idInstitucion), programa.institucion.nombre]));
+            filtroInstitucion.empty().append($('<option>', { value: '', text: 'Todas las instituciones' }));
+            instituciones.forEach((nombre, id) => filtroInstitucion.append($('<option>', { value: id, text: nombre })));
+            if (seleccionada && !instituciones.has(String(seleccionada))) {
+                filtroInstitucion.append($('<option>', { value: seleccionada, text: 'Institución seleccionada' }));
+            }
+            filtroInstitucion.val(seleccionada);
 
-                const btnEditar = row.st_registro
-                    ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar"><i class="bi bi-pencil"></i></button>`
-                    : '';
-                const btnEstado = row.st_registro
-                    ? `<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Desactivar"><i class="bi bi-trash"></i></button>`
-                    : `<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="${id}" title="Reactivar"><i class="bi bi-check-lg"></i></button>`;
-                return `
-                    <div class="d-flex justify-content-center gap-2">
-                        ${btnEditar}
-                        ${btnEstado}
-                    </div>`;
-            } }
-        ]
+            const filtroEstado = $('#listaProgramasEstudioFiltro1');
+            const estadoSeleccionado = filtroEstado.val() || '';
+            filtroEstado.empty()
+                .append($('<option>', { value: '', text: 'Todos los estados' }))
+                .append($('<option>', { value: 'true', text: 'Activos' }))
+                .append($('<option>', { value: 'false', text: 'Inactivos' }))
+                .val(estadoSeleccionado);
+        },
+        renderizar: programa => {
+            const id = Number(programa.idProgramaEstudio);
+            const activo = programa.st_registro === true || programa.st_registro === 1 || programa.st_registro === '1';
+            const coordinador = programa.coordinadorArea || programa.coordinador_area;
+            const asistenteT1 = programa.asistenteAreaT1 || programa.asistente_area_t1;
+            const asistenteT2 = programa.asistenteAreaT2 || programa.asistente_area_t2;
+            const nombrePersona = persona => persona ? `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'Sin asignar' : 'Sin asignar';
+            const totalSalas = Number(programa.salas_count || 0);
+            const totalBienes = Number(programa.bienes_count || 0);
+            const ver = `<button type="button" class="btn btn-outline-info btnVerPrograma" data-id="${id}" title="Ver detalle del programa ${id}" aria-label="Ver detalle del programa ${id}"><i class="fa-solid fa-eye" aria-hidden="true"></i><span class="visually-hidden">Ver detalle</span></button>`;
+            const acciones = !puedeEditar ? ver : `${ver}${activo ? `<button type="button" class="btn btn-outline-primary btnEditar" data-id="${id}" title="Editar programa" aria-label="Editar programa ${id}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span class="visually-hidden">Editar</span></button>` : ''}<button type="button" class="btn ${activo ? 'btn-outline-danger' : 'btn-outline-success'} btnEliminar" data-id="${id}" data-activo="${activo ? 1 : 0}" title="${activo ? 'Desactivar' : 'Reactivar'} programa" aria-label="${activo ? 'Desactivar' : 'Reactivar'} programa ${id}"><i class="fa-solid ${activo ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i><span class="visually-hidden">${activo ? 'Desactivar' : 'Reactivar'}</span></button>`;
+            return `<article class="organizacion-card" role="listitem">
+                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Programa de estudios · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(programa.nombre || 'Sin nombre')}</h5></div><span class="badge ${activo ? 'text-bg-success' : 'text-bg-secondary'}">${activo ? 'Activo' : 'Inactivo'}</span></div>
+                <div class="organizacion-card__details">
+                    <div class="organizacion-card__detail"><i class="fa-solid fa-building-columns" aria-hidden="true"></i><span><small>Institución</small><br>${escaparHtml(programa.institucion?.nombre || 'No asignada')}</span></div>
+                    <div class="organizacion-card__detail"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span><small>Coordinador</small><br>${escaparHtml(nombrePersona(coordinador))}</span></div>
+                    <div class="organizacion-card__detail"><i class="fa-solid fa-users" aria-hidden="true"></i><span><small>Asistentes T1 / T2</small><br>${escaparHtml(nombrePersona(asistenteT1))} / ${escaparHtml(nombrePersona(asistenteT2))}</span></div>
+                </div>
+                <div class="organizacion-card__footer"><div class="organizacion-card__counts" aria-label="Recursos relacionados del programa"><span class="organizacion-card__count"><i class="fa-solid fa-door-open" aria-hidden="true"></i>${totalSalas} ${totalSalas === 1 ? 'sala' : 'salas'}</span><span class="organizacion-card__count"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span></div><div class="organizacion-card__actions" aria-label="Acciones del programa">${acciones}</div></div>
+            </article>`;
+        }
+    });
+    const $listaProgramas = $('#listaProgramasEstudio');
+    let solicitudDetallePrograma = 0;
+    let programaDetalleActual = null;
+    function cargarDetallePrograma(id) {
+        const solicitud = ++solicitudDetallePrograma;
+        programaDetalleActual = id;
+        $('#detalleProgramaEstadoCarga').prop('hidden', false).find('[data-detail-message]').text('Cargando información del programa…');
+        $('#detalleProgramaEstadoCarga [data-detail-retry]').prop('hidden', true);
+        modalDetallePrograma.show();
+        $.get(window.urlObtenerId, { id_programa_estudio: id }).done(function (response) {
+            if (solicitud !== solicitudDetallePrograma) return;
+            const programa = response.programa || {};
+            const nombrePersona = persona => persona ? `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'Sin asignar' : 'Sin asignar';
+            $('#detalleProgramaNombre').text(programa.nombre || 'Sin nombre');
+            $('#detalleProgramaInstitucion').text(programa.institucion?.nombre || 'Sin institución');
+            $('#detalleProgramaEstado').text(programa.st_registro ? 'Activo' : 'Inactivo');
+            $('#detalleProgramaSalas').text(Number(programa.salas_count || 0));
+            $('#detalleProgramaBienes').text(Number(programa.bienes_count || 0));
+            $('#detalleProgramaCoordinador').text(nombrePersona(programa.coordinador_area || programa.coordinadorArea));
+            $('#detalleProgramaAsistenteT1').text(nombrePersona(programa.asistente_area_t1 || programa.asistenteAreaT1));
+            $('#detalleProgramaAsistenteT2').text(nombrePersona(programa.asistente_area_t2 || programa.asistenteAreaT2));
+            $('#detalleProgramaDescripcion').text(programa.descripcion || 'Sin descripción registrada');
+            $('#detalleProgramaEstadoCarga').prop('hidden', true);
+            $('#detalleProgramaVerSalas').attr('href', `${window.urlSalasPrograma}?id_programa_estudio=${encodeURIComponent(id)}`);
+        }).fail(function () {
+            if (solicitud !== solicitudDetallePrograma) return;
+            $('#detalleProgramaEstadoCarga').prop('hidden', false).find('[data-detail-message]').text('No se pudo cargar el detalle del programa.');
+            $('#detalleProgramaEstadoCarga [data-detail-retry]').prop('hidden', false);
+        });
+    }
+    $('#listaProgramasEstudio').on('click', '.btnVerPrograma', function () {
+        cargarDetallePrograma(Number($(this).data('id')));
+    });
+    $('#detalleProgramaEstadoCarga').on('click', '[data-detail-retry]', function () {
+        if (programaDetalleActual !== null) cargarDetallePrograma(programaDetalleActual);
+    });
+    $('#detallePrograma').on('hidden.bs.modal', function () {
+        solicitudDetallePrograma++;
+        programaDetalleActual = null;
     });
 
     function llenarSelectInstituciones() {
@@ -99,9 +156,7 @@ $(document).ready(function () {
     }
 
     function listarProgramasEstudio() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        listaProgramas.recargar();
     }
 
     function limpiarFormulario() {
@@ -178,7 +233,7 @@ $(document).ready(function () {
         });
     });
 
-    $('#dtProgramaEstudio tbody').on('click', '.btnEditar', function () {
+    $('#listaProgramasEstudio').on('click', '.btnEditar', function () {
         if (!puedeEditar) {
             return;
         }
@@ -199,15 +254,13 @@ $(document).ready(function () {
         });
     });
 
-    $('#dtProgramaEstudio tbody').on('click', '.btnEliminar', function () {
+    $('#listaProgramasEstudio').on('click', '.btnEliminar', function () {
         if (!puedeEditar) {
             return;
         }
 
         const id = $(this).data('id');
-        const programaActivo = table.rows().data().toArray().some(function (programa) {
-            return String(programa.idProgramaEstudio) === String(id) && !!programa.st_registro;
-        });
+        const programaActivo = String($(this).data('activo')) === '1';
         Mconfirmar(programaActivo ? 'Desactivar programa' : 'Reactivar programa',
             programaActivo ? '¿Deseas desactivar este programa de estudio?' : '¿Deseas reactivar este programa de estudio?', function () {
             $.ajax({

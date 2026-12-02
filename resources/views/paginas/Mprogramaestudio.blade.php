@@ -13,26 +13,22 @@
             </button>
         </div>
 
-        <div class="table-responsive">
-            <table id="dtProgramaEstudio" class="table table-striped table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Institución</th>
-                        <th>Nombre</th>
-                        <th>Coordinador</th>
-                        <th class="text-center">Estado</th>
-                        <th class="text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody id="datosProgramaEstudio"></tbody>
-            </table>
-        </div>
+        @include('partials.listado-tarjetas', [
+            'id' => 'listaProgramasEstudio',
+            'etiqueta' => 'programas',
+            'mensajeCarga' => 'Cargando programas de estudio…',
+            'mensajeVacio' => 'No hay programas de estudio disponibles.',
+            'filtros' => [
+                ['etiqueta' => 'Institución', 'campo' => 'institucion.idInstitucion', 'todos' => 'Todas las instituciones'],
+                ['etiqueta' => 'Estado', 'campo' => 'st_registro'],
+            ],
+        ])
     </div>
 @endsection
 
 @section('modales')
     @include('modales.modalProgramaEstudio')
+    @include('modales.modalProgramaDetalle')
 @endsection
 
 @push('scripts')
@@ -45,6 +41,7 @@
         window.urlEliminar = "{{ route('programaestudio.eliminar') }}";
         window.urlListarInstituciones = "{{ route('institucion.lista') }}";
         window.urlListarPersonales = "{{ route('personal.lista') }}";
+        window.urlSalasPrograma = "{{ route('sala.index') }}";
     </script>
     <script src="{{ asset('js/modulos/programaestudio.js') }}"></script>
 @endpush

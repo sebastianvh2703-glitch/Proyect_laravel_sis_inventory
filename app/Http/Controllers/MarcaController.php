@@ -6,6 +6,7 @@ use App\Helpers\Permisos;
 use App\Http\Requests\Marca\StoreMarcaRequest;
 use App\Http\Requests\Marca\UpdateMarcaRequest;
 use App\Models\Marca;
+use App\Services\ConteosCatalogo;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
@@ -29,10 +30,14 @@ class MarcaController extends Controller
         return response()->json(['men' => 'Marca registrada con éxito.']);
     }
 
-    public function obtenerMarcaPorId(Request $request)
+    public function obtenerMarcaPorId(Request $request, ConteosCatalogo $conteos)
     {
         $id = $request->input('idMarca', $request->input('id_marca', $request->input('id')));
-        $marca = Marca::findOrFail($id);
+        $request->merge(['catalogo_id' => $id]);
+        $request->validate(['catalogo_id' => ['required', 'integer', 'min:1']]);
+        $marca = Marca::query()
+            ->withCount(['bienes' => fn ($bienes) => $conteos->limitarBienesAlAmbito($bienes)])
+            ->findOrFail((int) $request->input('catalogo_id'));
         return response()->json(['marca' => $marca]);
     }
 

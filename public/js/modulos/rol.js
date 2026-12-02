@@ -16,14 +16,39 @@ $(document).ready(function () {
             });
         }
     }
-    const table = $('#dtRol').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+    const $contenedorRoles = $('#rolDataTableShell');
+    const $estadoListaRoles = $('#estadoTablaRoles');
+    const $mensajeListaRoles = $('#mensajeTablaRoles');
+    const $reintentarListaRoles = $('#reintentarTablaRoles');
+
+    function actualizarEstadoListaRoles(estado, contexto = {}) {
+        $estadoListaRoles.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoListaRoles.find('.catalogo-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarListaRoles.prop('hidden', estado !== 'error');
+        $contenedorRoles.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoListaRoles.addClass('is-loading');
+            $mensajeListaRoles.text(contexto.tieneFilas ? 'Actualizando roles…' : 'Cargando roles…');
+        } else if (estado === 'empty') {
+            $estadoListaRoles.addClass('is-empty');
+            $mensajeListaRoles.text('No hay roles disponibles.');
+        } else if (estado === 'error') {
+            $estadoListaRoles.addClass('is-error');
+            $mensajeListaRoles.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar los roles. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar los roles. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoListaRoles.prop('hidden', true);
+            $mensajeListaRoles.text('');
+        }
+    }
+
+    const controladorCargaRoles = crearControladorCargaDataTable(actualizarEstadoListaRoles);
+    const table = crearDataTable('#dtRol', {
         order: [[3, 'asc'], [0, 'desc']],
+        scrollX: true,
+        language: { emptyTable: '' },
         columns: [
             { data: 'idRol' },
             { data: 'nombreRol' },
@@ -50,10 +75,30 @@ $(document).ready(function () {
     });
 
     function listarRoles() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCargaRoles.iniciar({ tieneFilas: tieneFilasAnteriores });
+
+        $.get(window.urlListar)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaRoles.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const filas = response.listar;
+                if (!controladorCargaRoles.completar(idSolicitud, filas.length > 0)) return;
+                table.clear().rows.add(filas).draw(false);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCargaRoles.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarListaRoles.on('click', listarRoles);
 
     function limpiarFormulario() {
         $('#idRol').val('');

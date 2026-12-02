@@ -4,6 +4,10 @@
 @section('titulo_modulo', 'Grupos')
 @section('seccion', 'Organización')
 
+@push('styles')
+    <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css">
+@endpush
+
 @section('content')
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -13,20 +17,15 @@
             </button>
         </div>
 
-        <div class="table-responsive">
-            <table id="dtGrupo" class="table table-striped table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Sala</th>
-                        <th>Nombre</th>
-                        <th class="text-center">Estado</th>
-                        <th class="text-center">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody id="datosGrupo"></tbody>
-            </table>
-        </div>
+        @include('partials.listado-tarjetas', [
+            'id' => 'listaGrupos',
+            'etiqueta' => 'grupos',
+            'mensajeCarga' => 'Cargando grupos…',
+            'mensajeVacio' => 'No hay grupos disponibles.',
+            'filtros' => [
+                ['etiqueta' => 'Sala', 'campo' => 'idSala'],
+            ],
+        ])
     </div>
 @endsection
 

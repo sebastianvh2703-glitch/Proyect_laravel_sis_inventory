@@ -7,6 +7,7 @@ use App\Http\Requests\Rol\StoreRolRequest;
 use App\Http\Requests\Rol\UpdateRolRequest;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\ConteosCatalogo;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -74,10 +75,14 @@ class RolController extends Controller
         return response()->json(['men' => 'Rol registrado con éxito.']);
     }
 
-    public function obtenerRolPorId(Request $request)
+    public function obtenerRolPorId(Request $request, ConteosCatalogo $conteos)
     {
         $id = $request->input('idRol', $request->input('id_rol', $request->input('id')));
-        $rol = Rol::findOrFail($id);
+        $request->merge(['catalogo_id' => $id]);
+        $request->validate(['catalogo_id' => ['required', 'integer', 'min:1']]);
+        $rol = Rol::query()
+            ->withCount(['usuarios' => fn ($usuarios) => $conteos->limitarUsuariosAlAmbito($usuarios)])
+            ->findOrFail((int) $request->input('catalogo_id'));
         return response()->json(['rol' => $rol]);
     }
 

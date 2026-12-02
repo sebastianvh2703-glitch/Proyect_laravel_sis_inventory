@@ -204,6 +204,36 @@ class GrupoFlowTest extends TestCase
         $response->assertJsonMissing(['idSala' => $this->salaProgramaInactivo->idSala]);
     }
 
+    public function test_listados_de_salas_y_grupos_conservan_inactivos_y_el_orden_del_servidor(): void
+    {
+        $grupoInactivo = Grupo::create([
+            'idSala' => $this->sala->idSala,
+            'nombre' => 'Grupo inactivo alfabéticamente primero',
+            'st_registro' => false,
+        ]);
+        $grupoActivo = Grupo::create([
+            'idSala' => $this->sala->idSala,
+            'nombre' => 'Grupo activo alfabéticamente último',
+            'st_registro' => true,
+        ]);
+
+        $this->autenticar('Administrador');
+
+        $salas = $this->getJson('/sala/listar?incluir_inactivos=1')->assertOk()->json('listar');
+        $idsSalas = array_column($salas, 'idSala');
+        $this->assertContains($this->sala->idSala, $idsSalas);
+        $this->assertContains($this->salaInactiva->idSala, $idsSalas);
+
+        $grupos = $this->getJson('/grupo/listar')->assertOk()->json('listar');
+        $idsGrupos = array_column($grupos, 'idGrupo');
+        $this->assertContains($grupoActivo->idGrupo, $idsGrupos);
+        $this->assertContains($grupoInactivo->idGrupo, $idsGrupos);
+        $this->assertLessThan(
+            array_search($grupoInactivo->idGrupo, $idsGrupos, true),
+            array_search($grupoActivo->idGrupo, $idsGrupos, true)
+        );
+    }
+
     public function test_desactivar_grupo_sin_bienes_relacionados_no_solicita_confirmacion(): void
     {
         $this->autenticar('Administrador');

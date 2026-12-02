@@ -10,6 +10,10 @@ use App\Models\Grupo;
 use App\Models\Modelo;
 use App\Models\Sala;
 use App\Models\Usuario;
+use App\Models\EstadoOperativoBien;
+use App\Services\AlcanceOrganizacional;
+use App\Services\BloqueoIntegridadBienes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class BienController extends Controller
@@ -47,17 +51,10 @@ class BienController extends Controller
         }
 
         $consultaSala = $incluirEliminada ? Sala::withTrashed() : Sala::query();
-        $sala = $consultaSala->findOrFail($idSala);
-
-        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-
-        if (!$this->esAdministradorOCoordinador($usuario) && !in_array((int) $sala->idProgramaEstudio, $idsPermitidos, true)) {
-            abort(403, 'No tienes permisos para acceder a los bienes de esta sala.');
-        }
-
-        if ($operacion && (!$sala->st_registro || !in_array((int) $sala->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true))) {
-            abort(422, 'No se permiten operaciones sobre bienes de un programa inactivo o una sala inactiva.');
-        }
+        $sala = $consultaSala->with(['programaEstudio', 'dependencia'])->findOrFail($idSala);
+        abort_unless($this->esAdministradorOCoordinador($usuario)
+            || app(AlcanceOrganizacional::class)->estaEnAmbito($usuario, $sala, $operacion), 403,
+            'No tienes permisos para acceder a los bienes de esta sala.');
     }
 
     private function obtenerBienAutorizado(int $idBien): Bien
@@ -82,6 +79,35 @@ class BienController extends Controller
         }
     }
 
+    private function idsGruposSolicitados(Request $request): array
+    {
+        if ($request->exists('idGrupos')) {
+            return array_values(array_unique(array_map('intval', $request->input('idGrupos', []))));
+        }
+
+        $idGrupo = $request->filled('idGrupo') ? (int) $request->input('idGrupo') : null;
+
+        return $idGrupo ? [$idGrupo] : [];
+    }
+
+    private function validarGruposDeSala(array $idsGrupos, ?int $idSala, array $idsActuales = [], ?\Illuminate\Support\Collection $gruposBloqueados = null): void
+    {
+        foreach ($idsGrupos as $idGrupo) {
+            $grupo = $gruposBloqueados
+                ? $gruposBloqueados->get((int) $idGrupo)
+                : Grupo::withTrashed()->findOrFail($idGrupo);
+            if (!$grupo) abort(422, 'Uno o más grupos seleccionados ya no existen.');
+            $esActual = in_array((int) $idGrupo, $idsActuales, true);
+
+            if (!$esActual && (!$grupo->st_registro || $grupo->trashed())) {
+                abort(422, 'Solo se pueden agregar grupos activos y no eliminados.');
+            }
+            if ((int) ($grupo->idSala ?? 0) !== (int) ($idSala ?? 0)) {
+                abort(422, 'Todos los grupos seleccionados deben pertenecer a la sala indicada.');
+            }
+        }
+    }
+
     private function asegurarModeloDeMarca(?int $idModelo, ?int $idMarca, ?int $idModeloHistorico = null): void
     {
         if (!$idModelo) {
@@ -99,9 +125,24 @@ class BienController extends Controller
 
     public function listarBienes(Request $request)
     {
+        $filtros = $request->validate([
+            'idSala' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:salas,idSala'],
+            'idGrupo' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:grupos,idGrupo'],
+            'idTipo' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:tipos,idTipo'],
+            'idEstado' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:estados,idEstado'],
+            'idMarca' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:marcas,idMarca'],
+            'idModelo' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:modelos,idModelo'],
+            'idEstadoOperativo' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:estados_operativos_bien,idEstadoOperativo'],
+            'idProgramaEstudio' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:programa_estudios,idProgramaEstudio'],
+        ]);
         $usuario = $this->usuarioAutorizado();
         $query = Bien::with([
             'sala' => fn ($relacion) => $relacion->withTrashed(),
+            'sala.programaEstudio',
+            'sala.dependencia',
+            'estadoOperativo',
+            'custodiaVigente.personal:idPersonal,nombre,apellido',
+            'grupos' => fn ($relacion) => $relacion->withTrashed(),
             'grupo' => fn ($relacion) => $relacion->withTrashed(),
             'tipo' => fn ($relacion) => $relacion->withTrashed(),
             'estado' => fn ($relacion) => $relacion->withTrashed(),
@@ -110,11 +151,49 @@ class BienController extends Controller
         ]);
 
         if (!$this->esAdministradorOCoordinador($usuario)) {
-            $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-            $query->whereHas('sala', function ($salaQuery) use ($idsPermitidos) {
-                $salaQuery->withTrashed();
-                $salaQuery->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+            $alcance = app(AlcanceOrganizacional::class);
+            $programas = $alcance->idsProgramas($usuario);
+            $dependencias = $alcance->idsDependencias($usuario);
+            $query->whereHas('sala', function ($salaQuery) use ($programas, $dependencias) {
+                $salaQuery->withTrashed()->where(function ($unidad) use ($programas, $dependencias) {
+                    $unidad->whereIn('idProgramaEstudio', $programas ?: [0])->orWhereIn('idDependencia', $dependencias ?: [0]);
+                });
             });
+        }
+
+        if (!empty($filtros['idProgramaEstudio'])) {
+            $idPrograma = (int) $filtros['idProgramaEstudio'];
+            if (!$this->esAdministradorOCoordinador($usuario)) {
+                abort_unless(in_array($idPrograma, Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario), true), 404);
+            }
+
+            $salasDelPrograma = Sala::withTrashed()
+                ->select('salas.idSala')
+                ->where('salas.idProgramaEstudio', $idPrograma);
+            $query->whereIn('bienes.idSala', $salasDelPrograma);
+        }
+
+        if (!empty($filtros['idSala'])) {
+            $idSala = (int) $filtros['idSala'];
+            $this->asegurarAccesoSala($idSala, false, true);
+            $query->where('bienes.idSala', $idSala);
+        }
+        if (!empty($filtros['idGrupo'])) {
+            $idGrupo = (int) $filtros['idGrupo'];
+            $grupo = Grupo::withTrashed()->findOrFail($idGrupo);
+            $this->asegurarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, false, true);
+            $query->where(function ($bienes) use ($idGrupo): void {
+                $bienes->where('bienes.idGrupo', $idGrupo)
+                    ->orWhereHas('grupos', fn ($grupos) => $grupos->withTrashed()->where('grupos.idGrupo', $idGrupo));
+            });
+        }
+        foreach (['idTipo' => 'idTipo', 'idEstado' => 'idEstado', 'idMarca' => 'idMarca', 'idModelo' => 'idModelo'] as $parametro => $columna) {
+            if (!empty($filtros[$parametro])) {
+                $query->where('bienes.' . $columna, (int) $filtros[$parametro]);
+            }
+        }
+        if (!empty($filtros['idEstadoOperativo'])) {
+            $query->where('idEstadoOperativo', (int) $filtros['idEstadoOperativo']);
         }
 
         $bienes = $query->orderByRaw('CASE WHEN bienes.st_registro = 1 THEN 0 ELSE 1 END')
@@ -127,18 +206,19 @@ class BienController extends Controller
     public function guardarBien(StoreBienRequest $request)
     {
         $idSala = $request->filled('idSala') ? (int) $request->idSala : null;
-        $idGrupo = $request->filled('idGrupo') ? (int) $request->idGrupo : null;
+        $idsGrupos = $this->idsGruposSolicitados($request);
 
         $idMarca = $request->filled('idMarca') ? (int) $request->idMarca : null;
         $idModelo = $request->filled('idModelo') ? (int) $request->idModelo : null;
 
         $this->asegurarAccesoSala($idSala, true);
-        $this->asegurarGrupoDeSala($idGrupo, $idSala);
+        $this->validarGruposDeSala($idsGrupos, $idSala);
         $this->asegurarModeloDeMarca($idModelo, $idMarca);
 
-        Bien::create([
+        DB::transaction(function () use ($idsGrupos, $idSala, $idMarca, $idModelo, $request): void {
+            $bien = Bien::create([
             'idSala' => $idSala,
-            'idGrupo' => $idGrupo,
+            'idGrupo' => count($idsGrupos) === 1 ? $idsGrupos[0] : null,
             'idTipo' => $request->idTipo,
             'idEstado' => $request->idEstado,
             'idMarca' => $idMarca,
@@ -150,7 +230,9 @@ class BienController extends Controller
             'color' => $request->input('color'),
             'otrasEspecificaciones' => $request->otrasEspecificaciones ?: null,
             'st_registro' => true,
-        ]);
+            ]);
+            $bien->grupos()->sync($idsGrupos);
+        });
 
         return response()->json(['men' => 'Bien registrado con éxito.']);
     }
@@ -160,6 +242,10 @@ class BienController extends Controller
         $bien = $this->obtenerBienAutorizado((int) $request->id_bien);
         $bien->load([
             'sala' => fn ($relacion) => $relacion->withTrashed(),
+            'sala.dependencia',
+            'estadoOperativo',
+            'custodiaVigente.personal:idPersonal,nombre,apellido',
+            'grupos' => fn ($relacion) => $relacion->withTrashed(),
             'grupo' => fn ($relacion) => $relacion->withTrashed(),
             'tipo' => fn ($relacion) => $relacion->withTrashed(),
             'estado' => fn ($relacion) => $relacion->withTrashed(),
@@ -204,50 +290,69 @@ class BienController extends Controller
         ]);
     }
 
-    public function actualizarBien(UpdateBienRequest $request)
+    public function actualizarBien(UpdateBienRequest $request, BloqueoIntegridadBienes $bloqueos)
     {
-        $bien = $this->obtenerBienAutorizado((int) $request->id);
+        $idBien = (int) $request->id;
+        $bienPreliminar = Bien::query()->findOrFail($idBien);
+        $idSalaPreliminar = $bienPreliminar->idSala === null ? null : (int) $bienPreliminar->idSala;
         $idSala = $request->filled('idSala') ? (int) $request->idSala : null;
-        $idGrupo = $request->filled('idGrupo') ? (int) $request->idGrupo : null;
-
+        $idsGrupos = $this->idsGruposSolicitados($request);
         $datosEnviados = $request->all();
-        $idMarca = array_key_exists('idMarca', $datosEnviados)
-            ? ($request->filled('idMarca') ? (int) $request->idMarca : null)
-            : ($bien->idMarca !== null ? (int) $bien->idMarca : null);
-        $idModelo = array_key_exists('idModelo', $datosEnviados)
-            ? ($request->filled('idModelo') ? (int) $request->idModelo : null)
-            : ($bien->idModelo !== null ? (int) $bien->idModelo : null);
-
-        $idSalaActual = $bien->idSala !== null ? (int) $bien->idSala : null;
-        $idGrupoActual = $bien->idGrupo !== null ? (int) $bien->idGrupo : null;
-        $salaSinCambios = $idSala === $idSalaActual;
-        $grupoSinCambios = $idGrupo === $idGrupoActual;
-
-        $usuario = $this->usuarioAutorizado();
-        if (!$this->esAdministradorOCoordinador($usuario) && $idSalaActual !== null) {
-            $salaActual = Sala::withTrashed()->findOrFail($idSalaActual);
-            if (!in_array((int) $salaActual->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true)) {
-                abort(422, 'No se permiten operaciones sobre bienes de un programa inactivo.');
+        DB::transaction(function () use ($idBien, $idSalaPreliminar, $idSala, $idsGrupos, $datosEnviados, $request, $bloqueos): void {
+            // Mismo orden que los traslados: sala -> bien -> grupos -> pivot.
+            $bloqueos->bloquearSalas($idSalaPreliminar === null ? [] : [$idSalaPreliminar]);
+            $bien = $bloqueos->bloquearBienes([$idBien], false)->get($idBien);
+            if (!$bien) {
+                abort(404);
             }
-        }
+            $usuario = $this->usuarioAutorizado();
+            $this->asegurarAccesoSala($bien->idSala === null ? null : (int) $bien->idSala, false, true);
+            if (($bien->idSala === null ? null : (int) $bien->idSala) !== $idSalaPreliminar || $idSala !== $idSalaPreliminar) {
+                abort(409, 'El bien cambió de ubicación durante la edición. Recargue el registro antes de guardar.');
+            }
 
-        if ($salaSinCambios && $grupoSinCambios) {
-            $this->asegurarAccesoSala($idSalaActual, false, true);
-        } else {
-            $this->asegurarAccesoSala($idSalaActual, true, false);
-            $this->asegurarAccesoSala($idSala, true);
-        }
+            $idSalaActual = $bien->idSala === null ? null : (int) $bien->idSala;
+            $idsGruposAntes = $bloqueos->idsGruposPorBien([$idBien]);
+            $idsGruposActuales = $idsGruposAntes[$idBien] ?? [];
+            $idsGruposParaBloquear = array_merge($idsGruposActuales, $idsGrupos);
+            $gruposBloqueados = $bloqueos->bloquearGrupos($idsGruposParaBloquear);
+            $bloqueos->bloquearAsociaciones([$idBien]);
+            if (($bloqueos->idsGruposPorBien([$idBien])[$idBien] ?? []) !== $idsGruposActuales) {
+                abort(409, 'Las asociaciones de grupo cambiaron durante la edición. Recargue el registro antes de guardar.');
+            }
 
-        $this->asegurarGrupoDeSala($idGrupo, $idSala, $idGrupoActual);
-        $this->asegurarModeloDeMarca(
-            $idModelo,
-            $idMarca,
-            $bien->idModelo !== null ? (int) $bien->idModelo : null
-        );
+            $idMarca = array_key_exists('idMarca', $datosEnviados)
+                ? ($request->filled('idMarca') ? (int) $request->idMarca : null)
+                : ($bien->idMarca !== null ? (int) $bien->idMarca : null);
+            $idModelo = array_key_exists('idModelo', $datosEnviados)
+                ? ($request->filled('idModelo') ? (int) $request->idModelo : null)
+                : ($bien->idModelo !== null ? (int) $bien->idModelo : null);
 
-        $bien->update([
+            if (!$this->esAdministradorOCoordinador($usuario) && $idSalaActual !== null) {
+                $salaActual = Sala::withTrashed()->findOrFail($idSalaActual);
+                if (!in_array((int) $salaActual->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true)) {
+                    abort(422, 'No se permiten operaciones sobre bienes de un programa inactivo.');
+                }
+            }
+
+            $idsGruposComparar = $idsGrupos;
+            sort($idsGruposActuales, SORT_NUMERIC);
+            sort($idsGruposComparar, SORT_NUMERIC);
+            $gruposSinCambios = $idsGruposComparar === $idsGruposActuales;
+            if ($gruposSinCambios) {
+                $this->asegurarAccesoSala($idSalaActual, false, true);
+            } else {
+                $this->asegurarAccesoSala($idSalaActual, true, false);
+                $this->asegurarAccesoSala($idSala, true);
+            }
+
+            $this->validarGruposDeSala($idsGrupos, $idSala, $idsGruposActuales, $gruposBloqueados);
+            $this->asegurarModeloDeMarca($idModelo, $idMarca, $bien->idModelo !== null ? (int) $bien->idModelo : null);
+
+            $bien->update([
             'idSala' => $idSala,
-            'idGrupo' => $idGrupo,
+            // Compatibilidad temporal: solo representa la asociación cuando hay exactamente un grupo.
+            'idGrupo' => count($idsGrupos) === 1 ? $idsGrupos[0] : null,
             'idTipo' => $request->idTipo,
             'idEstado' => $request->idEstado,
             'idMarca' => $idMarca,
@@ -258,7 +363,9 @@ class BienController extends Controller
             'serieMedida' => $request->serieMedida ?: null,
             'color' => $request->input('color', $bien->color),
             'otrasEspecificaciones' => $request->otrasEspecificaciones ?: null,
-        ]);
+            ]);
+            $bien->grupos()->sync($idsGrupos);
+        });
 
         return response()->json(['men' => 'Bien actualizado con éxito.']);
     }

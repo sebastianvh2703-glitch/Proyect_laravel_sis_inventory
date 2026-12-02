@@ -14,6 +14,7 @@
 
                 <div class="modal-body">
                     <div class="row g-3">
+                        <h6 class="col-12 form-section-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i>Ubicación y organización</h6>
                         <div class="col-md-3">
                             <label for="idSalaBien" class="form-label">Sala</label>
                             <select id="idSalaBien" name="idSala" class="form-select">
@@ -21,23 +22,24 @@
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label for="idGrupoBien" class="form-label">Grupo</label>
-                            <select id="idGrupoBien" name="idGrupo" class="form-select">
-                                <option value="">Seleccione un grupo</option>
+                            <label for="idGruposBien" class="form-label">Grupos</label>
+                            <select id="idGruposBien" name="idGrupos[]" class="form-select" multiple>
                             </select>
+                            <div class="form-text">Puede seleccionar varios grupos de la misma sala.</div>
                         </div>
                         <div class="col-md-3">
-                            <label for="idTipoBien" class="form-label">Tipo</label>
+                            <label for="idTipoBien" class="form-label"><i class="fa-solid fa-shapes me-1" aria-hidden="true"></i>Tipo <span class="text-danger" aria-hidden="true">*</span></label>
                             <select id="idTipoBien" name="idTipo" class="form-select" required>
                                 <option value="">Seleccione un tipo</option>
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label for="idEstadoBien" class="form-label">Estado</label>
+                            <label for="idEstadoBien" class="form-label"><i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>Estado físico <span class="text-danger" aria-hidden="true">*</span></label>
                             <select id="idEstadoBien" name="idEstado" class="form-select" required>
                                 <option value="">Seleccione un estado</option>
                             </select>
                         </div>
+                        <h6 class="col-12 form-section-title mt-2"><i class="fa-solid fa-barcode" aria-hidden="true"></i>Identificación y características</h6>
                         <div class="col-md-3">
                             <label for="idMarcaBien" class="form-label">Marca</label>
                             <select id="idMarcaBien" name="idMarca" class="form-select">
@@ -53,10 +55,12 @@
                         <div class="col-md-3">
                             <label for="cbiBien" class="form-label">CBI</label>
                             <input type="text" id="cbiBien" name="cbi" class="form-control" maxlength="20">
+                            <div class="form-text">Si el bien no tiene CBI, deje este campo vacío. Se mostrará como S/N</div>
                         </div>
                         <div class="col-md-3">
                             <label for="codigoPatrimonialBien" class="form-label">Código patrimonial</label>
                             <input type="text" id="codigoPatrimonialBien" name="codigoPatrimonial" class="form-control" maxlength="30">
+                            <div class="form-text">Deje vacío si no tiene código patrimonial; se mostrará como S/N.</div>
                         </div>
                         <div class="col-md-3">
                             <label for="colorBien" class="form-label">Color</label>
@@ -67,7 +71,7 @@
                             <input type="text" id="serieMedidaBien" name="serieMedida" class="form-control" maxlength="100">
                         </div>
                         <div class="col-md-12">
-                            <label for="descripcionBien" class="form-label">Descripción</label>
+                            <label for="descripcionBien" class="form-label"><i class="fa-solid fa-tag me-1" aria-hidden="true"></i>Descripción <span class="text-danger" aria-hidden="true">*</span></label>
                             <textarea id="descripcionBien" name="descripcion" class="form-control" rows="3" maxlength="150" required></textarea>
                         </div>
                         <div class="col-md-12">

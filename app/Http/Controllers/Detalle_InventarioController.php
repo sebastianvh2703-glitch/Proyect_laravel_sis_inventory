@@ -16,29 +16,27 @@ class Detalle_InventarioController extends Controller
 
     private function asegurarAccesoInventario(Inventario $inventario): void
     {
-        $idUsuario = (int) session('idUsuario', 0);
-        $usuario = $idUsuario > 0 ? Usuario::with('rol')->find($idUsuario) : null;
-
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
-            abort(403, 'La sesión no es válida.');
-        }
-
-        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-
-        if ($rol === 'ADMINISTRADOR') {
-            return;
-        }
-
-        $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion($idUsuario);
-
-        if (!in_array((int) $inventario->idProgramaEstudio, $idsPermitidos, true)) {
-            abort(403, 'No tienes permisos para acceder a este inventario.');
-        }
+        $alcance = app(\App\Services\AlcanceOrganizacional::class);
+        $usuario = $alcance->usuarioActual();
+        $sala = Sala::with(['programaEstudio', 'dependencia'])->findOrFail((int) $inventario->idSala);
+        abort_unless($alcance->estaEnAmbito($usuario, $sala), 403, 'No tienes permisos para acceder a este inventario.');
     }
 
     private function obtenerInventarioAutorizado(int $idInventario): Inventario
     {
-        $inventario = Inventario::query()->where('st_registro', true)->findOrFail($idInventario);
+        $alcance = app(\App\Services\AlcanceOrganizacional::class);
+        $usuario = $alcance->usuarioActual();
+        $query = Inventario::query()->where('st_registro', true);
+
+        if (!$alcance->esAdministrador($usuario)) {
+            $idsProgramas = $alcance->idsProgramas($usuario);
+            $idsDependencias = $alcance->idsDependencias($usuario);
+            $query->whereHas('sala', fn ($sala) => $sala
+                ->whereIn('idProgramaEstudio', $idsProgramas ?: [0])
+                ->orWhereIn('idDependencia', $idsDependencias ?: [0]));
+        }
+
+        $inventario = $query->findOrFail($idInventario);
         $this->asegurarAccesoInventario($inventario);
 
         return $inventario;
@@ -58,14 +56,20 @@ class Detalle_InventarioController extends Controller
 
         if ($rol !== 'ADMINISTRADOR') {
             $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion($idUsuario);
-            $query->whereIn('idProgramaEstudio', $idsPermitidos ?: [0]);
+            $idsDependencias = app(\App\Services\AlcanceOrganizacional::class)->idsDependencias($usuario);
+            $query->where(function ($ambito) use ($idsPermitidos, $idsDependencias) {
+                $ambito->whereIn('idProgramaEstudio', $idsPermitidos ?: [0])
+                    ->orWhereHas('sala', fn ($sala) => $sala->whereIn('idDependencia', $idsDependencias ?: [0]));
+            });
         }
 
         if ($bloquear) {
             $query->lockForUpdate();
         }
 
-        return $query->findOrFail($idInventario);
+        $inventario = $query->findOrFail($idInventario);
+        $this->asegurarAccesoInventario($inventario);
+        return $inventario;
     }
 
     private function obtenerIdInventarioDeDetalle($idDetalle): int
@@ -84,18 +88,22 @@ class Detalle_InventarioController extends Controller
 
     private function asegurarProgramaActivo(Inventario $inventario): void
     {
-        if (!in_array((int) $inventario->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) session('idUsuario')), true)) {
-            abort(422, 'No se permiten operaciones sobre un inventario de un programa inactivo.');
+        $alcance = app(\App\Services\AlcanceOrganizacional::class);
+        $usuario = $alcance->usuarioActual();
+        $sala = Sala::with(['programaEstudio', 'dependencia'])->findOrFail((int) $inventario->idSala);
+        abort_unless($alcance->estaEnAmbito($usuario, $sala, true), 422, 'No se permiten operaciones en una sala o unidad inactiva.');
+        if ($sala->idDependencia && !$alcance->esAdministrador($usuario)) {
+            $alcance->autorizar($usuario, 'inventariar', $sala, true);
         }
     }
 
     private function asegurarSalaDelPrograma(Inventario $inventario): void
     {
         $sala = Sala::query()->findOrFail((int) $inventario->idSala);
-
-        if ((int) ($sala->idProgramaEstudio ?? 0) !== (int) $inventario->idProgramaEstudio) {
-            abort(422, 'La sala seleccionada no pertenece al programa indicado.');
-        }
+        $mismaUnidad = $sala->idDependencia
+            ? (int) $inventario->idDependencia === (int) $sala->idDependencia && $inventario->idProgramaEstudio === null
+            : (int) $inventario->idProgramaEstudio === (int) $sala->idProgramaEstudio && $inventario->idDependencia === null;
+        abort_unless($mismaUnidad, 422, 'La sala seleccionada no corresponde a la unidad del inventario.');
     }
 
     public function listarDetallesInventario(Request $request)
@@ -103,7 +111,7 @@ class Detalle_InventarioController extends Controller
         $idInventario = $request->input('id_inventario', $request->input('idInventario'));
         $this->obtenerInventarioAutorizado((int) $idInventario);
 
-        $detalles = Detalle_Inventario::with(['bien', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
+        $detalles = Detalle_Inventario::with(['bien', 'grupo', 'gruposSnapshot', 'tipo', 'marca', 'modelo', 'estado'])
             ->where('idInventario', $idInventario)
             ->where('st_registro', true)
             ->orderBy('idInventarioDetalle', 'desc')
@@ -133,7 +141,7 @@ class Detalle_InventarioController extends Controller
             }
             $this->asegurarProgramaActivo($inventario);
 
-            $bien = Bien::with(['grupo', 'tipo', 'estado', 'marca', 'modelo'])
+            $bien = Bien::with(['grupos', 'tipo', 'estado', 'marca', 'modelo', 'sala.programaEstudio', 'sala.dependencia', 'estadoOperativo', 'custodiaVigente.personal'])
                 ->where('st_registro', true)
                 ->findOrFail($request->idBien);
 
@@ -150,11 +158,12 @@ class Detalle_InventarioController extends Controller
                 return response()->json(['men' => 'Este bien ya fue agregado al inventario.'], 422);
             }
 
+            $gruposBien = $bien->grupos;
             $detalle = Detalle_Inventario::create([
                 'idInventario' => $inventario->idInventario,
                 'idBien' => $bien->idBien,
-                'idGrupo' => $bien->idGrupo,
-                'nombreGrupo' => $bien->grupo?->nombre,
+                'idGrupo' => $gruposBien->count() === 1 ? $gruposBien->first()->idGrupo : null,
+                'nombreGrupo' => $gruposBien->count() === 1 ? $gruposBien->first()->nombre : null,
                 'idTipo' => $bien->idTipo,
                 'nombreTipo' => $bien->tipo?->nombre,
                 'cbi' => $bien->cbi,
@@ -170,8 +179,26 @@ class Detalle_InventarioController extends Controller
                 'idEstado' => $bien->idEstado,
                 'nombreEstado' => $bien->estado?->nombre,
                 'otrasEspecificaciones' => $request->otrasEspecificaciones ?: $bien->otrasEspecificaciones,
+                'idSalaSnapshot' => $bien->idSala,
+                'nombreSalaSnapshot' => $bien->sala?->nombre,
+                'tipoUnidadSnapshot' => $bien->sala?->idDependencia ? 'DEPENDENCIA' : ($bien->sala?->idProgramaEstudio ? 'PROGRAMA' : null),
+                'nombreUnidadSnapshot' => $bien->sala?->dependencia?->nombre ?? $bien->sala?->programaEstudio?->nombre,
+                'idCustodioSnapshot' => $bien->custodiaVigente?->idPersonal,
+                'nombreCustodioSnapshot' => $bien->custodiaVigente?->personal
+                    ? trim($bien->custodiaVigente->personal->nombre . ' ' . $bien->custodiaVigente->personal->apellido)
+                    : null,
+                'idEstadoOperativoSnapshot' => $bien->idEstadoOperativo,
+                'nombreEstadoOperativoSnapshot' => $bien->estadoOperativo?->nombre,
+                'condicionFisicaSnapshot' => $bien->condicionFisicaActual ?: $bien->estado?->nombre,
                 'st_registro' => true,
             ]);
+
+            foreach ($gruposBien as $grupo) {
+                $detalle->gruposSnapshot()->create([
+                    'idGrupo' => $grupo->idGrupo,
+                    'nombreGrupo' => $grupo->nombre,
+                ]);
+            }
 
             return response()->json([
                 'men' => 'Detalle de inventario registrado con éxito.',
@@ -184,7 +211,7 @@ class Detalle_InventarioController extends Controller
     {
         $idInventario = $this->obtenerIdInventarioDeDetalle($request->id_detalle_inventario);
         $inventario = $this->obtenerInventarioAutorizadoSinRevelar($idInventario);
-        $detalle = Detalle_Inventario::with(['bien', 'grupo', 'tipo', 'marca', 'modelo', 'estado'])
+        $detalle = Detalle_Inventario::with(['bien', 'grupo', 'gruposSnapshot', 'tipo', 'marca', 'modelo', 'estado'])
             ->where('idInventario', $inventario->idInventario)
             ->where('st_registro', true)
             ->findOrFail($request->id_detalle_inventario);

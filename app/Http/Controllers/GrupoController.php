@@ -9,6 +9,7 @@ use App\Models\Bien;
 use App\Models\Grupo;
 use App\Models\Sala;
 use App\Models\Usuario;
+use App\Services\BloqueoIntegridadBienes;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,9 +74,20 @@ class GrupoController extends Controller
 
     public function listarGrupos(Request $request)
     {
+        $filtros = $request->validate([
+            'id_sala' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:salas,idSala'],
+        ]);
         $usuario = $this->usuarioAutorizado();
-        $query = Grupo::with('sala');
+        $query = Grupo::with('sala')->withCount([
+            'bienes' => fn ($bienes) => $bienes->where('bienes.st_registro', true),
+        ]);
         $programasPermitidos = $this->programasPermitidos($usuario);
+
+        if (!empty($filtros['id_sala'])) {
+            $idSala = (int) $filtros['id_sala'];
+            $this->validarAccesoSala($idSala);
+            $query->where('grupos.idSala', $idSala);
+        }
 
         if (!$this->esAdministradorOCoordinador($usuario)) {
             $query->whereHas('sala', function ($q) use ($programasPermitidos) {
@@ -91,9 +103,6 @@ class GrupoController extends Controller
                         ->whereIn('idProgramaEstudio', $idsOperativos ?: [0]);
                 });
 
-            if ($request->filled('id_sala')) {
-                $query->where('grupos.idSala', (int) $request->input('id_sala'));
-            }
         }
 
         // Los inactivos permanecen visibles, siempre al final de la lista.
@@ -136,22 +145,38 @@ class GrupoController extends Controller
         return response()->json(['grupo' => $grupo]);
     }
 
-    public function actualizarGrupo(UpdateGrupoRequest $request)
+    public function actualizarGrupo(UpdateGrupoRequest $request, BloqueoIntegridadBienes $bloqueos)
     {
-        $grupo = Grupo::query()->where('st_registro', true)->findOrFail($request->id);
-        $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, true);
-        $this->validarAccesoSala($request->idSala ? (int) $request->idSala : null, true);
+        $idGrupo = (int) $request->id;
+        $grupoPreliminar = Grupo::query()->where('st_registro', true)->findOrFail($idGrupo);
+        $idSalaPreliminar = $grupoPreliminar->idSala === null ? null : (int) $grupoPreliminar->idSala;
+        $idSalaDestino = $request->filled('idSala') ? (int) $request->idSala : null;
 
-        $grupo->update([
-            'idSala' => $request->idSala ?: null,
-            'nombre' => trim($request->nombre),
-            'observacion' => trim($request->observacion ?? ''),
-        ]);
+        DB::transaction(function () use ($idGrupo, $idSalaPreliminar, $idSalaDestino, $request, $bloqueos): void {
+            $bloqueos->bloquearSalas(array_filter([$idSalaPreliminar, $idSalaDestino]));
+            $grupo = $bloqueos->bloquearGrupos([$idGrupo])->get($idGrupo);
+            if (!$grupo || !$grupo->st_registro || $grupo->trashed()
+                || ($grupo->idSala === null ? null : (int) $grupo->idSala) !== $idSalaPreliminar) {
+                abort(409, 'El grupo cambió durante la edición. Recargue el registro antes de guardar.');
+            }
+
+            $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, true);
+            $this->validarAccesoSala($idSalaDestino, true);
+            if ($idSalaDestino !== $idSalaPreliminar && $grupo->bienes()->withTrashed()->exists()) {
+                abort(422, 'No se puede cambiar la sala mientras el grupo tenga bienes asociados.');
+            }
+
+            $grupo->update([
+                'idSala' => $idSalaDestino,
+                'nombre' => trim($request->nombre),
+                'observacion' => trim($request->observacion ?? ''),
+            ]);
+        }, 3);
 
         return response()->json(['men' => 'Grupo actualizado con éxito.']);
     }
 
-    public function eliminarGrupo(Request $request)
+    public function eliminarGrupo(Request $request, BloqueoIntegridadBienes $bloqueos)
     {
         try {
             $idGrupo = (int) $request->input('id_grupo');
@@ -160,11 +185,22 @@ class GrupoController extends Controller
                 return response()->json(['men' => 'Debes seleccionar un grupo válido.'], 422);
             }
 
-            $resultado = DB::transaction(function () use ($request, $idGrupo) {
-                $grupo = Grupo::query()->with('sala')
-                    ->whereKey($idGrupo)
-                    ->lockForUpdate()
-                    ->firstOrFail();
+            $grupoPreliminar = Grupo::query()->findOrFail($idGrupo);
+            $idSalaPreliminar = $grupoPreliminar->idSala === null ? null : (int) $grupoPreliminar->idSala;
+            $resultado = DB::transaction(function () use ($request, $idGrupo, $idSalaPreliminar, $bloqueos) {
+                $bloqueos->bloquearSalas($idSalaPreliminar === null ? [] : [$idSalaPreliminar]);
+                $idsBienesAntes = DB::table('bien_grupo')->where('idGrupo', $idGrupo)->orderBy('idBien')->pluck('idBien')->map(fn ($id) => (int) $id)->all();
+                $bienesBloqueados = $bloqueos->bloquearBienes($idsBienesAntes, false);
+                $grupo = $bloqueos->bloquearGrupos([$idGrupo])->get($idGrupo);
+                if (!$grupo || $grupo->trashed() || ($grupo->idSala === null ? null : (int) $grupo->idSala) !== $idSalaPreliminar) {
+                    abort(409, 'El grupo o su asociación cambió durante la operación.');
+                }
+                $bloqueos->bloquearAsociaciones($idsBienesAntes);
+                $idsBienesAhora = DB::table('bien_grupo')->where('idGrupo', $idGrupo)->orderBy('idBien')->pluck('idBien')->map(fn ($id) => (int) $id)->all();
+                if ($idsBienesAntes !== $idsBienesAhora) {
+                    abort(409, 'Las asociaciones del grupo cambiaron durante la operación. Vuelva a intentarlo.');
+                }
+                $grupo->load('sala');
 
                 $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, true);
 
@@ -178,7 +214,7 @@ class GrupoController extends Controller
                     ];
                 }
 
-                $cantidadBienes = Bien::query()->where('idGrupo', $grupo->idGrupo)->count();
+                $cantidadBienes = $grupo->bienes()->count();
                 $confirmado = $request->boolean('confirmar');
 
                 if ($cantidadBienes > 0 && !$confirmado) {
@@ -188,17 +224,33 @@ class GrupoController extends Controller
                     ];
                 }
 
-                // Se conserva cada bien; solo se elimina su asociación al grupo.
-                Bien::query()->where('idGrupo', $grupo->idGrupo)->update(['idGrupo' => null]);
+                // La desactivación solo retira asociaciones de bienes vigentes.
+                // Los soft-deleted conservan sus referencias históricas.
+                $idsBienesVigentes = $bienesBloqueados
+                    ->reject(fn (Bien $bien) => $bien->trashed())
+                    ->keys()
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+                if ($idsBienesVigentes !== []) {
+                    DB::table('bien_grupo')
+                        ->where('idGrupo', $grupo->idGrupo)
+                        ->whereIn('idBien', $idsBienesVigentes)
+                        ->delete();
+                }
+                foreach ($bienesBloqueados as $bien) {
+                    if (!$bien->trashed() && (int) ($bien->idGrupo ?? 0) === (int) $grupo->idGrupo) {
+                        $bien->update(['idGrupo' => null]);
+                    }
+                }
                 $grupo->update(['st_registro' => false]);
 
                 return [
                     'requiere_confirmacion' => false,
                     'men' => $cantidadBienes > 0
-                        ? "Grupo desactivado. {$cantidadBienes} bien(es) quedaron sin grupo."
+                        ? "Grupo desactivado. Se retiraron las asociaciones de {$cantidadBienes} bien(es); los bienes se conservaron."
                         : 'Grupo desactivado con éxito.',
                 ];
-            });
+            }, 3);
 
             if ($resultado['requiere_confirmacion']) {
                 return response()->json($resultado, 409);

@@ -126,6 +126,166 @@ class ImportadorBienesExcelTest extends TestCase
         }
     }
 
+    public function test_usa_un_mapa_independiente_para_bloques_con_cabeceras_y_columnas_distintas(): void
+    {
+        $libro = new Spreadsheet();
+        $hoja = $libro->getActiveSheet();
+        $hoja->setTitle('Bloques diferentes');
+        $primerEncabezado = ['NRO', 'INV 2025', 'INV 2024', 'INV 2023', 'COD. PATRI.', 'CBI', 'DESCRIPCION DEL BIEN', 'MARCA', 'MODELO', 'SERIE/MEDIDA', 'ESTADO', 'OTRAS ESPECIFICACIONES'];
+        foreach ($primerEncabezado as $indice => $texto) {
+            $hoja->setCellValue(Coordinate::stringFromColumnIndex($indice + 1) . '2', $texto);
+        }
+        $primeraFila = ['1', '0000123', 'S/C', '0009', '000045', '000077', 'CPU', 'S/M', ' s/m ', 'SERIE-1', '1', 'Equipo uno'];
+        foreach ($primeraFila as $indice => $valor) {
+            $hoja->setCellValueExplicit(Coordinate::stringFromColumnIndex($indice + 1) . '3', $valor, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        }
+
+        $segundoEncabezado = ['INV 2025', 'INV 2024', 'NRO.', 'CODIGO PATRIMONIAL', 'DESCRIPCIÓN DEL BIEN', 'MARCA', 'MODELO', 'SERIE/MEDIDA', 'ESTADO', 'OTRAS ESPECIFICACIONES'];
+        foreach ($segundoEncabezado as $indice => $texto) {
+            $hoja->setCellValue(Coordinate::stringFromColumnIndex($indice + 3) . '7', $texto);
+        }
+        $segundaFila = ['0000222', 'S/C', '2', ' S/N ', 'SWITCH', 'S/M', 'S/M', 'SERIE-2', '2', 'Equipo dos'];
+        foreach ($segundaFila as $indice => $valor) {
+            $hoja->setCellValueExplicit(Coordinate::stringFromColumnIndex($indice + 3) . '8', $valor, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        }
+
+        $base = tempnam(sys_get_temp_dir(), 'inventra-bloques-');
+        $ruta = $base . '.xlsx';
+        @unlink($base);
+        try {
+            (new Xlsx($libro))->save($ruta);
+            $paquete = (new ImportadorBienesExcel())->leer($ruta);
+
+            $this->assertCount(2, $paquete['filas'], json_encode($paquete['resumenHojas']['Bloques diferentes']));
+            $primera = $paquete['filas'][0];
+            $segunda = $paquete['filas'][1];
+            $this->assertSame('000077', $primera['original']['cbi']);
+            $this->assertSame('000045', $primera['original']['codigoPatrimonial']);
+            $this->assertSame('S/M', $primera['original']['marcaOriginalFuente']);
+            $this->assertNull($primera['original']['marcaOriginal']);
+            $this->assertSame('0009', $primera['original']['referencias'][2023]);
+            $this->assertSame('2', $segunda['numeroExcel']);
+            $this->assertNull($segunda['original']['cbi']);
+            $this->assertNull($segunda['original']['codigoPatrimonial']);
+            $this->assertSame(' S/N ', $segunda['original']['codigoPatrimonialFuente']);
+            $this->assertSame('SWITCH', $segunda['original']['descripcion']);
+            $this->assertSame('S/M', $segunda['original']['marcaOriginalFuente']);
+            $this->assertNull($segunda['original']['marcaOriginal']);
+            $this->assertSame('SERIE-2', $segunda['original']['serieMedida']);
+            $this->assertSame('2', $segunda['original']['estadoExcel']);
+            $this->assertSame('Equipo dos', $segunda['original']['otrasEspecificaciones']);
+            $this->assertSame(2, $segunda['bloqueOrigen']);
+            $this->assertSame(7, $segunda['filaEncabezadoOrigen']);
+            $this->assertSame(2, count($paquete['resumenHojas']['Bloques diferentes']['bloques']));
+        } finally {
+            @unlink($ruta);
+            $libro->disconnectWorksheets();
+        }
+    }
+
+    public function test_lee_codigo_patrimonial_de_cod_patr_en_las_filas_reales_del_bloque_dos(): void
+    {
+        $ruta = dirname(__DIR__, 2) . '/referencias/formatos/INVENTARIO 2025 II-COMPLETO2M.xlsx';
+        if (!is_file($ruta)) {
+            $this->markTestSkipped('El Excel piloto local no está disponible; la prueba de estructura sintética cubre el alias.');
+        }
+
+        $paquete = (new ImportadorBienesExcel())->leer($ruta, ['lab 01 2026']);
+        $filas = array_column($paquete['filas'], null, 'filaOrigen');
+
+        foreach ([196 => ['53874', '266590'], 197 => ['53879', '266584'], 198 => ['882225250396', '267782']] as $fila => [$patrimonial, $cbi]) {
+            $this->assertSame(2, $filas[$fila]['bloqueOrigen']);
+            $this->assertSame($patrimonial, $filas[$fila]['original']['codigoPatrimonialFuente']);
+            $this->assertSame($patrimonial, $filas[$fila]['original']['codigoPatrimonial']);
+            $this->assertSame($cbi, $filas[$fila]['original']['cbi']);
+        }
+
+        $filaSinIdentificadores = $filas[201];
+        $this->assertSame('S/N', $filaSinIdentificadores['original']['codigoPatrimonialFuente']);
+        $this->assertNull($filaSinIdentificadores['original']['codigoPatrimonial']);
+        $this->assertSame('S/N', $filaSinIdentificadores['original']['cbi']);
+    }
+
+    public function test_bloque_con_columnas_ambiguas_se_invalida_y_no_reutiliza_el_mapa_anterior(): void
+    {
+        $libro = new Spreadsheet();
+        $hoja = $libro->getActiveSheet();
+        $hoja->setTitle('Bloque ambiguo');
+        $encabezados = ['NRO', 'CODIGO PATRIMONIAL', 'CBI', 'CBI', 'DESCRIPCION DEL BIEN'];
+        foreach ($encabezados as $indice => $texto) {
+            $hoja->setCellValue(Coordinate::stringFromColumnIndex($indice + 1) . '1', $texto);
+        }
+        foreach (['1', 'PAT-1', '00001', '00002', 'Descripción potencialmente mal asignada'] as $indice => $valor) {
+            $hoja->setCellValueExplicit(Coordinate::stringFromColumnIndex($indice + 1) . '2', $valor, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        }
+        $base = tempnam(sys_get_temp_dir(), 'inventra-ambiguo-');
+        $ruta = $base . '.xlsx';
+        @unlink($base);
+        try {
+            (new Xlsx($libro))->save($ruta);
+            $paquete = (new ImportadorBienesExcel())->leer($ruta);
+            $bloque = $paquete['resumenHojas']['Bloque ambiguo']['bloques'][0];
+            $this->assertSame([], $paquete['filas']);
+            $this->assertSame(1, $bloque['filasNoReconocidas']);
+            $this->assertStringContainsString('CBI', $bloque['motivoNoReconocimiento']);
+        } finally {
+            @unlink($ruta);
+            $libro->disconnectWorksheets();
+        }
+    }
+
+    public function test_detecta_rotulos_maquina_como_grupos_y_reinicia_el_contexto_en_nuevos_bloques(): void
+    {
+        $libro = new Spreadsheet();
+        $hoja = $libro->getActiveSheet();
+        $hoja->setTitle('Bloques con grupos');
+        $encabezados = ['NRO', 'CBI', 'DESCRIPCION DEL BIEN'];
+        foreach ($encabezados as $indice => $texto) {
+            $hoja->setCellValue(Coordinate::stringFromColumnIndex($indice + 1) . '1', $texto);
+        }
+        $hoja->setCellValue('C2', 'MAQUINA 01');
+        $hoja->setCellValueExplicit('A3', '1', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValueExplicit('B3', 'CBI-1', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValue('C3', 'CPU');
+        $hoja->setCellValue('C4', 'MAQUINA 02');
+        $hoja->setCellValueExplicit('A5', '2', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValueExplicit('B5', 'CBI-2', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValue('C5', 'Monitor');
+        $hoja->setCellValue('C6', 'MAQUINA PC 01');
+        $hoja->setCellValueExplicit('A7', '3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValueExplicit('B7', 'CBI-3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValue('C7', 'CPU torre');
+        $hoja->setCellValue('C8', 'MODULO COMP.');
+        $hoja->setCellValueExplicit('A9', '4', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValueExplicit('B9', 'CBI-4', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValue('C9', 'Módulo');
+        $hoja->setCellValue('C10', 'OTROS EQUIPOS');
+        $hoja->setCellValueExplicit('A11', '5', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValueExplicit('B11', 'CBI-5', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValue('C11', 'Equipo auxiliar');
+        foreach ($encabezados as $indice => $texto) {
+            $hoja->setCellValue(Coordinate::stringFromColumnIndex($indice + 1) . '13', $texto);
+        }
+        $hoja->setCellValueExplicit('A14', '6', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValueExplicit('B14', 'CBI-6', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $hoja->setCellValue('C14', 'Bien sin grupo');
+
+        $base = tempnam(sys_get_temp_dir(), 'inventra-grupos-excel-');
+        $ruta = $base . '.xlsx';
+        @unlink($base);
+        try {
+            (new Xlsx($libro))->save($ruta);
+            $paquete = (new ImportadorBienesExcel())->leer($ruta);
+
+            $this->assertCount(6, $paquete['filas'], json_encode($paquete['resumenHojas']));
+            $this->assertSame(['MAQUINA 01', 'MAQUINA 02', 'MAQUINA PC 01', 'MODULO COMP.', 'OTROS EQUIPOS', null], array_column($paquete['filas'], 'grupoDetectado'));
+            $this->assertSame(['CPU', 'Monitor', 'CPU torre', 'Módulo', 'Equipo auxiliar', 'Bien sin grupo'], array_column(array_column($paquete['filas'], 'original'), 'descripcion'));
+        } finally {
+            @unlink($ruta);
+            $libro->disconnectWorksheets();
+        }
+    }
+
     public function test_reporta_las_23_filas_no_reconocidas_separadas_por_hoja(): void
     {
         $libro = new Spreadsheet();

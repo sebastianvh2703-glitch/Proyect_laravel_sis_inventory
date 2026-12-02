@@ -20,6 +20,8 @@ class Bien extends Model
         'idGrupo',
         'idTipo',
         'idEstado',
+        'idEstadoOperativo',
+        'condicionFisicaActual',
         'idMarca',
         'idModelo',
         'cbi',
@@ -43,11 +45,54 @@ class Bien extends Model
         'fechaModifica' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        // Compatibilidad de transición para código/fixtures que aún escriben idGrupo.
+        // Las consultas actuales siempre leen la pivot.
+        static::created(function (Bien $bien): void {
+            if ($bien->idGrupo) {
+                $bien->grupos()->syncWithoutDetaching([(int) $bien->idGrupo]);
+            }
+        });
+
+    }
+
     public function sala()
     {
         return $this->belongsTo(Sala::class, 'idSala', 'idSala');
     }
 
+    public function estadoOperativo()
+    {
+        return $this->belongsTo(EstadoOperativoBien::class, 'idEstadoOperativo', 'idEstadoOperativo');
+    }
+
+    public function custodias()
+    {
+        return $this->hasMany(CustodiaBien::class, 'idBien', 'idBien');
+    }
+
+    public function custodiaVigente()
+    {
+        return $this->hasOne(CustodiaBien::class, 'idBien', 'idBien')->where('vigente', true);
+    }
+
+    public function movimientos()
+    {
+        return $this->hasManyThrough(MovimientoBien::class, MovimientoBienDetalle::class, 'idBien', 'idMovimientoBien', 'idBien', 'idMovimientoBien');
+    }
+
+    public function prestamosActivos()
+    {
+        return $this->belongsToMany(PrestamoBien::class, 'prestamos_bien_vigentes', 'idBien', 'idPrestamoBien', 'idBien', 'idPrestamoBien');
+    }
+
+    public function grupos()
+    {
+        return $this->belongsToMany(Grupo::class, 'bien_grupo', 'idBien', 'idGrupo', 'idBien', 'idGrupo');
+    }
+
+    /** Compatibilidad temporal: solo representa la relación antigua cuando hay un grupo único. */
     public function grupo()
     {
         return $this->belongsTo(Grupo::class, 'idGrupo', 'idGrupo');

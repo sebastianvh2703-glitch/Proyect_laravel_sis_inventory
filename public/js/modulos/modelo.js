@@ -16,14 +16,39 @@ $(document).ready(function () {
             });
         }
     }
-    const table = $('#dtModelo').DataTable({
-        paging: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
-        buttons: ['copy', 'excel', 'pdf'],
+    const $contenedorModelos = $('#modeloDataTableShell');
+    const $estadoListaModelos = $('#estadoTablaModelos');
+    const $mensajeListaModelos = $('#mensajeTablaModelos');
+    const $reintentarListaModelos = $('#reintentarTablaModelos');
+
+    function actualizarEstadoListaModelos(estado, contexto = {}) {
+        $estadoListaModelos.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $estadoListaModelos.find('.catalogo-table-status__spinner').prop('hidden', estado !== 'loading');
+        $reintentarListaModelos.prop('hidden', estado !== 'error');
+        $contenedorModelos.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $estadoListaModelos.addClass('is-loading');
+            $mensajeListaModelos.text(contexto.tieneFilas ? 'Actualizando modelos…' : 'Cargando modelos…');
+        } else if (estado === 'empty') {
+            $estadoListaModelos.addClass('is-empty');
+            $mensajeListaModelos.text('No hay modelos disponibles.');
+        } else if (estado === 'error') {
+            $estadoListaModelos.addClass('is-error');
+            $mensajeListaModelos.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar los modelos. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar los modelos. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $estadoListaModelos.prop('hidden', true);
+            $mensajeListaModelos.text('');
+        }
+    }
+
+    const controladorCargaModelos = crearControladorCargaDataTable(actualizarEstadoListaModelos);
+    const table = crearDataTable('#dtModelo', {
         order: [[3, 'asc'], [0, 'desc']],
+        scrollX: true,
+        language: { emptyTable: '' },
         columns: [
             { data: 'idModelo' },
             { data: 'marca.nombre', render: function (data) {
@@ -60,10 +85,30 @@ $(document).ready(function () {
     }
 
     function listarModelos() {
-        $.get(window.urlListar, function (response) {
-            table.clear().rows.add(response.listar || []).draw();
-        });
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const idSolicitud = controladorCargaModelos.iniciar({ tieneFilas: tieneFilasAnteriores });
+
+        $.get(window.urlListar)
+            .done(function (response) {
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaModelos.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const filas = response.listar;
+                if (!controladorCargaModelos.completar(idSolicitud, filas.length > 0)) return;
+                table.clear().rows.add(filas).draw(false);
+                window.requestAnimationFrame(function () {
+                    table.columns.adjust().draw(false);
+                });
+            })
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort') return;
+                controladorCargaModelos.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
+            });
     }
+
+    $reintentarListaModelos.on('click', listarModelos);
 
     function limpiarFormulario() {
         $('#idModelo').val('');
@@ -153,5 +198,5 @@ $(document).ready(function () {
     });
 
     $('#agregarModelo').on('hidden.bs.modal', limpiarFormulario);
-    cargarMarcas().then(listarModelos);
+    cargarMarcas().always(listarModelos);
 });

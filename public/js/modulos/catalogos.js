@@ -4,6 +4,11 @@ $(document).ready(function () {
     const puedeEditarCatalogo = function (catalogo) { return permisosCatalogos[catalogo] === true; };
     const esAsistente = !!window.esAsistente;
     let activeCatalog = 'tipo';
+    let catalogoInicializado = false;
+    const $catalogShell = $('#catalogDataTableShell');
+    const $catalogStatus = $('#catalogTableStatus');
+    const $catalogMessage = $('#catalogTableMessage');
+    const $catalogRetry = $('#retryCatalogTable');
     const escaparHtml = function (valor) {
         return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
             return {
@@ -14,10 +19,6 @@ $(document).ready(function () {
                 "'": '&#39;'
             }[caracter];
         });
-    };
-
-    const formatearCatalogo = function (valor) {
-        return valor === null || valor === undefined || valor === '' ? 'S/M' : escaparHtml(valor);
     };
 
     function aplicarAccesoCatalogo() {
@@ -33,39 +34,57 @@ $(document).ready(function () {
         tabRoles.show();
     }
 
+    function actualizarEstadoTabla(estado, contexto = {}) {
+        $catalogStatus.removeClass('is-loading is-error is-empty').prop('hidden', false);
+        $catalogStatus.find('.catalog-table-status__spinner').prop('hidden', estado !== 'loading');
+        $catalogRetry.prop('hidden', estado !== 'error');
+        $catalogShell.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+
+        if (estado === 'loading') {
+            $catalogStatus.addClass('is-loading');
+            $catalogMessage.text(contexto.tieneFilas ? 'Actualizando registros…' : 'Cargando registros…');
+        } else if (estado === 'empty') {
+            $catalogStatus.addClass('is-empty');
+            $catalogMessage.text('No hay registros para mostrar.');
+        } else if (estado === 'error') {
+            $catalogStatus.addClass('is-error');
+            $catalogMessage.text(contexto.tieneFilas
+                ? 'No se pudieron actualizar los registros. Se conservan los datos anteriores.'
+                : 'No se pudieron cargar los registros. Compruebe la conexión e inténtelo nuevamente.');
+        } else {
+            $catalogStatus.prop('hidden', true);
+            $catalogMessage.text('');
+        }
+    }
+
+    const controladorCargaCatalogo = crearControladorCargaDataTable(actualizarEstadoTabla);
+
+    function construirAccionesCatalogo(kind, id) {
+        const ver = `<button type="button" class="btn btn-sm btn-outline-info btnVerDetalleCatalogo" data-kind="${kind}" data-id="${id}" title="Ver detalle" data-bs-toggle="tooltip" aria-label="Ver detalle"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>`;
+        const gestionar = puedeEditarCatalogo(kind)
+            ? `
+                <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="${kind}" data-id="${id}"><i class="bi bi-pencil"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="${kind}" data-id="${id}"><i class="bi bi-trash"></i></button>
+            `
+            : '';
+
+        return `<div class="catalog-actions">${ver}${gestionar}</div>`;
+    }
+
     const catalogDefinitions = {
         tipo: {
             title: 'Tipos de bien',
             meta: 'registros activos',
             listUrl: window.urlListarTipos,
             addModalId: '#agregarTipo',
-            formId: '#frmTipo',
-            idInput: '#idTipo',
-            nameInput: '#nombreTipo',
-            buttonLabel: '#btnGuardarTipo',
+            idField: 'idTipo',
+            idParam: 'id_tipo',
             getUrl: window.urlObtenerTipo,
             addUrl: window.urlAgregarTipo,
             editUrl: window.urlEditarTipo,
             deleteUrl: window.urlEliminarTipo,
-            headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
-            rowBuilder: function (item) {
-                const acciones = puedeEditarCatalogo('tipo')
-                    ? `
-                        <div class="catalog-actions">
-                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="tipo" data-id="${item.idTipo}"><i class="bi bi-pencil"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="tipo" data-id="${item.idTipo}"><i class="bi bi-trash"></i></button>
-                        </div>
-                    `
-                    : '<span class="text-muted small">Solo lectura</span>';
-
-                return `
-                    <tr>
-                        <td>${formatearCatalogo(item.nombre)}</td>
-                        <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>${acciones}</td>
-                    </tr>
-                `;
-            },
+            muestraRelacion: false,
+            headers: ['ID', 'Nombre', 'Relación', 'Estado', 'Acciones'],
             payloadBuilder: function () {
                 return { nombre: $('#nombreTipo').val().trim() };
             },
@@ -85,33 +104,14 @@ $(document).ready(function () {
             meta: 'registros activos',
             listUrl: window.urlListarMarcas,
             addModalId: '#agregarMarca',
-            formId: '#frmMarca',
-            idInput: '#idMarca',
-            nameInput: '#nombreMarca',
-            buttonLabel: '#btnGuardarMarca',
+            idField: 'idMarca',
+            idParam: 'id_marca',
             getUrl: window.urlObtenerMarca,
             addUrl: window.urlAgregarMarca,
             editUrl: window.urlEditarMarca,
             deleteUrl: window.urlEliminarMarca,
-            headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
-            rowBuilder: function (item) {
-                const acciones = puedeEditarCatalogo('marca')
-                    ? `
-                        <div class="catalog-actions">
-                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="marca" data-id="${item.idMarca}"><i class="bi bi-pencil"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="marca" data-id="${item.idMarca}"><i class="bi bi-trash"></i></button>
-                        </div>
-                    `
-                    : '<span class="text-muted small">Solo lectura</span>';
-
-                return `
-                    <tr>
-                        <td>${formatearCatalogo(item.nombre)}</td>
-                        <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>${acciones}</td>
-                    </tr>
-                `;
-            },
+            muestraRelacion: false,
+            headers: ['ID', 'Nombre', 'Relación', 'Estado', 'Acciones'],
             payloadBuilder: function () {
                 return { nombre: $('#nombreMarca').val().trim() };
             },
@@ -131,31 +131,14 @@ $(document).ready(function () {
             meta: 'registros activos',
             listUrl: window.urlListarModelos,
             addModalId: '#agregarModelo',
-            formId: '#frmModelo',
+            idField: 'idModelo',
+            idParam: 'id_modelo',
             getUrl: window.urlObtenerModelo,
             addUrl: window.urlAgregarModelo,
             editUrl: window.urlEditarModelo,
             deleteUrl: window.urlEliminarModelo,
-            headers: ['NOMBRE', 'MARCA', 'REGISTRO', 'ACCIONES'],
-            rowBuilder: function (item) {
-                const acciones = puedeEditarCatalogo('modelo')
-                    ? `
-                        <div class="catalog-actions">
-                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="modelo" data-id="${item.idModelo}"><i class="bi bi-pencil"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="modelo" data-id="${item.idModelo}"><i class="bi bi-trash"></i></button>
-                        </div>
-                    `
-                    : '<span class="text-muted small">Solo lectura</span>';
-
-                return `
-                    <tr>
-                        <td>${formatearCatalogo(item.nombre)}</td>
-                        <td>${formatearCatalogo(item.marca?.nombre)}</td>
-                        <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>${acciones}</td>
-                    </tr>
-                `;
-            },
+            muestraRelacion: true,
+            headers: ['ID', 'Nombre', 'Marca', 'Estado', 'Acciones'],
             payloadBuilder: function () {
                 return {
                     idMarca: $('#idMarcaModelo').val(),
@@ -191,30 +174,14 @@ $(document).ready(function () {
             meta: 'registros activos',
             listUrl: window.urlListarEstados,
             addModalId: '#agregarEstado',
-            formId: '#frmEstado',
+            idField: 'idEstado',
+            idParam: 'id_estado',
             getUrl: window.urlObtenerEstado,
             addUrl: window.urlAgregarEstado,
             editUrl: window.urlEditarEstado,
             deleteUrl: window.urlEliminarEstado,
-            headers: ['NOMBRE', 'REGISTRO', 'ACCIONES'],
-            rowBuilder: function (item) {
-                const acciones = puedeEditarCatalogo('estado')
-                    ? `
-                        <div class="catalog-actions">
-                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="estado" data-id="${item.idEstado}"><i class="bi bi-pencil"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="estado" data-id="${item.idEstado}"><i class="bi bi-trash"></i></button>
-                        </div>
-                    `
-                    : '<span class="text-muted small">Solo lectura</span>';
-
-                return `
-                    <tr>
-                        <td>${formatearCatalogo(item.nombre)}</td>
-                        <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>${acciones}</td>
-                    </tr>
-                `;
-            },
+            muestraRelacion: false,
+            headers: ['ID', 'Nombre', 'Relación', 'Estado', 'Acciones'],
             payloadBuilder: function () {
                 return { nombre: $('#nombreEstado').val().trim() };
             },
@@ -234,31 +201,14 @@ $(document).ready(function () {
             meta: 'registros activos',
             listUrl: window.urlListarRoles,
             addModalId: '#agregarRol',
-            formId: '#frmRol',
+            idField: 'idRol',
+            idParam: 'id_rol',
             getUrl: window.urlObtenerRol,
             addUrl: window.urlAgregarRol,
             editUrl: window.urlEditarRol,
             deleteUrl: window.urlEliminarRol,
-            headers: ['NOMBRE', 'DESCRIPCIÓN', 'REGISTRO', 'ACCIONES'],
-            rowBuilder: function (item) {
-                const acciones = puedeEditarCatalogo('rol')
-                    ? `
-                        <div class="catalog-actions">
-                            <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="rol" data-id="${item.idRol}"><i class="bi bi-pencil"></i></button>
-                            <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="rol" data-id="${item.idRol}"><i class="bi bi-trash"></i></button>
-                        </div>
-                    `
-                    : '<span class="text-muted small">Solo lectura</span>';
-
-                return `
-                    <tr>
-                        <td>${formatearCatalogo(item.nombreRol)}</td>
-                        <td>${formatearCatalogo(item.descripcion)}</td>
-                        <td>${item.st_registro ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>'}</td>
-                        <td>${acciones}</td>
-                    </tr>
-                `;
-            },
+            muestraRelacion: true,
+            headers: ['ID', 'Nombre', 'Descripción', 'Estado', 'Acciones'],
             payloadBuilder: function () {
                 return {
                     nombreRol: $('#nombreRol').val().trim(),
@@ -280,12 +230,68 @@ $(document).ready(function () {
         }
     };
 
-    function setActiveCatalog(key) {
+    const table = crearDataTable('#catalogTable', {
+        order: [[1, 'asc']],
+        language: { emptyTable: '' },
+        columnDefs: [{ targets: 2, visible: false }],
+        columns: [
+            { data: 'id', render: function (data, type) { return type === 'display' ? escaparHtml(data) : data; } },
+            { data: 'nombre', render: function (data, type) { return type === 'display' ? escaparHtml(data) : data; } },
+            { data: 'relacion', render: function (data, type) { return type === 'display' ? escaparHtml(data) : data; } },
+            { data: 'activo', render: function (activo, type) {
+                const etiqueta = activo ? 'Activo' : 'Inactivo';
+                if (type !== 'display') return etiqueta;
+                return activo
+                    ? '<span class="status-pill status-pill--success">Activo</span>'
+                    : '<span class="status-pill status-pill--danger">Inactivo</span>';
+            } },
+            { data: 'acciones', orderable: false, searchable: false, render: function (data, type) { return type === 'display' ? data : ''; } }
+        ]
+    });
+    const tablaCatalogos = document.getElementById('catalogTable');
+    if (tablaCatalogos && window.bootstrap?.Tooltip) {
+        new window.bootstrap.Tooltip(tablaCatalogos, { selector: '[data-bs-toggle="tooltip"]' });
+    }
+
+    function actualizarEncabezados(config) {
+        config.headers.forEach(function (texto, indice) {
+            const encabezado = table.column(indice).header();
+            const titulo = encabezado?.querySelector('.dt-column-title');
+            if (titulo) titulo.textContent = texto || '';
+        });
+
+        const columnasVisibles = [true, true, config.muestraRelacion === true, true, true];
+        columnasVisibles.forEach(function (visible, indice) {
+            table.column(indice).visible(visible, false);
+        });
+    }
+
+    function convertirFilaDataTable(key, item) {
+        const config = catalogDefinitions[key];
+        const nombre = key === 'rol' ? item.nombreRol : item.nombre;
+        const relacionDetalle = key === 'modelo' ? item.marca?.nombre : key === 'rol' ? item.descripcion : null;
+        const relacion = relacionDetalle === null || relacionDetalle === undefined || relacionDetalle === '' ? 'S/M' : String(relacionDetalle);
+
+        return {
+            id: item[config.idField] ?? '',
+            nombre: nombre === null || nombre === undefined || nombre === '' ? 'S/M' : String(nombre),
+            relacion,
+            relacionDetalle: relacionDetalle === null || relacionDetalle === undefined || relacionDetalle === '' ? null : String(relacionDetalle),
+            activo: item.st_registro === true || item.st_registro === 1 || item.st_registro === '1',
+            acciones: construirAccionesCatalogo(key, item[config.idField])
+        };
+    }
+
+    function setActiveCatalog(key, forzarCarga = false) {
         if (key === 'rol' && !puedeGestionarRoles && !esAsistente) {
             key = 'tipo';
         }
 
+        if (catalogoInicializado && key === activeCatalog && !forzarCarga) return;
+
+        const cambioCatalogo = key !== activeCatalog;
         activeCatalog = key;
+        catalogoInicializado = true;
         $('.catalog-tab').removeClass('active');
         $('.catalog-tab[data-catalog="' + key + '"]').addClass('active');
 
@@ -293,18 +299,20 @@ $(document).ready(function () {
         $('#catalogTitle').text(config.title);
         $('#catalogAddBtn').text('+ Añadir');
         $('#catalogAddBtn').toggle(puedeEditarCatalogo(activeCatalog));
-        renderHeader(config.headers);
+        actualizarEncabezados(config);
+        table.search('').order([[1, 'asc']]).page('first');
+        if (cambioCatalogo) {
+            table.clear();
+            $('#catalogMeta').text('Cargando registros…');
+        }
+        table.columns.adjust().draw(false);
         cargarCatalogo(key);
-    }
-
-    function renderHeader(headers) {
-        $('#catalogHeaderRow').html(headers.map((header) => '<th>' + header + '</th>').join(''));
     }
 
     function cargarCatalogo(key) {
         const config = catalogDefinitions[key];
-        const tbody = $('#catalogTableBody');
-        tbody.html('<tr><td colspan="' + config.headers.length + '" class="text-center text-muted">Cargando registros...</td></tr>');
+        const tieneFilasAnteriores = table.rows().count() > 0;
+        const solicitud = controladorCargaCatalogo.iniciar({ tieneFilas: tieneFilasAnteriores });
 
         $.get(config.listUrl)
             .done(function (response) {
@@ -312,30 +320,25 @@ $(document).ready(function () {
                     return;
                 }
 
-                const items = Array.isArray(response.listar) ? response.listar : [];
+                if (!Array.isArray(response?.listar)) {
+                    controladorCargaCatalogo.fallar(solicitud, { tieneFilas: tieneFilasAnteriores });
+                    return;
+                }
+
+                const items = response.listar;
+                if (!controladorCargaCatalogo.completar(solicitud, items.length > 0)) return;
+
                 const activos = items.filter(function (item) {
                     return item.st_registro === true || item.st_registro === 1 || item.st_registro === '1';
                 }).length;
 
                 $('#catalogMeta').text(activos + ' ' + config.meta);
-                tbody.empty();
-
-                if (items.length === 0) {
-                    tbody.html('<tr><td colspan="' + config.headers.length + '" class="text-center text-muted">No hay registros para mostrar.</td></tr>');
-                    return;
-                }
-
-                items.forEach(function (item) {
-                    tbody.append(config.rowBuilder(item));
-                });
+                table.clear().rows.add(items.map(function (item) { return convertirFilaDataTable(key, item); })).draw(false);
+                window.requestAnimationFrame(function () { table.columns.adjust().draw(false); });
             })
-            .fail(function () {
-                if (activeCatalog !== key) {
-                    return;
-                }
-
-                $('#catalogMeta').text('No se pudieron cargar los registros');
-                tbody.html('<tr><td colspan="' + config.headers.length + '" class="text-center text-danger">Ocurrió un error al cargar este catálogo. Actualiza la página o inténtalo nuevamente.</td></tr>');
+            .fail(function (_xhr, estado) {
+                if (estado === 'abort' || activeCatalog !== key) return;
+                controladorCargaCatalogo.fallar(solicitud, { tieneFilas: tieneFilasAnteriores });
             });
     }
 
@@ -349,12 +352,82 @@ $(document).ready(function () {
 
     function editarCatalogo(key, id) {
         const config = catalogDefinitions[key];
-        $.get(config.getUrl, { [key === 'tipo' ? 'id_tipo' : key === 'marca' ? 'id_marca' : key === 'modelo' ? 'id_modelo' : key === 'estado' ? 'id_estado' : 'id_rol']: id }, function (response) {
+        $.get(config.getUrl, { [config.idParam]: id }, function (response) {
             const item = response[key] || response.tipo || response.marca || response.modelo || response.estado || response.rol;
             config.fillForm(item);
             $(config.addModalId).modal('show');
         });
     }
+
+    let solicitudDetalleCatalogo = 0;
+    let peticionDetalleCatalogo = null;
+
+    function cargarDetalleCatalogo(key, id) {
+        const config = catalogDefinitions[key];
+        const solicitud = ++solicitudDetalleCatalogo;
+        if (peticionDetalleCatalogo) peticionDetalleCatalogo.abort();
+
+        $('#detalleCatalogoTitulo').text('Detalle: ' + config.title);
+        $('#detalleCatalogoEstadoCarga').prop('hidden', false);
+        $('#detalleCatalogoError').prop('hidden', true).text('');
+        $('#detalleCatalogoContenido').prop('hidden', true);
+        $('#detalleCatalogo').modal('show');
+
+        peticionDetalleCatalogo = $.get(config.getUrl, { [config.idParam]: id })
+            .done(function (response) {
+                if (solicitud !== solicitudDetalleCatalogo) return;
+                const item = response?.[key];
+                if (!item) {
+                    $('#detalleCatalogoEstadoCarga').prop('hidden', true);
+                    $('#detalleCatalogoError').text('No se encontró el registro solicitado.').prop('hidden', false);
+                    return;
+                }
+
+                const nombre = key === 'rol' ? item.nombreRol : item.nombre;
+                const marca = key === 'modelo' ? item.marca?.nombre : null;
+                const descripcion = key === 'rol' ? item.descripcion : null;
+                const tieneMarca = marca !== null && marca !== undefined && String(marca).trim() !== '';
+                const tieneDescripcion = descripcion !== null && descripcion !== undefined && String(descripcion).trim() !== '';
+                const activo = item.st_registro === true || item.st_registro === 1 || item.st_registro === '1';
+                const conteo = key === 'rol' ? item.usuarios_count : item.bienes_count;
+
+                $('#detalleCatalogoId').text(item[config.idField] ?? '');
+                $('#detalleCatalogoNombre').text(nombre ?? '');
+                $('[data-detail-field="marca"]').prop('hidden', !tieneMarca);
+                $('#detalleCatalogoMarca').text(marca ?? '');
+                $('[data-detail-field="descripcion"]').prop('hidden', !tieneDescripcion);
+                $('#detalleCatalogoDescripcion').text(descripcion ?? '');
+                $('#detalleCatalogoEstado').text(activo ? 'Activo' : 'Inactivo')
+                    .removeClass('badge-suave-verde badge-suave-rojo')
+                    .addClass(activo ? 'badge-suave-verde' : 'badge-suave-rojo');
+                $('#detalleCatalogoConteo').text(Number.isFinite(Number(conteo)) ? Number(conteo).toLocaleString('es-PE') : '0');
+                $('#detalleCatalogoConteoEtiqueta').text(key === 'rol' ? 'Usuarios con este rol' : 'Bienes asociados');
+
+                $('#detalleCatalogoEstadoCarga').prop('hidden', true);
+                $('#detalleCatalogoContenido').prop('hidden', false);
+            })
+            .fail(function (xhr, estado) {
+                if (solicitud !== solicitudDetalleCatalogo || estado === 'abort') return;
+                $('#detalleCatalogoEstadoCarga').prop('hidden', true);
+                $('#detalleCatalogoError').text(xhr.status === 404
+                    ? 'El registro ya no existe o no está disponible.'
+                    : 'No se pudo cargar el detalle. Inténtelo nuevamente.').prop('hidden', false);
+            });
+    }
+
+    $('#catalogTableBody').on('click', '.btnVerDetalleCatalogo', function () {
+        const key = $(this).data('kind');
+        const config = catalogDefinitions[key];
+        const id = $(this).data('id');
+        if (!config || !Number.isSafeInteger(Number(id)) || Number(id) < 1) return;
+        cargarDetalleCatalogo(key, Number(id));
+    });
+
+    $('#detalleCatalogo').on('hidden.bs.modal', function () {
+        solicitudDetalleCatalogo++;
+        if (peticionDetalleCatalogo) peticionDetalleCatalogo.abort();
+        peticionDetalleCatalogo = null;
+    });
 
     function eliminarCatalogo(key, id) {
         const config = catalogDefinitions[key];
@@ -365,7 +438,7 @@ $(document).ready(function () {
                 type: 'POST',
                 url: config.deleteUrl,
                 data: {
-                    [key === 'tipo' ? 'id_tipo' : key === 'marca' ? 'id_marca' : key === 'modelo' ? 'id_modelo' : key === 'estado' ? 'id_estado' : 'id_rol']: id
+                [config.idParam]: id
                 },
                 success: function (response) {
                     mostrarNotyf('success', response.men || 'Registro eliminado.');
@@ -410,6 +483,8 @@ $(document).ready(function () {
         const id = $(this).data('id');
         eliminarCatalogo(key, id);
     });
+
+    $catalogRetry.on('click', function () { cargarCatalogo(activeCatalog); });
 
     const formHandlers = {
         tipo: function () {

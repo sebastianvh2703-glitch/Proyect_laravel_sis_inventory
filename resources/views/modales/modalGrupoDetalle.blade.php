@@ -10,37 +10,23 @@
             </div>
 
             <div class="modal-body">
-                <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Sala</label>
-                        <div id="detalleGrupoSala" class="form-control-plaintext">S/M</div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Nombre</label>
-                        <div id="detalleGrupoNombre" class="form-control-plaintext">S/M</div>
-                    </div>
+                <div class="organizacion-detail-grid mb-3">
+                    <article class="organizacion-detail-item"><span><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Grupo</span><strong id="detalleGrupoNombre">S/M</strong></article>
+                    <article class="organizacion-detail-item"><span><i class="fa-solid fa-door-open" aria-hidden="true"></i>Sala</span><strong id="detalleGrupoSala">S/M</strong></article>
                 </div>
-
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Observación</label>
-                    <div id="detalleGrupoObservacion" class="form-control-plaintext">S/M</div>
-                </div>
+                <article class="organizacion-detail-item mb-3"><span><i class="fa-solid fa-align-left" aria-hidden="true"></i>Observación</span><p id="detalleGrupoObservacion" class="mb-0">S/M</p></article>
 
                 <div>
                     <label class="form-label fw-semibold">Bienes asociados</label>
-                    <div class="table-responsive">
-                        <table class="table table-sm align-middle">
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Descripción</th>
-                                    <th>CBI</th>
-                                    <th>Marca</th>
-                                    <th>Modelo</th>
-                                    <th>Estado</th>
-                                </tr>
-                            </thead>
-                            <tbody id="detalleGrupoBienes"></tbody>
+                    <div id="detalleGrupoBienesEstado" class="organizacion-table-status" role="status" aria-live="polite" hidden>
+                        <span class="organizacion-table-status__spinner spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                        <span data-detail-message></span>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-detail-retry hidden>Reintentar</button>
+                    </div>
+                    <div class="table-responsive organizacion-detail-bienes">
+                        <table id="dtGrupoDetalleBienes" class="table table-sm table-striped table-hover align-middle w-100">
+                            <thead><tr><th>ID</th><th>Descripción</th><th>CBI</th><th>Código patrimonial</th><th>Marca / modelo</th><th>Estado</th></tr></thead>
+                            <tbody></tbody>
                         </table>
                     </div>
                 </div>

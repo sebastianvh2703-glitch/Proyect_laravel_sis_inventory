@@ -6,6 +6,7 @@ use App\Models\Institucion;
 use App\Models\Inventario;
 use App\Models\Personal;
 use App\Models\Programa_Estudio;
+use App\Models\TipoDocumento;
 use App\Models\Sala;
 use App\Models\Usuario_Programaestudio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,7 +17,7 @@ class PersonalSecurityScopeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_coordinador_puede_listar_consultar_y_editar_personal_de_sus_programas(): void
+    public function test_coordinador_puede_listar_y_consultar_personal_de_sus_programas_pero_no_editarlo(): void
     {
         $programa = $this->crearPrograma('Programa autorizado');
         $personal = $this->crearPersonal();
@@ -28,27 +29,26 @@ class PersonalSecurityScopeTest extends TestCase
 
         $this->getJson('/personal/listar')
             ->assertOk()
-            ->assertJsonFragment(['idPersonal' => $personal->idPersonal, 'puede_editar' => true]);
+            ->assertJsonFragment(['idPersonal' => $personal->idPersonal, 'puede_editar' => false, 'puede_desactivar' => false]);
 
         $this->getJson('/personal/obtener?id_personal=' . $personal->idPersonal)
             ->assertOk()
             ->assertJsonPath('personal.idPersonal', $personal->idPersonal);
 
         $this->postJson('/personal/editar', $this->datosEdicion($personal, 'Editado por coordinador'))
-            ->assertOk();
+            ->assertForbidden();
 
         $this->assertDatabaseHas('personales', [
             'idPersonal' => $personal->idPersonal,
-            'nombre' => 'Editado por coordinador',
+            'nombre' => $personal->nombre,
         ]);
 
         $this->postJson('/personal/eliminar', ['id_personal' => $personal->idPersonal])
-            ->assertOk()
-            ->assertJsonPath('activo', false);
+            ->assertForbidden();
 
         $this->assertDatabaseHas('usuarios', [
             'idUsuario' => $usuarioPersonal->idUsuario,
-            'st_registro' => false,
+            'st_registro' => true,
         ]);
     }
 
@@ -180,7 +180,7 @@ class PersonalSecurityScopeTest extends TestCase
             ->assertNotFound();
 
         $this->postJson('/personal/editar', $this->datosEdicion($personal, 'Intento ajeno'))
-            ->assertNotFound();
+            ->assertForbidden();
 
         $this->assertDatabaseMissing('personales', [
             'idPersonal' => $personal->idPersonal,
@@ -188,7 +188,7 @@ class PersonalSecurityScopeTest extends TestCase
         ]);
     }
 
-    public function test_coordinador_puede_consultar_y_editar_personal_sin_vinculo(): void
+    public function test_coordinador_puede_consultar_personal_sin_vinculo_pero_no_editarlo(): void
     {
         $programa = $this->crearPrograma('Programa autorizado');
         $personal = $this->crearPersonal();
@@ -196,20 +196,22 @@ class PersonalSecurityScopeTest extends TestCase
 
         $this->getJson('/personal/listar')
             ->assertOk()
-            ->assertJsonFragment(['idPersonal' => $personal->idPersonal, 'puede_editar' => true]);
+            ->assertJsonFragment(['idPersonal' => $personal->idPersonal, 'puede_editar' => false, 'puede_desactivar' => false]);
 
         $this->getJson('/personal/obtener?id_personal=' . $personal->idPersonal)
             ->assertOk();
 
-        $this->postJson('/personal/editar', $this->datosEdicion($personal, 'Personal sin vínculo'))
-            ->assertOk();
+        $this->postJson('/personal/editar', $this->datosEdicion($personal, 'Intento de edicion'))
+            ->assertForbidden();
+        $this->postJson('/personal/eliminar', ['id_personal' => $personal->idPersonal])
+            ->assertForbidden();
 
         $this->assertDatabaseHas('personales', [
             'idPersonal' => $personal->idPersonal,
-            'nombre' => 'Personal sin vínculo',
+            'nombre' => $personal->nombre,
+            'st_registro' => true,
         ]);
     }
-
     public function test_coordinador_no_puede_desactivar_personal_vinculado_a_roles_privilegiados(): void
     {
         $programa = $this->crearPrograma('Programa autorizado');
@@ -247,7 +249,7 @@ class PersonalSecurityScopeTest extends TestCase
         $usuario = $this->createUserForPersonal($personal, 'Asistente de Sala', [$ajeno->idProgramaEstudio]);
         $this->autenticarCoordinador($autorizado);
 
-        $this->postJson('/personal/eliminar', ['id_personal' => $personal->idPersonal])->assertNotFound();
+        $this->postJson('/personal/eliminar', ['id_personal' => $personal->idPersonal])->assertForbidden();
 
         $this->assertDatabaseHas('personales', ['idPersonal' => $personal->idPersonal, 'st_registro' => true]);
         $this->assertDatabaseHas('usuarios', ['idUsuario' => $usuario->idUsuario, 'st_registro' => true]);
@@ -298,6 +300,100 @@ class PersonalSecurityScopeTest extends TestCase
         ]);
     }
 
+    public function test_administrador_recibe_el_documento_completo_en_el_listado(): void
+    {
+        $personal = $this->crearPersonalConDni('12345678');
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+
+        $respuesta = $this->getJson('/personal/listar?incluir_documento=1')->assertOk();
+        $documentoListado = collect($respuesta->json('listar'))
+            ->firstWhere('idPersonal', $personal->idPersonal)['documento'];
+
+        $this->assertSame('12345678', $documentoListado['numero']);
+        $this->getJson('/personal/obtener?id_personal=' . $personal->idPersonal)
+            ->assertOk()
+            ->assertJsonPath('personal.documento.numero', '12345678');
+    }
+
+    public function test_coordinador_recibe_documento_enmascarado_y_no_se_expone_en_json(): void
+    {
+        $programa = $this->crearPrograma('Programa autorizado');
+        $personal = $this->crearPersonalConDni('12345678');
+        $programa->update(['idAsistenteAreaT1' => $personal->idPersonal]);
+        $this->autenticarCoordinador($programa);
+
+        $respuesta = $this->getJson('/personal/listar?incluir_documento=1')->assertOk();
+
+        $documentoListado = collect($respuesta->json('listar'))
+            ->firstWhere('idPersonal', $personal->idPersonal)['documento'];
+
+        $this->assertSame('****5678', $documentoListado['numero']);
+        $this->assertStringNotContainsString('12345678', $respuesta->getContent());
+        $this->assertDatabaseHas('personales', [
+            'idPersonal' => $personal->idPersonal,
+            'dni' => '12345678',
+        ]);
+        $this->assertDatabaseHas('documentos_personal', [
+            'idPersonal' => $personal->idPersonal,
+            'numeroDocumento' => '12345678',
+        ]);
+    }
+
+    public function test_exportacion_cliente_del_listado_de_coordinador_solo_recibe_el_documento_enmascarado(): void
+    {
+        $programa = $this->crearPrograma('Programa autorizado');
+        $personal = $this->crearPersonalConDni('87654321');
+        $programa->update(['idCoordinadorArea' => $personal->idPersonal]);
+        $this->autenticarCoordinador($programa);
+
+        $respuesta = $this->getJson('/personal/listar?incluir_documento=1')->assertOk();
+        $documentoListado = collect($respuesta->json('listar'))
+            ->firstWhere('idPersonal', $personal->idPersonal)['documento'];
+
+        // DataTables exporta el valor recibido en documento.numero; la API no entrega el original.
+        $this->assertSame('****4321', $documentoListado['numero']);
+        $this->assertStringNotContainsString('87654321', $respuesta->getContent());
+    }
+
+    public function test_coordinador_conserva_documento_completo_en_consulta_individual_autorizada(): void
+    {
+        $programa = $this->crearPrograma('Programa autorizado');
+        $personal = $this->crearPersonalConDni('23456789');
+        $programa->update(['idAsistenteAreaT1' => $personal->idPersonal]);
+        $this->autenticarCoordinador($programa);
+
+        $this->getJson('/personal/obtener?id_personal=' . $personal->idPersonal)
+            ->assertOk()
+            ->assertJsonPath('personal.documento.numero', '23456789');
+    }
+
+    public function test_coordinador_no_recibe_documento_de_personal_fuera_de_su_ambito(): void
+    {
+        $autorizado = $this->crearPrograma('Programa autorizado');
+        $ajeno = $this->crearPrograma('Programa ajeno');
+        $personal = $this->crearPersonalConDni('34567890');
+        $ajeno->update(['idAsistenteAreaT2' => $personal->idPersonal]);
+        $this->autenticarCoordinador($autorizado);
+
+        $this->getJson('/personal/listar?incluir_documento=1')
+            ->assertOk()
+            ->assertJsonMissing(['idPersonal' => $personal->idPersonal]);
+        $this->getJson('/personal/obtener?id_personal=' . $personal->idPersonal)
+            ->assertNotFound();
+    }
+
+    public function test_asistente_y_consulta_no_acceden_a_endpoints_de_personal(): void
+    {
+        $personal = $this->crearPersonalConDni('45678901');
+
+        foreach (['Asistente de Sala', 'Consulta'] as $rol) {
+            $this->withAuthenticatedSession(['nomRol' => $rol]);
+
+            $this->getJson('/personal/listar?incluir_documento=1')->assertForbidden();
+            $this->getJson('/personal/obtener?id_personal=' . $personal->idPersonal)->assertForbidden();
+        }
+    }
+
     private function crearPrograma(string $nombre): Programa_Estudio
     {
         $institucion = Institucion::create([
@@ -322,6 +418,16 @@ class PersonalSecurityScopeTest extends TestCase
         ]);
     }
 
+    private function crearPersonalConDni(string $dni): Personal
+    {
+        return Personal::create([
+            'apellido' => 'Prueba',
+            'nombre' => 'Persona documental',
+            'dni' => $dni,
+            'st_registro' => true,
+        ]);
+    }
+
     private function autenticarCoordinador(Programa_Estudio $programa): void
     {
         $this->withAuthenticatedSession([
@@ -336,7 +442,8 @@ class PersonalSecurityScopeTest extends TestCase
             'id' => $personal->idPersonal,
             'apellido' => $personal->apellido,
             'nombre' => $nombre,
-            'dni' => $personal->dni,
+            'idTipoDocumento' => TipoDocumento::query()->where('codigo', 'DNI')->value('idTipoDocumento'),
+            'numeroDocumento' => $personal->dni,
             'email' => $personal->email,
             'telefono' => $personal->telefono,
             'direccion' => $personal->direccion,
