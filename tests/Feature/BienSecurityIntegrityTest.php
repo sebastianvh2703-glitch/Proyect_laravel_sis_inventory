@@ -1243,6 +1243,11 @@ class BienSecurityIntegrityTest extends TestCase
         $inventario = $this->crearInventario($this->programa, $this->sala, 'ABIERTO');
         $detalle = $this->crearDetalleSnapshot($inventario, $bien, ['nroDRELM' => 'DRELM-ORIGINAL']);
         $this->autenticar('Coordinador de Area', [$this->programa->idProgramaEstudio]);
+        \Illuminate\Support\Facades\DB::table('usuario_permisos_bienes')->insert([
+            'idUsuario' => (int) session('idUsuario'),
+            'accion' => 'inventariar',
+            'permitido' => true,
+        ]);
 
         $this->getJson('/detalleinventario/obtener?id_detalle_inventario=' . $detalle->idInventarioDetalle)
             ->assertOk()
@@ -1377,6 +1382,11 @@ class BienSecurityIntegrityTest extends TestCase
         $bien = $this->crearBien(['cbi' => 'BIEN-OTRA-SALA']);
         $inventario = $this->crearInventario($this->otroPrograma, $this->otraSala, 'ABIERTO');
         $this->autenticar('Coordinador de Area', [$this->otroPrograma->idProgramaEstudio]);
+        \Illuminate\Support\Facades\DB::table('usuario_permisos_bienes')->insert([
+            'idUsuario' => (int) session('idUsuario'),
+            'accion' => 'inventariar',
+            'permitido' => true,
+        ]);
 
         $this->postJson('/detalleinventario/agregar', [
             'idInventario' => $inventario->idInventario,

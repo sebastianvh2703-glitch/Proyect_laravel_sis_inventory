@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\Permisos;
 use App\Http\Requests\Grupo\StoreGrupoRequest;
 use App\Http\Requests\Grupo\UpdateGrupoRequest;
 use App\Models\Bien;
@@ -10,44 +9,22 @@ use App\Models\Grupo;
 use App\Models\Sala;
 use App\Models\Usuario;
 use App\Services\BloqueoIntegridadBienes;
+use App\Services\AlcanceOrganizacional;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class GrupoController extends Controller
 {
-    protected function usuarioAutorizado(): Usuario
+    protected function usuarioAutorizado(AlcanceOrganizacional $alcance): Usuario
     {
-        $idUsuario = (int) session('idUsuario', 0);
-        $usuario = $idUsuario > 0 ? Usuario::with('rol')->find($idUsuario) : null;
-
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
-            abort(403, 'La sesión no es válida.');
-        }
-
-        return $usuario;
+        return $alcance->usuarioActual();
     }
 
-    protected function esAdministradorOCoordinador(Usuario $usuario): bool
+    protected function validarAccesoSala(?int $idSala, Usuario $usuario, AlcanceOrganizacional $alcance, bool $operacion = false): void
     {
-        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-        return $rol === 'ADMINISTRADOR';
-    }
-
-    protected function programasPermitidos(Usuario $usuario): array
-    {
-        if ($this->esAdministradorOCoordinador($usuario)) {
-            return [];
-        }
-
-        return Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-    }
-
-    protected function validarAccesoSala(?int $idSala, bool $operacion = false): void
-    {
-        $usuario = $this->usuarioAutorizado();
-
-        if ($this->esAdministradorOCoordinador($usuario) && !$idSala) {
+        if ($alcance->esAdministrador($usuario) && !$idSala) {
             return;
         }
 
@@ -55,54 +32,46 @@ class GrupoController extends Controller
             abort(403, 'No tienes permisos para gestionar grupos sin sala.');
         }
 
-        $sala = Sala::query()->find($idSala);
-        $programasPermitidos = $this->programasPermitidos($usuario);
-
-        if (!$sala || (!$this->esAdministradorOCoordinador($usuario) && !in_array((int) $sala->idProgramaEstudio, $programasPermitidos, true))) {
-            abort(403, 'La sala seleccionada no corresponde a tus programas permitidos.');
+        $sala = Sala::query()->with(['programaEstudio', 'dependencia'])->find($idSala);
+        if (!$sala || !$alcance->estaEnAmbito($usuario, $sala)) {
+            abort(403, 'La sala seleccionada no corresponde a tus ámbitos autorizados.');
         }
 
-        if ($operacion && (!$sala->st_registro || !in_array((int) $sala->idProgramaEstudio, Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario), true))) {
-            abort(422, 'No se permiten operaciones en grupos de un programa inactivo o una sala inactiva.');
+        if ($operacion && !$alcance->estaEnAmbito($usuario, $sala, true)) {
+            abort(422, 'No se permiten operaciones en grupos de un ámbito inactivo o una sala inactiva.');
         }
     }
 
-    protected function validarAccesoGrupo(Grupo $grupo): void
+    protected function validarAccesoGrupo(Grupo $grupo, Usuario $usuario, AlcanceOrganizacional $alcance): void
     {
-        $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null);
+        $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, $usuario, $alcance);
     }
 
-    public function listarGrupos(Request $request)
+    public function listarGrupos(Request $request, AlcanceOrganizacional $alcance)
     {
         $filtros = $request->validate([
             'id_sala' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:salas,idSala'],
         ]);
-        $usuario = $this->usuarioAutorizado();
+        $usuario = $this->usuarioAutorizado($alcance);
         $query = Grupo::with('sala')->withCount([
             'bienes' => fn ($bienes) => $bienes->where('bienes.st_registro', true),
         ]);
-        $programasPermitidos = $this->programasPermitidos($usuario);
+        $selector = $request->boolean('selector');
 
         if (!empty($filtros['id_sala'])) {
             $idSala = (int) $filtros['id_sala'];
-            $this->validarAccesoSala($idSala);
+            $this->validarAccesoSala($idSala, $usuario, $alcance);
             $query->where('grupos.idSala', $idSala);
         }
 
-        if (!$this->esAdministradorOCoordinador($usuario)) {
-            $query->whereHas('sala', function ($q) use ($programasPermitidos) {
-                $q->whereIn('idProgramaEstudio', $programasPermitidos ?: [0]);
+        if (!$alcance->esAdministrador($usuario) || $selector) {
+            $query->whereHas('sala', function (Builder $salas) use ($alcance, $usuario, $selector): void {
+                $alcance->aplicarAmbitoSalas($salas, $usuario, $selector);
             });
         }
 
-        if ($request->boolean('selector')) {
-            $idsOperativos = Usuario::idsProgramasOperativosParaSesion((int) $usuario->idUsuario);
-            $query->where('grupos.st_registro', true)
-                ->whereHas('sala', function ($q) use ($idsOperativos) {
-                    $q->where('salas.st_registro', true)
-                        ->whereIn('idProgramaEstudio', $idsOperativos ?: [0]);
-                });
-
+        if ($selector) {
+            $query->where('grupos.st_registro', true);
         }
 
         // Los inactivos permanecen visibles, siempre al final de la lista.
@@ -113,9 +82,10 @@ class GrupoController extends Controller
         return response()->json(['listar' => $grupos]);
     }
 
-    public function guardarGrupo(StoreGrupoRequest $request)
+    public function guardarGrupo(StoreGrupoRequest $request, AlcanceOrganizacional $alcance)
     {
-        $this->validarAccesoSala($request->idSala ? (int) $request->idSala : null, true);
+        $usuario = $this->usuarioAutorizado($alcance);
+        $this->validarAccesoSala($request->idSala ? (int) $request->idSala : null, $usuario, $alcance, true);
 
         Grupo::create([
             'idSala' => $request->idSala ?: null,
@@ -127,7 +97,7 @@ class GrupoController extends Controller
         return response()->json(['men' => 'Grupo registrado con éxito.']);
     }
 
-    public function obtenerGrupoPorId(Request $request)
+    public function obtenerGrupoPorId(Request $request, AlcanceOrganizacional $alcance)
     {
         $grupo = Grupo::with([
             'sala',
@@ -140,19 +110,20 @@ class GrupoController extends Controller
             'bienes.modelo',
         ])->findOrFail($request->id_grupo);
 
-        $this->validarAccesoGrupo($grupo);
+        $this->validarAccesoGrupo($grupo, $this->usuarioAutorizado($alcance), $alcance);
 
         return response()->json(['grupo' => $grupo]);
     }
 
-    public function actualizarGrupo(UpdateGrupoRequest $request, BloqueoIntegridadBienes $bloqueos)
+    public function actualizarGrupo(UpdateGrupoRequest $request, BloqueoIntegridadBienes $bloqueos, AlcanceOrganizacional $alcance)
     {
+        $usuario = $this->usuarioAutorizado($alcance);
         $idGrupo = (int) $request->id;
         $grupoPreliminar = Grupo::query()->where('st_registro', true)->findOrFail($idGrupo);
         $idSalaPreliminar = $grupoPreliminar->idSala === null ? null : (int) $grupoPreliminar->idSala;
         $idSalaDestino = $request->filled('idSala') ? (int) $request->idSala : null;
 
-        DB::transaction(function () use ($idGrupo, $idSalaPreliminar, $idSalaDestino, $request, $bloqueos): void {
+        DB::transaction(function () use ($idGrupo, $idSalaPreliminar, $idSalaDestino, $request, $bloqueos, $alcance, $usuario): void {
             $bloqueos->bloquearSalas(array_filter([$idSalaPreliminar, $idSalaDestino]));
             $grupo = $bloqueos->bloquearGrupos([$idGrupo])->get($idGrupo);
             if (!$grupo || !$grupo->st_registro || $grupo->trashed()
@@ -160,8 +131,8 @@ class GrupoController extends Controller
                 abort(409, 'El grupo cambió durante la edición. Recargue el registro antes de guardar.');
             }
 
-            $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, true);
-            $this->validarAccesoSala($idSalaDestino, true);
+            $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, $usuario, $alcance, true);
+            $this->validarAccesoSala($idSalaDestino, $usuario, $alcance, true);
             if ($idSalaDestino !== $idSalaPreliminar && $grupo->bienes()->withTrashed()->exists()) {
                 abort(422, 'No se puede cambiar la sala mientras el grupo tenga bienes asociados.');
             }
@@ -176,9 +147,10 @@ class GrupoController extends Controller
         return response()->json(['men' => 'Grupo actualizado con éxito.']);
     }
 
-    public function eliminarGrupo(Request $request, BloqueoIntegridadBienes $bloqueos)
+    public function eliminarGrupo(Request $request, BloqueoIntegridadBienes $bloqueos, AlcanceOrganizacional $alcance)
     {
         try {
+            $usuario = $this->usuarioAutorizado($alcance);
             $idGrupo = (int) $request->input('id_grupo');
 
             if ($idGrupo <= 0) {
@@ -187,7 +159,7 @@ class GrupoController extends Controller
 
             $grupoPreliminar = Grupo::query()->findOrFail($idGrupo);
             $idSalaPreliminar = $grupoPreliminar->idSala === null ? null : (int) $grupoPreliminar->idSala;
-            $resultado = DB::transaction(function () use ($request, $idGrupo, $idSalaPreliminar, $bloqueos) {
+            $resultado = DB::transaction(function () use ($request, $idGrupo, $idSalaPreliminar, $bloqueos, $alcance, $usuario) {
                 $bloqueos->bloquearSalas($idSalaPreliminar === null ? [] : [$idSalaPreliminar]);
                 $idsBienesAntes = DB::table('bien_grupo')->where('idGrupo', $idGrupo)->orderBy('idBien')->pluck('idBien')->map(fn ($id) => (int) $id)->all();
                 $bienesBloqueados = $bloqueos->bloquearBienes($idsBienesAntes, false);
@@ -202,7 +174,7 @@ class GrupoController extends Controller
                 }
                 $grupo->load('sala');
 
-                $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, true);
+                $this->validarAccesoSala($grupo->idSala ? (int) $grupo->idSala : null, $usuario, $alcance, true);
 
                 // El mismo botón permite reactivar; los bienes no se reasignan automáticamente.
                 if (!$grupo->st_registro) {

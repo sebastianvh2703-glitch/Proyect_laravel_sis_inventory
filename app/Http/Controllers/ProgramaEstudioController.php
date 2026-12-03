@@ -52,6 +52,12 @@ class ProgramaEstudioController extends Controller
 
     public function guardarProgramaEstudio(StoreProgramaEstudioRequest $request)
     {
+        $usuario = Usuario::with(['rol', 'personal'])->find((int) session('idUsuario', 0));
+        $esAdministradorHabilitado = $usuario
+            && $usuario->cuentaHabilitada()
+            && Permisos::normalizarRol((string) $usuario->rol->nombreRol) === 'ADMINISTRADOR';
+        abort_unless($esAdministradorHabilitado, 403, 'No tienes permisos para crear programas de estudio.');
+
         Programa_Estudio::create([
             'idInstitucion' => $request->idInstitucion,
             'nombre' => trim($request->nombre),

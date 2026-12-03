@@ -28,6 +28,7 @@ $(document).ready(function () {
         scrollY: '30vh',
         scrollCollapse: true,
         scrollX: true,
+        language: { emptyTable: '' },
         order: [[1, 'asc']],
         columns: [
             { data: 'idBien' },
@@ -44,6 +45,7 @@ $(document).ready(function () {
         scrollY: '30vh',
         scrollCollapse: true,
         scrollX: true,
+        language: { emptyTable: '' },
         order: [[0, 'asc']],
         columns: [
             { data: 'nombre', render: valor => escaparHtml(valor || 'Sin nombre') },
@@ -226,8 +228,14 @@ $(document).ready(function () {
             $('#detalleSalaUbicacion').text(sala.ubicacion || 'Sin ubicación');
             $('#detalleSalaObservacion').text(sala.observacion || 'Sin observaciones');
             $('#detalleSalaEstado').text(sala.st_registro ? 'Activo' : 'Inactivo');
-            const bienes = Array.isArray(sala.bienes) ? sala.bienes : [];
-            const grupos = Array.isArray(sala.grupos) ? sala.grupos : [];
+            if (!Array.isArray(sala.bienes) || !Array.isArray(sala.grupos)) {
+                estadoDetalleSala('error', 'No se pudo interpretar la lista de bienes o grupos de la sala.', '#detalleSalaBienesEstado');
+                estadoDetalleSala('error', 'No se pudo interpretar la lista de bienes o grupos de la sala.', '#detalleSalaGruposEstado');
+                modalDetalleSala.show();
+                return;
+            }
+            const bienes = sala.bienes;
+            const grupos = sala.grupos;
             detalleSalas.clear().rows.add(bienes).draw();
             estadoDetalleSala(bienes.length ? 'loaded' : 'empty', bienes.length ? '' : 'No hay bienes activos registrados en esta sala.');
             detalleGruposSala.clear().rows.add(grupos).draw();

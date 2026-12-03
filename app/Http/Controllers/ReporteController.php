@@ -9,7 +9,9 @@ use App\Models\Inventario;
 use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use App\Models\Usuario;
+use App\Services\AlcanceOrganizacional;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -164,14 +166,11 @@ class ReporteController extends Controller
 
         $usuario = $this->usuarioAutorizado();
         $rol = \App\Helpers\Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+        $alcance = app(AlcanceOrganizacional::class);
 
         if ($rol !== 'ADMINISTRADOR') {
-            $alcance = app(\App\Services\AlcanceOrganizacional::class);
             $query->whereHas('sala', function ($sala) use ($alcance, $usuario) {
-                $sala->where(function ($ambito) use ($alcance, $usuario) {
-                    $ambito->whereIn('idProgramaEstudio', $alcance->idsProgramas($usuario) ?: [0])
-                        ->orWhereIn('idDependencia', $alcance->idsDependencias($usuario) ?: [0]);
-                });
+                $alcance->aplicarAmbitoSalas($sala, $usuario);
             });
         }
 
@@ -183,8 +182,48 @@ class ReporteController extends Controller
         }
 
         $inventarios = $query->orderByDesc('idInventario')->get();
+        $this->protegerResponsablesSnapshot($inventarios, $usuario, $alcance);
 
         return response()->json(['listar' => $inventarios]);
+    }
+
+    /**
+     * Keep report JSON, printed reports and spreadsheets aligned with the
+     * Personal scope applied by the inventory endpoints. The stored snapshot
+     * remains untouched; only the response model is redacted for non-admins.
+     */
+    private function protegerResponsablesSnapshot(
+        Collection $inventarios,
+        Usuario $usuario,
+        AlcanceOrganizacional $alcance
+    ): void {
+        if ($alcance->esAdministrador($usuario) || $inventarios->isEmpty()) {
+            return;
+        }
+
+        $campos = [
+            'idCoordinadorArea' => 'nombreCoordinadorArea',
+            'idAsistenteAreaT1' => 'nombreAsistenteAreaT1',
+            'idAsistenteAreaT2' => 'nombreAsistenteAreaT2',
+        ];
+        $idsPersonales = $inventarios->flatMap(fn (Inventario $inventario) => array_map(
+            fn (string $campo) => $inventario->{$campo},
+            array_keys($campos)
+        ))->filter()->unique()->values()->all();
+        $personalesAutorizados = array_fill_keys(
+            $alcance->idsPersonalesEnAmbito($usuario, $idsPersonales),
+            true
+        );
+
+        foreach ($inventarios as $inventario) {
+            foreach ($campos as $campoId => $campoNombre) {
+                $idPersonal = (int) ($inventario->{$campoId} ?? 0);
+                if ($idPersonal <= 0 || !isset($personalesAutorizados[$idPersonal])) {
+                    $inventario->setAttribute($campoId, null);
+                    $inventario->setAttribute($campoNombre, null);
+                }
+            }
+        }
     }
 
     public function exportarExcel(Request $request)

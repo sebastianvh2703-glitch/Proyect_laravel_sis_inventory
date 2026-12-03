@@ -1795,7 +1795,8 @@ class UsuarioProgramasTest extends TestCase
             'programas' => [1],
         ])
             ->get('/modulo/personales')
-            ->assertStatus(403);
+            ->assertOk()
+            ->assertDontSee('Nuevo personal');
 
         $this->withAuthenticatedSession([
             'usuario' => 'asistente',

@@ -16,14 +16,11 @@ class ConteosCatalogo
             return $query;
         }
 
-        $programas = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-        $dependencias = app(AlcanceOrganizacional::class)->idsDependencias($usuario);
+        $alcance = app(AlcanceOrganizacional::class);
 
-        return $query->whereHas('sala', function (Builder $salas) use ($programas, $dependencias): void {
-            $salas->withTrashed()->where(function (Builder $unidad) use ($programas, $dependencias): void {
-                $unidad->whereIn('idProgramaEstudio', $programas ?: [0])
-                    ->orWhereIn('idDependencia', $dependencias ?: [0]);
-            });
+        return $query->whereHas('sala', function (Builder $salas) use ($alcance, $usuario): void {
+            $salas->withTrashed();
+            $alcance->aplicarAmbitoSalas($salas, $usuario);
         });
     }
 

@@ -8,9 +8,11 @@
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h4 class="mb-0">Catálogo de programas</h4>
+            @if (\App\Helpers\Permisos::esAdmin())
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarProgramaEstudio">
                 <i class="bi bi-plus-lg"></i> Nuevo programa
             </button>
+            @endif
         </div>
 
         @include('partials.listado-tarjetas', [
@@ -34,6 +36,7 @@
 @push('scripts')
     <script>
         window.puedeEditar = @json(\App\Helpers\Permisos::puedeEditar());
+        window.puedeCrearPrograma = @json(\App\Helpers\Permisos::esAdmin());
         window.urlListar = "{{ route('programaestudio.lista') }}";
         window.urlAgregar = "{{ route('programaestudio.agregar') }}";
         window.urlObtenerId = "{{ route('obtener.programaestudio') }}";

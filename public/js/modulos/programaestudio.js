@@ -1,11 +1,12 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
+    const puedeCrearPrograma = !!window.puedeCrearPrograma;
     const modalProgramaEstudio = new bootstrap.Modal(document.getElementById('agregarProgramaEstudio'));
     const modalDetallePrograma = bootstrap.Modal.getOrCreateInstance('#detallePrograma');
     const btnNuevoPrograma = document.querySelector('[data-bs-target="#agregarProgramaEstudio"]');
 
     if (btnNuevoPrograma) {
-        btnNuevoPrograma.style.display = puedeEditar ? '' : 'none';
+        btnNuevoPrograma.style.display = puedeCrearPrograma ? '' : 'none';
     }
 
     if (!puedeEditar) {
@@ -178,13 +179,19 @@ $(document).ready(function () {
     }
 
     $('#frmProgramaEstudio').on('submit', function (e) {
+        e.preventDefault();
+        const id = $('#idProgramaEstudio').val();
+
+        if (id ? !puedeEditar : !puedeCrearPrograma) {
+            mostrarNotyf('error', 'No tienes permisos para realizar esta operaciÃ³n.');
+            return;
+        }
+
         if (!puedeEditar) {
             mostrarNotyf('error', 'No tienes permisos para editar este módulo.');
             return;
         }
 
-        e.preventDefault();
-        const id = $('#idProgramaEstudio').val();
         const idInstitucion = $('#idInstitucionProgramaEstudio').val();
         const nombre = $('#nombreProgramaEstudio').val().trim();
         const descripcion = $('#descripcionProgramaEstudio').val().trim();

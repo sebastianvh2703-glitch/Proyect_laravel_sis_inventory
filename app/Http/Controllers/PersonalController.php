@@ -13,10 +13,10 @@ use App\Models\TipoDocumento;
 use App\Models\Usuario;
 use App\Services\ProteccionAdministrador;
 use App\Services\ConsultaIdentidadService;
+use App\Services\AlcanceOrganizacional;
 use App\Services\ReglasDocumentoPersonal;
 use App\Services\ResultadoConsultaIdentidad;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -58,6 +58,12 @@ class PersonalController extends Controller
     {
         $usuario = $request->attributes->get('consultaIdentidad.usuario');
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+        if ($rol !== 'ADMINISTRADOR') {
+            return response()->json([
+                'estado' => 'no_autorizado',
+                'mensaje' => 'No tiene autorización para realizar esta operación.',
+            ], 403);
+        }
         $idUsuario = (int) $usuario->idUsuario;
         $idPersonalEdicion = null;
 
@@ -168,18 +174,16 @@ class PersonalController extends Controller
 
     public function index(ConsultaIdentidadService $consultaIdentidad)
     {
+        $usuario = $this->usuarioAutorizado();
         $tiposDocumento = TipoDocumento::query()
             ->where('st_registro', true)
             ->whereIn('codigo', ['DNI', 'CE', 'PASAPORTE'])
             ->orderBy('idTipoDocumento')
             ->get(['idTipoDocumento', 'codigo', 'nombre']);
 
-        $usuario = Usuario::with('rol')->find((int) session('idUsuario'));
         $rol = Permisos::normalizarRol((string) ($usuario?->rol?->nombreRol ?? ''));
         $esCoordinador = $rol === 'COORDINADOR';
-        $programasConsultaIdentidad = $esCoordinador
-            ? Usuario::queryProgramasPermitidos(true)->get(['idProgramaEstudio', 'nombre'])
-            : collect();
+        $programasConsultaIdentidad = collect();
         $codigosConsultaIdentidad = $tiposDocumento
             ->pluck('codigo')
             ->filter(fn (string $codigo) => $consultaIdentidad->estaHabilitadoPara($codigo))
@@ -187,8 +191,7 @@ class PersonalController extends Controller
         $modosConsultaIdentidad = $codigosConsultaIdentidad
             ->mapWithKeys(fn (string $codigo) => [$codigo => $consultaIdentidad->esSimuladoPara($codigo)])
             ->all();
-        $consultaIdentidadDisponible = $codigosConsultaIdentidad->isNotEmpty()
-            && (!$esCoordinador || $programasConsultaIdentidad->isNotEmpty());
+        $consultaIdentidadDisponible = $rol === 'ADMINISTRADOR' && $codigosConsultaIdentidad->isNotEmpty();
         $puedeCrearPersonal = in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
         $puedeEditarIdentidad = $rol === 'ADMINISTRADOR';
         $puedeSincronizarIdentidad = $puedeEditarIdentidad
@@ -208,114 +211,44 @@ class PersonalController extends Controller
         ));
     }
 
-    private function usuarioAutorizado(): Usuario
+    private function usuarioAutorizado(bool $escritura = false): Usuario
     {
-        $usuario = Usuario::with('rol')->find((int) session('idUsuario'));
+        $usuario = app(AlcanceOrganizacional::class)->usuarioActual();
 
         if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
             abort(403, 'La sesión no es válida.');
         }
 
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-        if (!in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
-            abort(403, 'No tienes permisos para gestionar personal.');
+        $rolesPermitidos = $escritura
+            ? ['ADMINISTRADOR', 'COORDINADOR']
+            : ['ADMINISTRADOR', 'COORDINADOR', 'ASISTENTE', 'CONSULTA'];
+        if (!in_array($rol, $rolesPermitidos, true)) {
+            abort(403, 'No tienes permisos para consultar personal.');
         }
 
         return $usuario;
-    }
-
-    /**
-     * Obtiene todos los programas vinculados a cada Personal, incluyendo
-     * asignaciones inactivas y referencias históricas.
-     */
-    private function programasVinculadosPorPersonal(): Collection
-    {
-        $relaciones = null;
-
-        foreach ([
-            ['programa_estudios', 'idCoordinadorArea'],
-            ['programa_estudios', 'idAsistenteAreaT1'],
-            ['programa_estudios', 'idAsistenteAreaT2'],
-            ['inventarios', 'idCoordinadorArea'],
-            ['inventarios', 'idAsistenteAreaT1'],
-            ['inventarios', 'idAsistenteAreaT2'],
-        ] as [$tabla, $columna]) {
-            $consulta = DB::table($tabla)
-                ->select("{$columna} as idPersonal", 'idProgramaEstudio')
-                ->whereNotNull($columna);
-
-            $relaciones = $relaciones ? $relaciones->unionAll($consulta) : $consulta;
-        }
-
-        $relaciones = $relaciones->unionAll(
-            DB::table('usuarios')
-                ->join('usuario_programaestudios', 'usuarios.idUsuario', '=', 'usuario_programaestudios.idUsuario')
-                ->select('usuarios.idPersonal', 'usuario_programaestudios.idProgramaEstudio')
-                ->whereNotNull('usuarios.idPersonal')
-        );
-
-        return $relaciones->get()
-            ->groupBy('idPersonal')
-            ->map(fn (Collection $filas) => $filas->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->unique()->values()->all());
-    }
-
-    private function asegurarAccesoPersonal(Personal $personal, bool $editar, ?Usuario $usuario = null): void
-    {
-        $usuario = $usuario ?? $this->usuarioAutorizado();
-        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-
-        if ($rol === 'ADMINISTRADOR') {
-            return;
-        }
-
-        if ($editar) {
-            abort(403, 'El Coordinador no puede editar ni cambiar el estado de registros de Personal.');
-        }
-
-        $programasVinculados = $this->programasVinculadosPorPersonal()->get($personal->idPersonal, []);
-        if ($programasVinculados === []) {
-            return;
-        }
-
-        $programasAutorizados = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-        if (array_intersect($programasVinculados, $programasAutorizados) === []) {
-            abort(404);
-        }
-
-        if ($editar && array_diff($programasVinculados, $programasAutorizados) !== []) {
-            abort(403, 'No puedes editar personal compartido con programas que no tienes autorizados.');
-        }
     }
 
     public function listarPersonales(Request $request)
     {
         $usuario = $this->usuarioAutorizado();
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-        $incluirDocumento = $request->boolean('incluir_documento');
+        $esAdministrador = $rol === 'ADMINISTRADOR';
+        $puedeVerDatosSensibles = in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
+        $incluirDocumento = $request->boolean('incluir_documento') && $puedeVerDatosSensibles;
         $consulta = Personal::query()
             ->when($incluirDocumento, fn ($query) => $query->with([
                 'documentoIdentidad:idDocumentoPersonal,idPersonal,idTipoDocumento,numeroDocumento',
                 'documentoIdentidad.tipoDocumento:idTipoDocumento,codigo,nombre',
             ]))
-            ->select(['idPersonal', 'apellido', 'nombre', 'email', 'st_registro'])
+            ->select($puedeVerDatosSensibles
+                ? ['idPersonal', 'apellido', 'nombre', 'email', 'st_registro']
+                : ['idPersonal', 'apellido', 'nombre', 'st_registro'])
             ->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('apellido')
             ->orderBy('nombre');
-
-        $programasPorPersonal = $this->programasVinculadosPorPersonal();
-        $programasAutorizados = $rol === 'ADMINISTRADOR'
-            ? []
-            : Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-        $idsVisibles = null;
-        if ($rol !== 'ADMINISTRADOR') {
-            $idsVisibles = $programasPorPersonal
-                ->filter(fn (array $ids) => $ids === [] || array_intersect($ids, $programasAutorizados) !== [])
-                ->keys()
-                ->merge(Personal::query()->whereNotIn('idPersonal', $programasPorPersonal->keys())->pluck('idPersonal'))
-                ->unique()
-                ->values();
-            $consulta->whereIn('idPersonal', $idsVisibles->isEmpty() ? [0] : $idsVisibles);
-        }
+        app(AlcanceOrganizacional::class)->aplicarAmbitoPersonal($consulta, $usuario);
 
         if ($request->boolean('solo_activos')) {
             $consulta->where('st_registro', true);
@@ -344,13 +277,16 @@ class PersonalController extends Controller
         $personales = $consulta->get();
         $personales = $personales->map(function (Personal $personal) use (
             $rol,
-            $incluirDocumento
+            $incluirDocumento,
+            $puedeVerDatosSensibles,
+            $esAdministrador
         ): array {
             $datos = $personal->only(['idPersonal', 'apellido', 'nombre', 'email', 'st_registro']);
-            $puedeGestionar = $rol === 'ADMINISTRADOR';
-
-            $datos['puede_editar'] = $puedeGestionar;
-            $datos['puede_desactivar'] = $puedeGestionar;
+            if (!$puedeVerDatosSensibles) {
+                unset($datos['email']);
+            }
+            $datos['puede_editar'] = $esAdministrador;
+            $datos['puede_desactivar'] = $esAdministrador;
 
             if ($incluirDocumento) {
                 $documento = $personal->documentoIdentidad;
@@ -382,7 +318,7 @@ class PersonalController extends Controller
 
     public function guardarPersonal(StorePersonalRequest $request)
     {
-        $this->usuarioAutorizado();
+        $this->usuarioAutorizado(true);
         $datos = $request->validated();
         DB::transaction(function () use ($datos): void {
             $personal = Personal::create([
@@ -402,9 +338,17 @@ class PersonalController extends Controller
 
     public function obtenerPersonalPorId(Request $request)
     {
-        $personal = Personal::with('documentoIdentidad.tipoDocumento')
+        $request->validate(['id_personal' => ['required', 'integer', 'min:1']]);
+        $usuario = $this->usuarioAutorizado();
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+        $puedeVerDatosSensibles = in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true);
+        $consulta = Personal::query();
+        app(AlcanceOrganizacional::class)->aplicarAmbitoPersonal($consulta, $usuario);
+        if ($puedeVerDatosSensibles) {
+            $consulta->with('documentoIdentidad.tipoDocumento');
+        }
+        $personal = $consulta
             ->findOrFail($request->id_personal);
-        $this->asegurarAccesoPersonal($personal, false);
 
         $documento = $personal->documentoIdentidad;
 
@@ -412,11 +356,11 @@ class PersonalController extends Controller
             'idPersonal' => $personal->idPersonal,
             'apellido' => $personal->apellido,
             'nombre' => $personal->nombre,
-            'email' => $personal->email,
-            'telefono' => $personal->telefono,
-            'direccion' => $personal->direccion,
+            'email' => $puedeVerDatosSensibles ? $personal->email : null,
+            'telefono' => $puedeVerDatosSensibles ? $personal->telefono : null,
+            'direccion' => $puedeVerDatosSensibles ? $personal->direccion : null,
             'st_registro' => $personal->st_registro,
-            'documento' => $documento ? [
+            'documento' => $puedeVerDatosSensibles && $documento ? [
                 'idTipoDocumento' => $documento->idTipoDocumento,
                 'codigo' => $documento->tipoDocumento?->codigo,
                 'nombre' => $documento->tipoDocumento?->nombre,
@@ -427,13 +371,12 @@ class PersonalController extends Controller
 
     public function actualizarPersonal(UpdatePersonalRequest $request)
     {
-        $usuario = $this->usuarioAutorizado();
+        $usuario = $this->usuarioAutorizado(true);
         if (Permisos::normalizarRol((string) $usuario->rol->nombreRol) !== 'ADMINISTRADOR') {
             abort(403, 'Solo AdministraciÃ³n puede editar registros de Personal.');
         }
 
         $personal = Personal::findOrFail($request->id);
-        $this->asegurarAccesoPersonal($personal, true, $usuario);
         $datos = $request->validated();
         DB::transaction(function () use ($personal, $datos): void {
             $personal->update([
@@ -456,7 +399,7 @@ class PersonalController extends Controller
             'id_personal' => ['required', 'integer'],
         ]);
 
-        $usuario = $this->usuarioAutorizado();
+        $usuario = $this->usuarioAutorizado(true);
         if (Permisos::normalizarRol((string) $usuario->rol->nombreRol) !== 'ADMINISTRADOR') {
             abort(403, 'Solo AdministraciÃ³n puede cambiar el estado de registros de Personal.');
         }
@@ -465,7 +408,6 @@ class PersonalController extends Controller
             $proteccionAdministrador = app(ProteccionAdministrador::class);
             $administradoresFuncionales = $proteccionAdministrador->bloquearYObtenerAdministradoresFuncionales();
             $personal = Personal::query()->lockForUpdate()->findOrFail($request->id_personal);
-            $this->asegurarAccesoPersonal($personal, true, $usuario);
             $nuevoEstado = !$personal->st_registro;
 
             if (!$nuevoEstado) {

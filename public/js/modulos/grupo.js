@@ -28,6 +28,7 @@ $(document).ready(function () {
         scrollY: '30vh',
         scrollCollapse: true,
         scrollX: true,
+        language: { emptyTable: '' },
         order: [[1, 'asc']],
         columns: [
             { data: 'idBien' },
@@ -158,7 +159,12 @@ $(document).ready(function () {
         $.get(window.urlObtenerId, { id_grupo: id }).done(function (response) {
             if (solicitud !== solicitudDetalleGrupo) return;
             const grupo = response.grupo || {};
-            const bienes = Array.isArray(grupo.bienes) ? grupo.bienes : [];
+            if (!Array.isArray(grupo.bienes)) {
+                estadoDetalleGrupo('error', 'No se pudo interpretar la lista de bienes del grupo.');
+                modalDetalleGrupo.show();
+                return;
+            }
+            const bienes = grupo.bienes;
 
             $('#detalleGrupoSala').text(grupo.sala?.nombre || 'No asignada');
             $('#detalleGrupoNombre').text(grupo.nombre || 'Sin nombre');

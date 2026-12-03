@@ -71,12 +71,7 @@ class SalaController extends Controller
         $idPrograma = $filtros['id_programa_estudio'] ?? $filtros['idProgramaEstudio'] ?? null;
 
         if (!$this->esAdministrador($usuario)) {
-            $idsPermitidos = $alcance->idsProgramas($usuario);
-            $idsDependencias = $alcance->idsDependencias($usuario);
-            $query->where(function ($q) use ($idsPermitidos, $idsDependencias) {
-                $q->whereIn('idProgramaEstudio', $idsPermitidos ?: [0])
-                    ->orWhereIn('idDependencia', $idsDependencias ?: [0]);
-            });
+            $alcance->aplicarAmbitoSalas($query, $usuario);
         }
 
         if ($idPrograma !== null && $idPrograma !== '') {

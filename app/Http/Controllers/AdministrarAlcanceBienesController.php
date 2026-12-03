@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Dependencia;
+use App\Models\Programa_Estudio;
 use App\Models\Usuario;
 use App\Services\AlcanceOrganizacional;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdministrarAlcanceBienesController extends Controller
 {
@@ -31,6 +34,7 @@ class AdministrarAlcanceBienesController extends Controller
                 'nickname' => $usuario->nickname,
                 'rol' => $usuario->rol?->nombreRol,
                 'personal' => trim(($usuario->personal?->nombre ?? '') . ' ' . ($usuario->personal?->apellido ?? '')),
+                'cuentaHabilitada' => $usuario->cuentaHabilitada(),
             ]);
         return response()->json(['listar' => $usuarios]);
     }
@@ -44,11 +48,55 @@ class AdministrarAlcanceBienesController extends Controller
     public function obtener(Request $request, AlcanceOrganizacional $alcance)
     {
         abort_unless($alcance->esAdministrador($alcance->usuarioActual()), 403);
-        $usuario = Usuario::query()->findOrFail((int) $request->input('idUsuario'));
+        $usuario = Usuario::with(['rol', 'personal'])->findOrFail((int) $request->input('idUsuario'));
+        $dependenciasActivas = DB::table('usuario_dependencias as ud')
+            ->join('dependencias as d', 'd.idDependencia', '=', 'ud.idDependencia')
+            ->where('ud.idUsuario', $usuario->idUsuario)
+            ->where('ud.acceso', true)
+            ->where('d.st_registro', true)
+            ->whereNull('d.deleted_at')
+            ->pluck('ud.idDependencia')
+            ->map(fn ($id) => (int) $id)->all();
+        $dependenciasHistoricas = DB::table('usuario_dependencias as ud')
+            ->join('dependencias as d', 'd.idDependencia', '=', 'ud.idDependencia')
+            ->where('ud.idUsuario', $usuario->idUsuario)
+            ->where(function ($query) {
+                $query->where('d.st_registro', false)->orWhereNotNull('d.deleted_at');
+            })
+            ->orderBy('d.nombre')
+            ->get(['d.idDependencia', 'd.nombre', 'd.st_registro', 'd.deleted_at'])
+            ->map(fn ($dependencia) => [
+                'idDependencia' => (int) $dependencia->idDependencia,
+                'nombre' => $dependencia->nombre,
+                'estado' => $dependencia->deleted_at !== null ? 'Eliminada lógicamente' : 'Inactiva',
+            ])->values();
+        $idsProgramas = $alcance->idsProgramas($usuario);
+        $idsProgramasAsignados = DB::table('usuario_programaestudios')
+            ->where('idUsuario', $usuario->idUsuario)
+            ->where('acceso', true)
+            ->pluck('idProgramaEstudio')
+            ->map(fn ($id) => (int) $id)->all();
+        $programasDetalle = Programa_Estudio::withTrashed()
+            ->whereIn('idProgramaEstudio', $idsProgramasAsignados ?: [0])
+            ->orderBy('nombre')
+            ->get(['idProgramaEstudio', 'nombre', 'st_registro', 'deleted_at'])
+            ->map(fn ($programa) => [
+                'idProgramaEstudio' => (int) $programa->idProgramaEstudio,
+                'nombre' => $programa->nombre,
+                'estado' => $programa->deleted_at !== null ? 'Eliminado lógicamente' : ($programa->st_registro ? 'Activo' : 'Inactivo'),
+            ])->values();
+
         return response()->json([
-            'dependencias' => $alcance->idsDependencias($usuario),
+            // Solo representa autorizaciones operativas vigentes y visibles.
+            // Las relaciones históricas no se presentan como accesos activos.
+            'dependencias' => $dependenciasActivas,
             'acciones' => DB::table('usuario_permisos_bienes')->where('idUsuario', $usuario->idUsuario)->where('permitido', true)->pluck('accion')->all(),
-            'programas' => $alcance->idsProgramas($usuario),
+            'programas' => $idsProgramas,
+            'programasAsignados' => $idsProgramasAsignados,
+            'programasDetalle' => $programasDetalle,
+            'dependenciasHistoricas' => $dependenciasHistoricas,
+            'cuentaHabilitada' => $usuario->cuentaHabilitada(),
+            'rol' => $usuario->rol?->nombreRol,
         ]);
     }
 
@@ -58,22 +106,80 @@ class AdministrarAlcanceBienesController extends Controller
         $datos = $request->validate([
             'idUsuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],
             'dependencias' => ['nullable', 'array'],
-            'dependencias.*' => ['integer', 'distinct', 'exists:dependencias,idDependencia'],
+            'dependencias.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('dependencias', 'idDependencia')
+                    ->where('st_registro', true)
+                    ->whereNull('deleted_at'),
+            ],
             'acciones' => ['nullable', 'array'],
             'acciones.*' => ['string', 'distinct', 'in:' . implode(',', self::ACCIONES)],
         ]);
-        $usuario = Usuario::query()->findOrFail((int) $datos['idUsuario']);
-        $idsDependencias = array_map('intval', $datos['dependencias'] ?? []);
+        $idUsuario = (int) $datos['idUsuario'];
+        $idsDependencias = array_values(array_unique(array_map('intval', $datos['dependencias'] ?? [])));
         $acciones = array_values(array_unique($datos['acciones'] ?? []));
         $actor = (int) session('idUsuario');
+        $terminal = $request->ip();
 
-        DB::transaction(function () use ($usuario, $idsDependencias, $acciones, $actor) {
-            $existentes = DB::table('usuario_dependencias')->where('idUsuario', $usuario->idUsuario)->pluck('idDependencia')->map(fn ($id) => (int) $id)->all();
-            foreach (array_unique(array_merge($existentes, $idsDependencias)) as $idDependencia) {
-                DB::table('usuario_dependencias')->updateOrInsert(
-                    ['idUsuario' => $usuario->idUsuario, 'idDependencia' => $idDependencia],
-                    ['acceso' => in_array($idDependencia, $idsDependencias, true), 'idUsuarioCrea' => $actor, 'fechaCrea' => now()]
-                );
+        DB::transaction(function () use ($idUsuario, $idsDependencias, $acciones, $actor, $terminal) {
+            $usuario = Usuario::query()->lockForUpdate()->findOrFail($idUsuario);
+
+            // Revalidar dentro de la transacción para que una dependencia
+            // desactivada entre la validación HTTP y el guardado no reciba acceso.
+            $idsSeleccionadosActivos = Dependencia::query()
+                ->whereIn('idDependencia', $idsDependencias ?: [0])
+                ->where('st_registro', true)
+                ->pluck('idDependencia')
+                ->map(fn ($id) => (int) $id)->all();
+            if (count($idsSeleccionadosActivos) !== count($idsDependencias)) {
+                throw ValidationException::withMessages([
+                    'dependencias' => 'Solo se pueden autorizar dependencias activas.',
+                ]);
+            }
+
+            $relaciones = DB::table('usuario_dependencias')
+                ->where('idUsuario', $usuario->idUsuario)
+                ->orderBy('idDependencia')
+                ->lockForUpdate()
+                ->get(['idDependencia', 'acceso']);
+            $idsExistentes = $relaciones->map(fn ($relacion) => (int) $relacion->idDependencia)->all();
+            $dependenciasRelacionadas = Dependencia::withTrashed()
+                ->whereIn('idDependencia', array_values(array_unique(array_merge($idsExistentes, $idsDependencias))) ?: [0])
+                ->orderBy('idDependencia')
+                ->lockForUpdate()
+                ->get(['idDependencia', 'st_registro', 'deleted_at'])
+                ->keyBy(fn ($dependencia) => (int) $dependencia->idDependencia);
+
+            foreach ($relaciones as $relacion) {
+                $idDependencia = (int) $relacion->idDependencia;
+                $dependencia = $dependenciasRelacionadas->get($idDependencia);
+                $esActiva = $dependencia && $dependencia->st_registro && !$dependencia->trashed();
+                $accesoNuevo = $esActiva && in_array($idDependencia, $idsDependencias, true);
+
+                // Las relaciones históricas se conservan. Una dependencia
+                // inactiva/eliminada queda explícitamente sin acceso operativo.
+                if ((bool) $relacion->acceso !== $accesoNuevo) {
+                    DB::table('usuario_dependencias')
+                        ->where('idUsuario', $usuario->idUsuario)
+                        ->where('idDependencia', $idDependencia)
+                        ->update(['acceso' => $accesoNuevo]);
+                }
+            }
+
+            foreach ($idsDependencias as $idDependencia) {
+                if (in_array($idDependencia, $idsExistentes, true)) {
+                    continue;
+                }
+
+                DB::table('usuario_dependencias')->insert([
+                    'idUsuario' => $usuario->idUsuario,
+                    'idDependencia' => $idDependencia,
+                    'acceso' => true,
+                    'idUsuarioCrea' => $actor,
+                    'fechaCrea' => now(),
+                    'pcTerminalCrea' => $terminal,
+                ]);
             }
 
             foreach (self::ACCIONES as $accion) {

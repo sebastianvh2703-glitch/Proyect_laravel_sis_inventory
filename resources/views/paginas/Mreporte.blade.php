@@ -56,7 +56,12 @@
             </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="table-responsive" id="reporteTablaShell" aria-busy="true">
+            <div id="reporteTablaEstado" class="inventra-table-state" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span data-reporte-table-message>Cargando inventarios…</span>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-reporte-table-retry hidden><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Reintentar</button>
+            </div>
             <table id="dtReporteInventario" class="table table-striped table-hover align-middle">
                 <thead>
                     <tr>

@@ -7,21 +7,16 @@ use App\Models\Inventario;
 use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use App\Models\Usuario;
-use App\Helpers\Permisos;
+use App\Services\AlcanceOrganizacional;
 use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index()
+    public function index(AlcanceOrganizacional $alcance)
     {
-        $usuario = Usuario::with('rol')->find((int) session('idUsuario'));
+        $usuario = $alcance->usuarioActual();
 
-        if (!$usuario || !$usuario->st_registro || !$usuario->rol || !$usuario->rol->st_registro) {
-            abort(403, 'La sesión no es válida.');
-        }
-
-        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-        $esAdministrador = $rol === 'ADMINISTRADOR';
+        $esAdministrador = $alcance->esAdministrador($usuario);
         $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
 
         $programas = Programa_Estudio::query();
@@ -32,11 +27,13 @@ class HomeController extends Controller
         if (!$esAdministrador) {
             $idsProgramas = $idsProgramas ?: [0];
             $programas->whereIn('idProgramaEstudio', $idsProgramas);
-            $salas->whereIn('idProgramaEstudio', $idsProgramas);
-            $bienes->whereHas('sala', function ($query) use ($idsProgramas) {
-                $query->whereIn('idProgramaEstudio', $idsProgramas);
+            $alcance->aplicarAmbitoSalas($salas, $usuario);
+            $bienes->whereHas('sala', function ($query) use ($alcance, $usuario) {
+                $alcance->aplicarAmbitoSalas($query, $usuario);
             });
-            $inventarios->whereIn('idProgramaEstudio', $idsProgramas);
+            $inventarios->whereHas('sala', function ($query) use ($alcance, $usuario) {
+                $alcance->aplicarAmbitoSalas($query, $usuario);
+            });
         }
 
         $totales = [

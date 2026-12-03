@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Permisos;
 use App\Http\Requests\Institucion\StoreInstitucionRequest;
 use App\Http\Requests\Institucion\UpdateInstitucionRequest;
 use App\Models\Institucion;
+use App\Models\Usuario;
 use Illuminate\Http\Request;
 
 class InstitucionController extends Controller
@@ -17,6 +19,8 @@ class InstitucionController extends Controller
 
     public function guardarInstitucion(StoreInstitucionRequest $request)
     {
+        $this->asegurarAdministrador();
+
         Institucion::create([
             'ruc' => trim($request->ruc),
             'nombre' => trim($request->nombre),
@@ -42,6 +46,8 @@ class InstitucionController extends Controller
 
     public function actualizarInstitucion(UpdateInstitucionRequest $request)
     {
+        $this->asegurarAdministrador();
+
         $institucion = Institucion::findOrFail($request->id);
         $institucion->update([
             'ruc' => trim($request->ruc),
@@ -61,9 +67,21 @@ class InstitucionController extends Controller
 
     public function eliminarInstitucion(Request $request)
     {
+        $this->asegurarAdministrador();
+
         $institucion = Institucion::findOrFail($request->id_institucion);
         $institucion->update(['st_registro' => false]);
 
         return response()->json(['men' => 'Institución desactivada con éxito.']);
+    }
+
+    private function asegurarAdministrador(): void
+    {
+        $usuario = Usuario::with(['rol', 'personal'])->find((int) session('idUsuario', 0));
+        $esAdministradorHabilitado = $usuario
+            && $usuario->cuentaHabilitada()
+            && Permisos::normalizarRol((string) $usuario->rol->nombreRol) === 'ADMINISTRADOR';
+
+        abort_unless($esAdministradorHabilitado, 403, 'No tienes permisos para modificar instituciones.');
     }
 }

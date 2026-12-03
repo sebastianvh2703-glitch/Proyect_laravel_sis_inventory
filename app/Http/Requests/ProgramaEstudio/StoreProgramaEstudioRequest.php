@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\ProgramaEstudio;
 
+use App\Helpers\Permisos;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -11,7 +12,7 @@ class StoreProgramaEstudioRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        return Permisos::esAdmin();
     }
 
     public function rules(): array

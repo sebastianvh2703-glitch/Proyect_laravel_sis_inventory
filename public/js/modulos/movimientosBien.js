@@ -90,20 +90,31 @@ function renderUbicacionMovimiento(filas, tipo) {
     }, 'ubicaciones');
 }
 
-function renderGruposMovimiento(filas, tipo) {
-    return renderResumenMovimiento(filas, tipo, detalle => {
-        if (!detalle.grupos_snapshot_completo) {
-            return { texto: 'Snapshot histórico no disponible' };
-        }
-        const snapshots = Array.isArray(detalle.grupos_snapshot) ? detalle.grupos_snapshot : [];
-        const origen = snapshots.filter(grupo => grupo.lado === 'origen').map(grupo => grupo.nombreGrupo).filter(Boolean);
-        const destino = snapshots.filter(grupo => grupo.lado === 'destino').map(grupo => grupo.nombreGrupo).filter(Boolean);
-        const textoOrigen = origen.length ? origen.join(', ') : 'Sin grupo asociado';
-        const textoDestino = destino.length ? destino.join(', ') : 'Sin grupo asociado';
-        return { texto: `${textoOrigen} → ${textoDestino}` };
-    }, 'cambios');
+function ladosSnapshotGrupos(detalle) {
+    if (Array.isArray(detalle?.grupos_snapshot_lados_visibles)) {
+        return detalle.grupos_snapshot_lados_visibles.filter(lado => lado === 'origen' || lado === 'destino');
+    }
+    return detalle?.grupos_snapshot_completo ? ['origen', 'destino'] : [];
 }
 
+function textoGruposSnapshot(detalle, lado, ladosVisibles) {
+    if (!ladosVisibles.includes(lado)) return 'No disponible en este \u00e1mbito';
+    const nombres = (Array.isArray(detalle?.grupos_snapshot) ? detalle.grupos_snapshot : [])
+        .filter(grupo => grupo.lado === lado)
+        .map(grupo => grupo.nombreGrupo)
+        .filter(Boolean);
+    return nombres.length ? nombres.join(', ') : 'Sin grupo asociado';
+}
+
+function renderGruposMovimiento(filas, tipo) {
+    return renderResumenMovimiento(filas, tipo, detalle => {
+        const lados = ladosSnapshotGrupos(detalle);
+        if (!lados.length) return { texto: 'Snapshot hist\u00f3rico no disponible' };
+        return {
+            texto: `${textoGruposSnapshot(detalle, 'origen', lados)} \u2192 ${textoGruposSnapshot(detalle, 'destino', lados)}`,
+        };
+    }, 'cambios');
+}
 function renderResponsablesMovimiento(filas, tipo) {
     return renderResumenMovimiento(filas, tipo, detalle => {
         const anterior = detalle.nombrePersonalAnterior || 'Sin responsable registrado';
@@ -149,14 +160,10 @@ function activarTooltipsCabeceraMovimientos(selector) {
 }
 
 function gruposDetalleMovimiento(detalle, lado) {
-    if (!detalle.grupos_snapshot_completo) return 'Snapshot histórico no disponible';
-    const nombres = (Array.isArray(detalle.grupos_snapshot) ? detalle.grupos_snapshot : [])
-        .filter(grupo => grupo.lado === lado)
-        .map(grupo => grupo.nombreGrupo)
-        .filter(Boolean);
-    return nombres.length ? nombres.join(', ') : 'Sin grupo asociado';
+    const lados = ladosSnapshotGrupos(detalle);
+    if (!lados.length) return 'Snapshot hist\u00f3rico no disponible';
+    return textoGruposSnapshot(detalle, lado, lados);
 }
-
 function renderDetalleMovimiento(movimiento) {
     const detalles = Array.isArray(movimiento?.detalles) ? movimiento.detalles : [];
     const bienes = detalles.length ? detalles.map(detalle => `
@@ -217,29 +224,29 @@ function renderDetallePrestamo(prestamo) {
 
 function columnasHistorialMovimiento(escapar) {
     return [
-        { data: 'idMovimientoBien', width: '4%', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'movimiento') : '' },
-        { data: 'idMovimientoBien', width: '5%', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
-        { data: 'fechaMovimiento', width: '11%', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'tipo', width: '10%', className: 'text-center movimiento-col-tipo', orderable: true, searchable: true, render: renderTipoMovimiento },
-        { data: 'detalles', width: '14%', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
-        { data: 'detalles', width: '13%', className: 'movimiento-col-ubicacion', orderable: true, searchable: true, render: renderUbicacionMovimiento },
-        { data: 'detalles', width: '12%', className: 'movimiento-col-grupos', orderable: true, searchable: true, render: renderGruposMovimiento },
-        { data: 'detalles', width: '12%', className: 'movimiento-col-responsable', orderable: true, searchable: true, render: renderResponsablesMovimiento },
-        { data: 'nombreUsuario', width: '10%', className: 'movimiento-col-usuario', orderable: true, searchable: true, render: (v, type) => renderTextoMovimiento(v || 'Usuario no disponible', type) },
-        { data: 'referenciaDocumental', width: '9%', className: 'movimiento-col-referencia', orderable: true, searchable: true, render: renderReferenciaMovimiento }
+        { data: 'idMovimientoBien', width: '50px', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'movimiento') : '' },
+        { data: 'idMovimientoBien', width: '60px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
+        { data: 'fechaMovimiento', width: '120px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
+        { data: 'tipo', width: '80px', className: 'text-center movimiento-col-tipo', orderable: true, searchable: true, render: renderTipoMovimiento },
+        { data: 'detalles', width: '124px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
+        { data: 'detalles', width: '116px', className: 'movimiento-col-ubicacion', orderable: true, searchable: true, render: renderUbicacionMovimiento },
+        { data: 'detalles', width: '96px', className: 'movimiento-col-grupos', orderable: true, searchable: true, render: renderGruposMovimiento },
+        { data: 'detalles', width: '136px', className: 'movimiento-col-responsable', orderable: true, searchable: true, render: renderResponsablesMovimiento },
+        { data: 'nombreUsuario', width: '156px', className: 'movimiento-col-usuario', orderable: true, searchable: true, render: (v, type) => renderTextoMovimiento(v || 'Usuario no disponible', type) },
+        { data: 'referenciaDocumental', width: '126px', className: 'movimiento-col-referencia', orderable: true, searchable: true, render: renderReferenciaMovimiento }
     ];
 }
 
 function columnasPrestamosMovimiento(escapar, editar) {
     return [
-        { data: 'idPrestamoBien', width: '4%', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'prestamo') : '' },
-        { data: 'idPrestamoBien', width: '6%', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
-        { data: null, width: '15%', className: 'movimiento-col-destinatario', orderable: true, searchable: true, render: (_v, type, p) => renderTextoMovimiento(destinatarioPrestamo(p), type) },
-        { data: 'detalles', width: '22%', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
-        { data: 'fechaPrestamo', width: '12%', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'fechaPrevistaRetorno', width: '19%', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'estado', width: '11%', className: 'text-center movimiento-col-estado', orderable: true, searchable: true, render: renderEstadoPrestamo },
-        { data: 'idPrestamoBien', width: '11%', className: 'text-center movimiento-col-acciones', orderable: false, searchable: false, render: (id, type, p) => {
+        { data: 'idPrestamoBien', width: '52px', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'prestamo') : '' },
+        { data: 'idPrestamoBien', width: '60px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
+        { data: null, width: '142px', className: 'movimiento-col-destinatario', orderable: true, searchable: true, render: (_v, type, p) => renderTextoMovimiento(destinatarioPrestamo(p), type) },
+        { data: 'detalles', width: '112px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
+        { data: 'fechaPrestamo', width: '120px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
+        { data: 'fechaPrevistaRetorno', width: '173px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
+        { data: 'estado', width: '96px', className: 'text-center movimiento-col-estado', orderable: true, searchable: true, render: renderEstadoPrestamo },
+        { data: 'idPrestamoBien', width: '141px', className: 'text-center movimiento-col-acciones', orderable: false, searchable: false, render: (id, type, p) => {
             if (type !== 'display' || !editar || p.estado !== 'VIGENTE') return '';
             const detalle = (p.detalles || []).find(d => !d.devolucion);
             if (!detalle) return '';
@@ -711,7 +718,7 @@ $(function () {
         order: [[2, 'desc']],
         scrollX: true,
         autoWidth: false,
-        language: { emptyTable: 'No hay movimientos registrados.', zeroRecords: 'No se encontraron movimientos.', search: 'Buscar:', searchPlaceholder: 'Buscar en el historial' },
+        language: { emptyTable: '', zeroRecords: 'No se encontraron movimientos.', search: 'Buscar:', searchPlaceholder: 'Buscar en el historial' },
         initComplete: function () { this.api().table().container().querySelector('.dt-search input')?.setAttribute('aria-label', 'Buscar en el historial de movimientos'); },
         ordering: true,
         columns: columnasHistorialMovimiento(escapar)
@@ -720,11 +727,24 @@ $(function () {
         order: [[1, 'desc']],
         scrollX: true,
         autoWidth: false,
-        language: { emptyTable: 'No hay préstamos registrados.', zeroRecords: 'No se encontraron préstamos.', search: 'Buscar:', searchPlaceholder: 'Buscar préstamos' },
+        language: { emptyTable: '', zeroRecords: 'No se encontraron préstamos.', search: 'Buscar:', searchPlaceholder: 'Buscar préstamos' },
         initComplete: function () { this.api().table().container().querySelector('.dt-search input')?.setAttribute('aria-label', 'Buscar en los préstamos'); },
         ordering: true,
         columns: columnasPrestamosMovimiento(escapar, editar)
     });
+
+    function actualizarEstadoTablaMovimiento(tipo, estado, mensaje = '') {
+        const $estado = tipo === 'movimientos' ? $('#estadoCargaMovimientos') : $('#estadoCargaPrestamos');
+        const $panel = tipo === 'movimientos' ? $('#panelMovimientosHistorial') : $('#panelPrestamosHistorial');
+        if (!$estado.length) return;
+        const mostrar = ['loading', 'empty', 'error'].includes(estado);
+        $estado.prop('hidden', !mostrar).removeClass('is-loading is-loaded is-empty is-error').addClass(`is-${estado}`);
+        $estado.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+        $panel.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+        $estado.find('.spinner-border').prop('hidden', estado !== 'loading');
+        $estado.find('[data-table-state-message]').text(mensaje);
+        $estado.find(`[data-table-state-retry="${tipo}"]`).prop('hidden', estado !== 'error');
+    }
 
     activarTooltipsCabeceraMovimientos('#dtMovimientosBien');
     activarTooltipsCabeceraMovimientos('#dtPrestamosBien');
@@ -900,10 +920,8 @@ $(function () {
             cargasCategoriaAlertas.delete(categoria);
         });
         $('#cargarMasMovimientos, #cargarMasPrestamos').prop('hidden', true).prop('disabled', false);
-        $('#panelMovimientosHistorial').attr('aria-busy', 'true');
-        $('#estadoCargaMovimientos').text('Cargando movimientos...').removeClass('text-danger').addClass('text-muted');
-        $('#panelPrestamosHistorial').attr('aria-busy', 'true');
-        $('#estadoCargaPrestamos').text('Cargando préstamos...').removeClass('text-danger').addClass('text-muted');
+        actualizarEstadoTablaMovimiento('movimientos', 'loading', bienes.rows().count() ? 'Actualizando movimientos…' : 'Cargando movimientos…');
+        actualizarEstadoTablaMovimiento('prestamos', 'loading', prestamos.rows().count() ? 'Actualizando préstamos…' : 'Cargando préstamos…');
         $('#panelAlertasBienes').attr('aria-busy', 'true');
         mostrarContadoresAlertas('cargando');
         $('#detalleAlertasBienes').empty();
@@ -918,29 +936,29 @@ $(function () {
         };
         const solicitudMovimientosAjax = $.get(window.movimientosUrls.listar, filtrosMovimientosAplicados).done(r => {
             if (solicitudMovimientos !== solicitudesListado.movimientos) return;
-            bienes.clear().rows.add(r.listar || []).draw();
+            const filas = Array.isArray(r.listar) ? r.listar : [];
+            bienes.settings()[0].oLanguage.sZeroRecords = filas.length ? 'No se encontraron movimientos.' : '';
+            bienes.clear().rows.add(filas).draw();
             cursorMovimientos = r.paginacion?.hayMas ? r.paginacion.siguiente : null;
             $('#cargarMasMovimientos').prop('hidden', !cursorMovimientos);
-            $('#panelMovimientosHistorial').attr('aria-busy', 'false');
-            $('#estadoCargaMovimientos').text(cursorMovimientos ? 'Se muestran los primeros resultados; hay más movimientos.' : 'Historial actualizado.');
+            actualizarEstadoTablaMovimiento('movimientos', bienes.rows().count() ? 'loaded' : 'empty', bienes.rows().count() ? '' : 'No hay movimientos disponibles para estos filtros.');
         }).fail(() => {
             if (solicitudMovimientos === solicitudesListado.movimientos) {
-                $('#panelMovimientosHistorial').attr('aria-busy', 'false');
-                $('#estadoCargaMovimientos').text(bienes.rows().count() ? 'No se pudo actualizar; se conservan los resultados anteriores.' : 'No se pudo cargar el historial.').removeClass('text-muted').addClass('text-danger');
+                actualizarEstadoTablaMovimiento('movimientos', 'error', bienes.rows().count() ? 'No se pudieron actualizar los movimientos. Se conservan los resultados anteriores.' : 'No se pudo cargar el historial de movimientos.');
                 notificarSeguro('error', 'No se pudo cargar el historial de movimientos.');
             }
         });
         const solicitudPrestamosAjax = $.get(window.movimientosUrls.prestamos).done(r => {
             if (solicitudPrestamos !== solicitudesListado.prestamos) return;
-            prestamos.clear().rows.add(r.listar || []).draw();
+            const filas = Array.isArray(r.listar) ? r.listar : [];
+            prestamos.settings()[0].oLanguage.sZeroRecords = filas.length ? 'No se encontraron préstamos.' : '';
+            prestamos.clear().rows.add(filas).draw();
             cursorPrestamos = r.paginacion?.hayMas ? r.paginacion.siguiente : null;
             $('#cargarMasPrestamos').prop('hidden', !cursorPrestamos);
-            $('#panelPrestamosHistorial').attr('aria-busy', 'false');
-            $('#estadoCargaPrestamos').text(cursorPrestamos ? 'Se muestran los primeros préstamos; hay más resultados.' : 'Historial de préstamos actualizado.');
+            actualizarEstadoTablaMovimiento('prestamos', prestamos.rows().count() ? 'loaded' : 'empty', prestamos.rows().count() ? '' : 'No hay préstamos disponibles.');
         }).fail(() => {
             if (solicitudPrestamos === solicitudesListado.prestamos) {
-                $('#panelPrestamosHistorial').attr('aria-busy', 'false');
-                $('#estadoCargaPrestamos').text(prestamos.rows().count() ? 'No se pudo actualizar; se conservan los resultados anteriores.' : 'No se pudo cargar el historial de préstamos.').removeClass('text-muted').addClass('text-danger');
+                actualizarEstadoTablaMovimiento('prestamos', 'error', prestamos.rows().count() ? 'No se pudieron actualizar los préstamos. Se conservan los resultados anteriores.' : 'No se pudo cargar el historial de préstamos.');
                 notificarSeguro('error', 'No se pudo cargar el historial de préstamos.');
             }
         });
@@ -965,6 +983,8 @@ $(function () {
         });
         return { movimientos: solicitudMovimientosAjax, prestamos: solicitudPrestamosAjax, alertas: solicitudAlertasAjax };
     }
+
+    $('[data-table-state-retry="movimientos"], [data-table-state-retry="prestamos"]').on('click', listar);
 
     function rutaAlerta(categoria, id) {
         const url = new URL(window.movimientosUrls.index, window.location.origin);
@@ -1053,6 +1073,7 @@ $(function () {
         cargandoMasMovimientos = true;
         const cursor = cursorMovimientos;
         const solicitud = ++solicitudesListado.movimientos;
+        actualizarEstadoTablaMovimiento('movimientos', 'loading', 'Cargando más movimientos…');
         $('#cargarMasMovimientos').prop('disabled', true).attr('aria-busy', 'true').html('<i class="fa-solid fa-spinner fa-spin me-1" aria-hidden="true"></i>Cargando movimientos…');
         $.get(window.movimientosUrls.listar, {
             ...filtrosMovimientosAplicados,
@@ -1063,11 +1084,11 @@ $(function () {
             bienes.rows.add(r.listar || []).draw(false);
             cursorMovimientos = r.paginacion?.hayMas ? r.paginacion.siguiente : null;
             $('#cargarMasMovimientos').prop('hidden', !cursorMovimientos).html('<i class="fa-solid fa-chevron-down me-1" aria-hidden="true"></i>Cargar más movimientos');
-            $('#estadoCargaMovimientos').text(cursorMovimientos ? 'Se agregaron más movimientos; hay resultados siguientes.' : 'Se cargó todo el historial disponible para estos filtros.');
+            actualizarEstadoTablaMovimiento('movimientos', 'loaded');
         }).fail(() => {
             if (solicitud === solicitudesListado.movimientos) {
                 $('#cargarMasMovimientos').prop('disabled', false).removeAttr('aria-busy').html('<i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Reintentar carga de movimientos');
-                $('#estadoCargaMovimientos').text('No se pudieron cargar más movimientos; los resultados anteriores se conservan.').removeClass('text-muted').addClass('text-danger');
+                actualizarEstadoTablaMovimiento('movimientos', 'error', 'No se pudieron cargar más movimientos. Se conservan los resultados anteriores.');
             }
         }).always(() => {
             if (solicitud === solicitudesListado.movimientos) cargandoMasMovimientos = false;
@@ -1079,17 +1100,18 @@ $(function () {
         cargandoMasPrestamos = true;
         const cursor = cursorPrestamos;
         const solicitud = ++solicitudesListado.prestamos;
+        actualizarEstadoTablaMovimiento('prestamos', 'loading', 'Cargando más préstamos…');
         $('#cargarMasPrestamos').prop('disabled', true).attr('aria-busy', 'true').html('<i class="fa-solid fa-spinner fa-spin me-1" aria-hidden="true"></i>Cargando préstamos…');
         $.get(window.movimientosUrls.prestamos, { cursorFecha: cursor.fecha, cursorId: cursor.id }).done(r => {
             if (solicitud !== solicitudesListado.prestamos) return;
             prestamos.rows.add(r.listar || []).draw(false);
             cursorPrestamos = r.paginacion?.hayMas ? r.paginacion.siguiente : null;
             $('#cargarMasPrestamos').prop('hidden', !cursorPrestamos).html('<i class="fa-solid fa-chevron-down me-1" aria-hidden="true"></i>Cargar más préstamos');
-            $('#estadoCargaPrestamos').text(cursorPrestamos ? 'Se agregaron más préstamos; hay resultados siguientes.' : 'Se cargó todo el historial de préstamos.');
+            actualizarEstadoTablaMovimiento('prestamos', 'loaded');
         }).fail(() => {
             if (solicitud === solicitudesListado.prestamos) {
                 $('#cargarMasPrestamos').prop('disabled', false).removeAttr('aria-busy').html('<i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Reintentar carga de préstamos');
-                $('#estadoCargaPrestamos').text('No se pudieron cargar más préstamos; los resultados anteriores se conservan.').removeClass('text-muted').addClass('text-danger');
+                actualizarEstadoTablaMovimiento('prestamos', 'error', 'No se pudieron cargar más préstamos. Se conservan los resultados anteriores.');
             }
         }).always(() => {
             if (solicitud === solicitudesListado.prestamos) cargandoMasPrestamos = false;

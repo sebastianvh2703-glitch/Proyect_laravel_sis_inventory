@@ -5,7 +5,7 @@
 @section('seccion', 'Inventario')
 
 @section('content')
-    @php $puedeEditar = \App\Helpers\Permisos::puedeEditar() || \App\Helpers\Permisos::esAsistente(); @endphp
+    @php $puedeEditar = (bool) ($puedeInventariar ?? false); @endphp
     <div class="surface-card p-3 p-md-4 inventario-page">
         <div id="inventarioContextualStatus" class="alert alert-warning" role="status" hidden>
             El inventario no esta disponible para esta cuenta. Puedes continuar con el listado autorizado.
@@ -19,6 +19,8 @@
                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarInventario">
                     <i class="bi bi-plus-lg"></i> Nuevo inventario
                 </button>
+            @else
+                <span class="text-muted small" role="status">El permiso funcional «inventariar» es necesario para crear o modificar inventarios.</span>
             @endif
         </div>
 
@@ -87,6 +89,11 @@
         </div>
 
         <div class="inventario-table-shell">
+            <div id="inventarioTableStatus" class="inventario-table-status" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span data-inventario-table-message>Cargando inventarios…</span>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-inventario-table-retry hidden><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Reintentar</button>
+            </div>
             <table id="dtInventario" class="table table-striped table-hover align-middle">
                 <thead>
                     <tr>
@@ -122,6 +129,8 @@
 @push('scripts')
     <script>
         window.puedeEditar = @json($puedeEditar);
+        window.puedeInventariar = @json((bool) ($puedeInventariar ?? false));
+        window.esAdministradorInventarios = @json((bool) ($esAdministradorInventarios ?? false));
         window.urlListar = "{{ route('inventario.lista') }}";
         window.urlPreferenciaAnulados = "{{ route('inventario.preferencia-anulados') }}";
         window.mostrarAnuladosInventario = @json((bool) session('inventarios.mostrar_anulados', false));

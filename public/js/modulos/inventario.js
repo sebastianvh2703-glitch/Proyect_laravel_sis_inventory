@@ -10,7 +10,7 @@ $(document).ready(function () {
     const filterSerie = $('#filtroSerieInventario');
     const filterNumero = $('#filtroNumeroInventario');
     const mostrarAnuladosSwitch = $('#mostrarAnuladosInventario');
-    const puedeEditar = !!window.puedeEditar;
+    const puedeEditar = !!window.puedeEditar && !!window.puedeInventariar;
     mostrarAnuladosSwitch.prop('checked', !!window.mostrarAnuladosInventario);
     let solicitudProgramas = 0;
     let solicitudDependencias = 0;
@@ -148,7 +148,7 @@ $(document).ready(function () {
         language: {
             search: '',
             searchPlaceholder: 'Buscar inventarios',
-            emptyTable: '<div class="inventario-table-status" role="status" aria-live="polite"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Cargando inventarios…</span></div>',
+            emptyTable: '',
             zeroRecords: 'No se encontraron inventarios para los filtros aplicados.'
         },
         initComplete: function () {
@@ -225,8 +225,10 @@ $(document).ready(function () {
                     ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar" aria-label="Editar inventario ${id}"><i class="bi bi-pencil" aria-hidden="true"></i></button>`
                     : '';
 
-                const btnEstado = row.st_inventario === 'CERRADO'
-                    ? `<button type="button" class="btn btn-sm btn-outline-success btnReabrir" data-id="${id}" title="Reabrir" aria-label="Reabrir inventario ${id}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>`
+                const salaInactiva = row.sala?.st_registro === false;
+                const puedeReabrir = puedeEditar && !!row.sala && (!salaInactiva || !!window.esAdministradorInventarios);
+                const btnEstado = row.st_inventario === 'CERRADO' && puedeReabrir
+                    ? `<button type="button" class="btn btn-sm btn-outline-success btnReabrir" data-id="${id}" title="${salaInactiva ? 'Reapertura administrativa excepcional' : 'Reabrir'}" aria-label="Reabrir inventario ${id}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>`
                     : row.st_inventario === 'ABIERTO'
                         ? `<button type="button" class="btn btn-sm btn-outline-primary btnCerrar" data-id="${id}" title="Cerrar" aria-label="Cerrar inventario ${id}"><i class="bi bi-check2-circle" aria-hidden="true"></i></button>`
                         : '';
@@ -429,23 +431,23 @@ $(document).ready(function () {
 
     let solicitudListado = 0;
     let detalleContextualAbierto = false;
-    let listadoCargadoCorrectamente = false;
-
-    function actualizarMensajeVacioInventarios(mensaje) {
-        const configuracion = table.settings()[0];
-        configuracion.oLanguage.sEmptyTable = mensaje;
-        if (table.rows().count() === 0) table.draw(false);
-    }
-
-    function mensajeErrorCargaInventarios() {
-        return '<div class="inventario-table-status inventario-table-status--error" role="alert"><span>No se pudieron cargar los inventarios.</span><button type="button" class="btn btn-sm btn-outline-primary btn-reintentar-inventarios"><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Reintentar</button></div>';
+    function actualizarEstadoTablaInventarios(estado, mensaje = '') {
+        const elemento = document.getElementById('inventarioTableStatus');
+        if (!elemento) return;
+        const $estado = $(elemento);
+        const tieneFilas = table.rows().count() > 0;
+        const mostrar = estado === 'loading' || estado === 'error' || (estado === 'empty' && !tieneFilas);
+        $estado.prop('hidden', !mostrar).removeClass('is-loading is-loaded is-empty is-error').addClass(`is-${estado}`);
+        $estado.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+        $('.inventario-table-shell').attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+        $estado.find('.spinner-border').prop('hidden', estado !== 'loading');
+        $estado.find('[data-inventario-table-message]').text(mensaje);
+        $estado.find('[data-inventario-table-retry]').prop('hidden', estado !== 'error');
     }
 
     function listarInventarios() {
         const solicitudActual = ++solicitudListado;
-        if (!listadoCargadoCorrectamente && table.rows().count() === 0) {
-            actualizarMensajeVacioInventarios('<div class="inventario-table-status" role="status" aria-live="polite"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Cargando inventarios…</span></div>');
-        }
+        actualizarEstadoTablaInventarios('loading', table.rows().count() ? 'Actualizando inventarios…' : 'Cargando inventarios…');
         const filtros = {
             id_programa_estudio: filterPrograma.val() || undefined,
             id_dependencia: filterDependencia.val() || undefined,
@@ -461,14 +463,16 @@ $(document).ready(function () {
         $.get(window.urlListar, filtros, function (response) {
             if (solicitudActual !== solicitudListado) return;
             if (!Array.isArray(response?.listar)) {
-                if (table.rows().count() === 0) actualizarMensajeVacioInventarios(mensajeErrorCargaInventarios());
+                actualizarEstadoTablaInventarios('error', 'No se pudieron cargar los inventarios.');
                 mostrarNotyf('error', 'La respuesta de inventarios no tiene el formato esperado.');
                 return;
             }
-            listadoCargadoCorrectamente = true;
-            table.settings()[0].oLanguage.sEmptyTable = 'No hay inventarios que coincidan con los filtros seleccionados.';
+            table.settings()[0].oLanguage.sZeroRecords = response.listar.length
+                ? 'No se encontraron inventarios para los filtros aplicados.'
+                : '';
             table.clear().rows.add(response.listar);
             table.page('first').draw();
+            actualizarEstadoTablaInventarios(response.listar.length ? 'loaded' : 'empty', response.listar.length ? '' : 'No hay inventarios que coincidan con los filtros seleccionados.');
             const contextual = Number(window.idInventarioContextual || 0);
             if (contextual > 0 && !detalleContextualAbierto) {
                 const inventario = response.listar.find(item => Number(item.idInventario) === contextual);
@@ -494,7 +498,7 @@ $(document).ready(function () {
             }
         }).fail(function (_xhr, estado) {
             if (estado === 'abort' || solicitudActual !== solicitudListado) return;
-            if (table.rows().count() === 0) actualizarMensajeVacioInventarios(mensajeErrorCargaInventarios());
+            actualizarEstadoTablaInventarios('error', table.rows().count() ? 'No se pudieron actualizar los inventarios. Se conservan los resultados anteriores.' : 'No se pudieron cargar los inventarios.');
             if (window.idInventarioContextual) {
                 $('#inventarioContextualStatus').prop('hidden', false);
                 mostrarNotyf('warning', 'El registro ya no está disponible para tu ámbito.');
@@ -505,7 +509,7 @@ $(document).ready(function () {
         });
     }
 
-    $('#dtInventario').on('click', '.btn-reintentar-inventarios', listarInventarios);
+    $('[data-inventario-table-retry]').on('click', listarInventarios);
 
     let temporizadorFiltros = null;
     function listarInventariosConDemora() {
@@ -671,7 +675,7 @@ $(document).ready(function () {
                 info: 'Mostrando _START_ a _END_ de _TOTAL_ bienes',
                 infoEmpty: 'Mostrando 0 a 0 de 0 bienes',
                 infoFiltered: '(filtrado de _MAX_ bienes en total)',
-                emptyTable: 'No hay bienes asociados a este inventario.',
+                emptyTable: '',
                 zeroRecords: '<span class="inventario-detail-table-empty" role="status">No se encontraron bienes que coincidan con la búsqueda.</span>'
             },
             columns: [
@@ -726,17 +730,19 @@ $(document).ready(function () {
             ],
             initComplete: function () {
                 const contenedor = this.api().table().container();
-                const barra = contenedor.querySelector('.dt-layout-row:first-child');
-                const celdaInicio = barra?.querySelector('.dt-layout-start');
+                // Bootstrap 5 (integración activa de DataTables) genera filas .row,
+                // no .dt-layout-row. Mover el buscador personalizado a esa barra real.
+                const barra = contenedor.querySelector(':scope > .row:first-child');
+                const celdaInicio = barra?.querySelector(':scope > .dt-layout-start');
                 if (barra && celdaInicio) {
-                    let celdaFin = barra.querySelector('.dt-layout-end');
+                    let celdaFin = barra.querySelector(':scope > .dt-layout-end');
                     if (!celdaFin) {
                         celdaFin = document.createElement('div');
-                        celdaFin.className = 'dt-layout-cell dt-layout-end';
+                        celdaFin.className = 'dt-layout-end';
                         barra.append(celdaFin);
                     }
                     const toolbar = document.querySelector('#detalleInventarioTablaPanel .detalle-inventario-table-toolbar');
-                    if (toolbar) celdaFin.append(toolbar);
+                    if (toolbar && !celdaFin.contains(toolbar)) celdaFin.append(toolbar);
                 }
                 contenedor.setAttribute('aria-label', 'Tabla de bienes incluidos en el inventario');
                 contenedor.querySelector('.dt-length select, .dataTables_length select')

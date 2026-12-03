@@ -13,9 +13,11 @@
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h4 class="mb-0">Catálogo de personal</h4>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarPersonal">
-                <i class="bi bi-plus-lg"></i> Nuevo personal
-            </button>
+            @if($puedeCrearPersonal)
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarPersonal">
+                    <i class="bi bi-plus-lg"></i> Nuevo personal
+                </button>
+            @endif
         </div>
 
         <div id="personalDataTableShell" class="catalogo-datatable-shell" aria-busy="false">

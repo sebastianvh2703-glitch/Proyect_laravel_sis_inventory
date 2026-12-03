@@ -11,6 +11,7 @@ use App\Models\ExtensionPrestamoBien;
 use App\Models\IncidenciaBien;
 use App\Models\Inventario;
 use App\Models\Grupo;
+use App\Models\HistorialAdscripcionSala;
 use App\Models\MovimientoBien;
 use App\Models\Personal;
 use App\Models\PrestamoBien;
@@ -84,21 +85,7 @@ class OperacionesBienController extends Controller
         }
 
         $personal = Personal::query()->where('st_registro', true)->orderBy('apellido')->orderBy('nombre');
-        if (!$alcance->esAdministrador($usuario)) {
-            $programas = $alcance->idsProgramas($usuario);
-            $personal->where(function ($q) use ($programas, $alcance, $usuario) {
-                $q->whereHas('programasComoCoordinador', fn ($p) => $p->whereIn('idProgramaEstudio', $programas ?: [0]))
-                    ->orWhereHas('programasComoAsistenteT1', fn ($p) => $p->whereIn('idProgramaEstudio', $programas ?: [0]))
-                    ->orWhereHas('programasComoAsistenteT2', fn ($p) => $p->whereIn('idProgramaEstudio', $programas ?: [0]))
-                    ->orWhereHas('usuario.usuarioProgramaEstudios', fn ($p) => $p->whereIn('idProgramaEstudio', $programas ?: [0])->where('acceso', true))
-                    ->orWhereHas('usuario', function ($u) use ($alcance, $usuario) {
-                        $u->whereExists(function ($sub) use ($alcance, $usuario) {
-                            $sub->selectRaw('1')->from('usuario_dependencias as ud')->whereColumn('ud.idUsuario', 'usuarios.idUsuario')
-                                ->where('ud.acceso', true)->whereIn('ud.idDependencia', $alcance->idsDependencias($usuario) ?: [0]);
-                        });
-                    });
-            });
-        }
+        $alcance->aplicarAmbitoPersonal($personal, $usuario);
 
         return response()->json([
             'bienes' => $bienes->map(fn ($bien) => [
@@ -156,18 +143,18 @@ class OperacionesBienController extends Controller
         ]);
         abort_if($request->filled('cursorFecha') !== $request->filled('cursorId'), 422, 'El cursor del historial está incompleto.');
         $usuario = $alcance->usuarioActual();
+        $esAdministrador = $alcance->esAdministrador($usuario);
+        $relaciones = [
+            'detalles:idMovimientoBienDetalle,idMovimientoBien,idBien,idSalaOrigen,idSalaDestino,gruposSnapshotCompleto,nombreSalaOrigen,nombreSalaDestino,nombrePersonalAnterior,nombrePersonalNuevo',
+            'detalles.bien:idBien,descripcion',
+            'detalles.gruposSnapshot:idMovimientoBienDetalle,lado,nombreGrupo',
+        ];
         $query = MovimientoBien::query()
             ->select(['idMovimientoBien', 'fechaMovimiento', 'tipo', 'nombreUsuario', 'referenciaDocumental'])
-            ->with([
-                'detalles:idMovimientoBienDetalle,idMovimientoBien,idBien,gruposSnapshotCompleto,nombreSalaOrigen,nombreSalaDestino,nombrePersonalAnterior,nombrePersonalNuevo',
-                'detalles.bien:idBien,descripcion',
-                'detalles.gruposSnapshot:idMovimientoBienDetalle,lado,nombreGrupo',
-            ])
+            ->with($relaciones)
             ->orderByDesc('fechaMovimiento')->orderByDesc('idMovimientoBien');
         if (!$alcance->esAdministrador($usuario)) {
-            $programas = $alcance->idsProgramas($usuario);
-            $dependencias = $alcance->idsDependencias($usuario);
-            $query->whereHas('detalles.bien.sala', fn ($s) => $s->whereIn('idProgramaEstudio', $programas ?: [0])->orWhereIn('idDependencia', $dependencias ?: [0]));
+            $this->restringirPadresATodosLosDetallesEnAmbito($query, $alcance, $usuario);
         }
         if ($request->filled('desde')) {
             $desde = \Carbon\Carbon::parse($request->input('desde'))->startOfDay()->format('Y-m-d H:i:s');
@@ -191,7 +178,59 @@ class OperacionesBienController extends Controller
         }
         if ($request->filled('idPersonal')) {
             $idPersonal = (int) $request->input('idPersonal');
-            $query->whereHas('detalles', fn ($d) => $d->where('idPersonalAnterior', $idPersonal)->orWhere('idPersonalNuevo', $idPersonal));
+            if ($alcance->esAdministrador($usuario)) {
+                $query->whereHas('detalles', fn ($d) => $d->where('idPersonalAnterior', $idPersonal)->orWhere('idPersonalNuevo', $idPersonal));
+            } else {
+                $programasPermitidos = $alcance->idsProgramas($usuario);
+                $dependenciasPermitidas = $alcance->idsDependencias($usuario);
+                $query->whereHas('detalles', function (Builder $detalle) use ($idPersonal, $programasPermitidos, $dependenciasPermitidas): void {
+                    $detalle->where(function (Builder $lados) use ($idPersonal, $programasPermitidos, $dependenciasPermitidas): void {
+                        foreach ([
+                            ['idPersonalAnterior', 'idSalaOrigen'],
+                            ['idPersonalNuevo', 'idSalaDestino'],
+                        ] as [$campoPersonal, $campoSala]) {
+                            $lados->orWhere(function (Builder $lado) use ($idPersonal, $campoPersonal, $campoSala, $programasPermitidos, $dependenciasPermitidas): void {
+                                $lado->where("movimiento_bien_detalles.$campoPersonal", $idPersonal)
+                                    ->whereExists(function ($adscripciones) use ($campoSala, $programasPermitidos, $dependenciasPermitidas): void {
+                                        $adscripciones->selectRaw('1')->from('historial_adscripciones_sala as ha')
+                                            ->whereColumn('ha.idSala', "movimiento_bien_detalles.$campoSala")
+                                            ->whereNotNull('ha.fechaInicio')
+                                            ->whereColumn('ha.fechaInicio', '<=', 'movimientos_bien.fechaMovimiento')
+                                            ->where(function ($intervalo): void {
+                                                $intervalo->whereNull('ha.fechaFin')
+                                                    ->orWhereColumn('ha.fechaFin', '>', 'movimientos_bien.fechaMovimiento');
+                                            })
+                                            ->where(function ($ambito) use ($programasPermitidos, $dependenciasPermitidas): void {
+                                                $ambito->where(function ($programa) use ($programasPermitidos): void {
+                                                    $programa->where('ha.tipoUnidad', 'PROGRAMA')
+                                                        ->whereNotNull('ha.idProgramaEstudio')->whereNull('ha.idDependencia')
+                                                        ->whereIn('ha.idProgramaEstudio', $programasPermitidos ?: [0]);
+                                                })->orWhere(function ($dependencia) use ($dependenciasPermitidas): void {
+                                                    $dependencia->where('ha.tipoUnidad', 'DEPENDENCIA')
+                                                        ->whereNotNull('ha.idDependencia')->whereNull('ha.idProgramaEstudio')
+                                                        ->whereIn('ha.idDependencia', $dependenciasPermitidas ?: [0]);
+                                                });
+                                            })
+                                            // Any second interval covering the event makes its historical scope ambiguous.
+                                            ->whereNotExists(function ($solapada): void {
+                                                $solapada->selectRaw('1')->from('historial_adscripciones_sala as hx')
+                                                    ->whereColumn('hx.idSala', 'ha.idSala')
+                                                    ->where(function ($inicio): void {
+                                                        $inicio->whereNull('hx.fechaInicio')
+                                                            ->orWhereColumn('hx.fechaInicio', '<=', 'movimientos_bien.fechaMovimiento');
+                                                    })
+                                                    ->where(function ($intervalo): void {
+                                                        $intervalo->whereNull('hx.fechaFin')
+                                                            ->orWhereColumn('hx.fechaFin', '>', 'movimientos_bien.fechaMovimiento');
+                                                    })
+                                                    ->whereColumn('hx.idAdscripcionSala', '<>', 'ha.idAdscripcionSala');
+                                            });
+                                    });
+                            });
+                        }
+                    });
+                });
+            }
         }
         if ($request->filled('cursorFecha')) {
             $query->where(function ($cursor) use ($request) {
@@ -206,6 +245,7 @@ class OperacionesBienController extends Controller
         $hayMas = $pagina->count() > 100;
         if ($hayMas) $pagina->pop();
         $ultimo = $pagina->last();
+        $snapshotVisible = $esAdministrador ? [] : $this->determinarSalasSnapshotVisibles($pagina, $alcance, $usuario);
         $filas = $pagina->map(fn (MovimientoBien $movimiento) => [
             'idMovimientoBien' => $movimiento->idMovimientoBien,
             'fechaMovimiento' => $movimiento->fechaMovimiento,
@@ -215,15 +255,16 @@ class OperacionesBienController extends Controller
             'detalles' => $movimiento->detalles->map(fn ($detalle) => [
                 'idBien' => $detalle->idBien,
                 'bien' => $detalle->bien ? ['descripcion' => $detalle->bien->descripcion] : null,
-                'nombreSalaOrigen' => $detalle->nombreSalaOrigen,
-                'nombreSalaDestino' => $detalle->nombreSalaDestino,
-                'nombrePersonalAnterior' => $detalle->nombrePersonalAnterior,
-                'nombrePersonalNuevo' => $detalle->nombrePersonalNuevo,
-                'grupos_snapshot_completo' => $detalle->gruposSnapshotCompleto,
-                'grupos_snapshot' => $detalle->gruposSnapshot->map(fn ($grupo) => [
-                    'lado' => $grupo->lado,
-                    'nombreGrupo' => $grupo->nombreGrupo,
-                ])->values(),
+                'nombreSalaOrigen' => $esAdministrador || ($snapshotVisible[$detalle->idMovimientoBienDetalle]['origen'] ?? false)
+                    ? $detalle->nombreSalaOrigen : null,
+                'nombreSalaDestino' => $esAdministrador || ($snapshotVisible[$detalle->idMovimientoBienDetalle]['destino'] ?? false)
+                    ? $detalle->nombreSalaDestino : null,
+                'nombrePersonalAnterior' => $esAdministrador || ($snapshotVisible[$detalle->idMovimientoBienDetalle]['origen'] ?? false)
+                    ? $detalle->nombrePersonalAnterior : null,
+                'nombrePersonalNuevo' => $esAdministrador || ($snapshotVisible[$detalle->idMovimientoBienDetalle]['destino'] ?? false)
+                    ? $detalle->nombrePersonalNuevo : null,
+                // Group names are filtered by the independently verified historical room side.
+                ...$this->presentarGruposSnapshot($detalle, $esAdministrador, $snapshotVisible[(int) $detalle->idMovimientoBienDetalle] ?? []),
             ])->values(),
         ])->values();
 
@@ -237,6 +278,104 @@ class OperacionesBienController extends Controller
                 ] : null,
             ],
         ]);
+    }
+
+    /**
+     * Group snapshots are recorded only by the transfer flow, after it validates
+     * that origin groups belong to the source room and destination groups to
+     * the target room. A non-admin can receive a side only when that room's
+     * historical organizational scope was independently verified.
+     */
+    private function presentarGruposSnapshot($detalle, bool $esAdministrador, array $salasVisibles): array
+    {
+        $completo = (bool) $detalle->gruposSnapshotCompleto;
+        if ($esAdministrador) {
+            return [
+                'grupos_snapshot_completo' => $detalle->gruposSnapshotCompleto,
+                'grupos_snapshot' => $detalle->gruposSnapshot->map(fn ($grupo) => [
+                    'lado' => $grupo->lado,
+                    'nombreGrupo' => $grupo->nombreGrupo,
+                ])->values(),
+            ];
+        }
+
+        $ladosVisibles = $completo
+            ? array_values(array_filter(['origen', 'destino'], fn ($lado) => $salasVisibles[$lado] ?? false))
+            : [];
+        $grupos = $completo
+            ? $detalle->gruposSnapshot->filter(fn ($grupo) => in_array($grupo->lado, $ladosVisibles, true))
+            : collect();
+
+        return [
+            'grupos_snapshot_completo' => $completo && count($ladosVisibles) === 2,
+            'grupos_snapshot' => $grupos->map(fn ($grupo) => [
+                'lado' => $grupo->lado,
+                'nombreGrupo' => $grupo->nombreGrupo,
+            ])->values(),
+            'grupos_snapshot_lados_visibles' => $ladosVisibles,
+        ];
+    }
+
+    /**
+     * A snapshot room is visible to a non-admin only when exactly one explicit
+     * historical adscription interval proves its scope at the movement time.
+     * Legacy rows with an unknown start date and overlapping/invalid intervals
+     * are intentionally treated as unverifiable. Current room ownership is
+     * never used as a substitute for historical evidence.
+     */
+    private function determinarSalasSnapshotVisibles($movimientos, AlcanceOrganizacional $alcance, Usuario $usuario): array
+    {
+        $referencias = [];
+        foreach ($movimientos as $movimiento) {
+            foreach ($movimiento->detalles as $detalle) {
+                foreach (['origen' => $detalle->idSalaOrigen, 'destino' => $detalle->idSalaDestino] as $lado => $idSala) {
+                    if ($idSala !== null) {
+                        $referencias[(int) $detalle->idMovimientoBienDetalle][$lado] = (int) $idSala;
+                    }
+                }
+            }
+        }
+
+        $idsSalas = collect($referencias)->flatten()->unique()->values();
+        if ($idsSalas->isEmpty()) return [];
+
+        $adscripciones = HistorialAdscripcionSala::query()
+            ->whereIn('idSala', $idsSalas)
+            ->get(['idSala', 'idProgramaEstudio', 'idDependencia', 'tipoUnidad', 'fechaInicio', 'fechaFin'])
+            ->groupBy('idSala');
+        $programas = $alcance->idsProgramas($usuario);
+        $dependencias = $alcance->idsDependencias($usuario);
+        $resultado = [];
+
+        foreach ($movimientos as $movimiento) {
+            $fecha = $movimiento->fechaMovimiento;
+            if (!$fecha) continue;
+            foreach ($movimiento->detalles as $detalle) {
+                foreach ($referencias[(int) $detalle->idMovimientoBienDetalle] ?? [] as $lado => $idSala) {
+                    $coincidencias = ($adscripciones->get($idSala, collect()))->filter(function ($adscripcion) use ($fecha): bool {
+                        $fin = $adscripcion->fechaFin !== null ? \Carbon\Carbon::parse($adscripcion->fechaFin) : null;
+                        if ($adscripcion->fechaInicio === null) return $fin === null || $fin->gt($fecha);
+                        $inicio = \Carbon\Carbon::parse($adscripcion->fechaInicio);
+                        return $inicio->lte($fecha) && ($fin === null || $fin->gt($fecha));
+                    });
+                    if ($coincidencias->count() !== 1) continue;
+
+                    $adscripcion = $coincidencias->first();
+                    if ($adscripcion->fechaInicio === null) continue;
+                    $idPrograma = (int) ($adscripcion->idProgramaEstudio ?? 0);
+                    $idDependencia = (int) ($adscripcion->idDependencia ?? 0);
+                    $coherente = $adscripcion->tipoUnidad === 'PROGRAMA'
+                        ? $idPrograma > 0 && $idDependencia === 0
+                        : ($adscripcion->tipoUnidad === 'DEPENDENCIA' && $idDependencia > 0 && $idPrograma === 0);
+                    $autorizado = $coherente && ($idPrograma > 0
+                        ? in_array($idPrograma, $programas, true)
+                        : in_array($idDependencia, $dependencias, true));
+                    if ($autorizado) $resultado[(int) $detalle->idMovimientoBienDetalle][$lado] = true;
+                }
+            }
+        }
+
+        return $resultado;
     }
 
     public function custodio(Request $request, AlcanceOrganizacional $alcance, OperacionesBienService $operaciones)
@@ -255,7 +394,7 @@ class OperacionesBienController extends Controller
             $personal = null;
             if (!empty($datos['idPersonal'])) {
                 $personal = Personal::query()->where('st_registro', true)->findOrFail($datos['idPersonal']);
-                $this->asegurarPersonalDentroDelAlcance($personal, $usuario, $alcance, $bien->sala);
+                $this->asegurarPersonalDentroDelAlcance($personal, $usuario, $alcance);
             }
             $anterior = $operaciones->custodioActual($bien)?->personal;
             [, $actual] = $operaciones->cambiarCustodio($bien, $personal, $usuario, $datos['observaciones'] ?? null);
@@ -396,7 +535,7 @@ class OperacionesBienController extends Controller
                     $gruposOrigenPorBien[(int) $bien->idBien] = $gruposOrigen;
                 }
                 if ($nuevoPersonal) {
-                    $this->asegurarPersonalDentroDelAlcance($nuevoPersonal, $usuario, $alcance, $bien->sala);
+                    $this->asegurarPersonalDentroDelAlcance($nuevoPersonal, $usuario, $alcance);
                 }
             }
 
@@ -491,7 +630,7 @@ class OperacionesBienController extends Controller
             $bienes = collect($datos['bienes'])->map(fn ($id) => Bien::query()->where('st_registro', true)->lockForUpdate()->with(['sala.programaEstudio', 'sala.dependencia', 'estadoOperativo'])->findOrFail($id));
             foreach ($bienes as $bien) {
                 $alcance->autorizar($usuario, 'prestar', $bien->sala, true);
-                if ($personal) $this->asegurarPersonalDentroDelAlcance($personal, $usuario, $alcance, $bien->sala);
+                if ($personal) $this->asegurarPersonalDentroDelAlcance($personal, $usuario, $alcance);
                 if (!$bien->estadoOperativo || !in_array($bien->estadoOperativo->codigo, ['DISPONIBLE', 'ASIGNADO'], true)) abort(409, 'El bien no está disponible para préstamo.');
                 if (DB::table('prestamos_bien_vigentes')->where('idBien', $bien->idBien)->exists()) abort(409, 'Uno de los bienes ya tiene un préstamo vigente.');
                 $operaciones->bloquearSiInventarioAbierto($bien->sala);
@@ -582,6 +721,7 @@ class OperacionesBienController extends Controller
             $requiereRevision = (bool) ($datos['requiereRevision'] ?? false);
             if ($datos['condicionFisica'] === 'DAÑADO') $requiereRevision = true;
             $personalRecibe = !empty($datos['idPersonalRecibe']) ? Personal::query()->where('st_registro', true)->findOrFail($datos['idPersonalRecibe']) : null;
+            if ($personalRecibe) $this->asegurarPersonalDentroDelAlcance($personalRecibe, $usuario, $alcance);
             DevolucionPrestamoBien::create([
                 'idPrestamoBienDetalle' => $detalle->idPrestamoBienDetalle,
                 'idSalaRetorno' => $sala->idSala,
@@ -936,12 +1076,16 @@ class OperacionesBienController extends Controller
             ];
         };
 
-        $detallesPrestamoEnAmbito = function ($query) use ($esAdministrador, $programasPermitidos, $dependenciasPermitidas) {
+        $detallesPrestamoEnAmbito = function ($query) use ($esAdministrador, $alcance, $usuario, $programasPermitidos, $dependenciasPermitidas) {
             $query->whereDoesntHave('devolucion');
             if ($esAdministrador) return;
-            $query->whereHas('bien.sala', fn ($sala) => $sala
-                ->whereIn('idProgramaEstudio', $programasPermitidos ?: [0])
-                ->orWhereIn('idDependencia', $dependenciasPermitidas ?: [0]));
+            $query->whereHas('bien.sala', fn ($sala) => $alcance->aplicarAmbitoSalas(
+                $sala,
+                $usuario,
+                false,
+                $programasPermitidos,
+                $dependenciasPermitidas
+            ));
         };
         $porVencerConsulta = $prestamosEnAmbito()->with([
             'detalles' => $detallesPrestamoEnAmbito,
@@ -993,11 +1137,8 @@ class OperacionesBienController extends Controller
             $revisionQuery->where('idBien', $idSolicitado);
         }
         if (!$esAdministrador) {
-            $filtrarSala = function ($q) use ($programasPermitidos, $dependenciasPermitidas) {
-                $q->where(function ($ambito) use ($programasPermitidos, $dependenciasPermitidas) {
-                    $ambito->whereIn('idProgramaEstudio', $programasPermitidos ?: [0])
-                        ->orWhereIn('idDependencia', $dependenciasPermitidas ?: [0]);
-                });
+            $filtrarSala = function ($q) use ($alcance, $usuario, $programasPermitidos, $dependenciasPermitidas): void {
+                $alcance->aplicarAmbitoSalas($q, $usuario, false, $programasPermitidos, $dependenciasPermitidas);
             };
             $incidenciasQuery->whereHas('bien.sala', $filtrarSala);
             $revisionQuery->whereHas('sala', $filtrarSala);
@@ -1067,7 +1208,11 @@ class OperacionesBienController extends Controller
                 'detalles:idPrestamoBienDetalle,idPrestamoBien,idBien',
                 'detalles.bien:idBien,cbi,descripcion',
                 'detalles.devolucion:idDevolucionPrestamoBien,idPrestamoBienDetalle',
-                'destinatarioPersonal:idPersonal,nombre,apellido',
+                'destinatarioPersonal' => function ($relacion) use ($alcance, $usuario): void {
+                    $personal = $relacion->getQuery();
+                    $personal->select(['idPersonal', 'nombre', 'apellido']);
+                    $alcance->aplicarAmbitoPersonal($personal, $usuario);
+                },
             ])
             ->orderByDesc('fechaPrestamo');
 
@@ -1132,36 +1277,57 @@ class OperacionesBienController extends Controller
     {
         $query = PrestamoBien::query();
         if (!$alcance->esAdministrador($usuario)) {
-            $programas = $programasPermitidos ?? $alcance->idsProgramas($usuario);
-            $dependencias = $dependenciasPermitidas ?? $alcance->idsDependencias($usuario);
-            $query->whereHas('detalles.bien.sala', fn ($sala) =>
-                $sala->whereIn('idProgramaEstudio', $programas ?: [0])
-                    ->orWhereIn('idDependencia', $dependencias ?: [0])
+            $this->restringirPadresATodosLosDetallesEnAmbito(
+                $query,
+                $alcance,
+                $usuario,
+                $programasPermitidos,
+                $dependenciasPermitidas
             );
         }
 
         return $query;
     }
 
-    private function asegurarPersonalDentroDelAlcance(Personal $personal, Usuario $usuario, AlcanceOrganizacional $alcance, ?Sala $sala = null): void
+    /**
+     * A non-admin user may see a movement/loan parent only when it has details
+     * and every detail resolves to a sala in one of that user's exact scopes.
+     * A missing bien/sala or an ambiguously assigned sala is treated as outside
+     * scope, preventing orphan/invalid details from leaking through a parent.
+     */
+    private function restringirPadresATodosLosDetallesEnAmbito(
+        Builder $query,
+        AlcanceOrganizacional $alcance,
+        Usuario $usuario,
+        ?array $programasPermitidos = null,
+        ?array $dependenciasPermitidas = null
+    ): void {
+        $programas = $programasPermitidos ?? $alcance->idsProgramas($usuario);
+        $dependencias = $dependenciasPermitidas ?? $alcance->idsDependencias($usuario);
+
+        $query->whereHas('detalles')
+            ->whereDoesntHave('detalles', function (Builder $detalle) use (
+                $alcance,
+                $usuario,
+                $programas,
+                $dependencias
+            ): void {
+                $detalle->whereDoesntHave('bien.sala', fn (Builder $salas) => $alcance->aplicarAmbitoSalas(
+                    $salas,
+                    $usuario,
+                    false,
+                    $programas,
+                    $dependencias
+                ));
+            });
+    }
+
+    private function asegurarPersonalDentroDelAlcance(Personal $personal, Usuario $usuario, AlcanceOrganizacional $alcance): void
     {
         if ($alcance->esAdministrador($usuario)) return;
-        $programas = $alcance->idsProgramas($usuario);
-        $autorizado = $personal->programasComoCoordinador()->whereIn('idProgramaEstudio', $programas ?: [0])->exists()
-            || $personal->programasComoAsistenteT1()->whereIn('idProgramaEstudio', $programas ?: [0])->exists()
-            || $personal->programasComoAsistenteT2()->whereIn('idProgramaEstudio', $programas ?: [0])->exists()
-            || $personal->usuario()->whereHas('usuarioProgramaEstudios', fn ($q) => $q->whereIn('idProgramaEstudio', $programas ?: [0])->where('acceso', true))->exists();
-        if (!$autorizado && $sala?->idDependencia) {
-            $dependencias = $alcance->idsDependencias($usuario);
-            $dependenciaId = (int) $sala->idDependencia;
-            if (!in_array($dependenciaId, $dependencias, true)) {
-                abort(403, 'El Personal seleccionado no está asociado a una dependencia autorizada.');
-            }
-            $autorizado = $personal->usuario()->whereExists(function ($q) use ($dependenciaId) {
-                $q->selectRaw('1')->from('usuario_dependencias as ud')->whereColumn('ud.idUsuario', 'usuarios.idUsuario')
-                    ->where('ud.acceso', true)->where('ud.idDependencia', $dependenciaId);
-            })->exists();
-        }
-        abort_unless($autorizado, 403, 'El Personal seleccionado no está asociado a un programa autorizado.');
+
+        $consulta = Personal::query()->whereKey($personal->idPersonal);
+        $alcance->aplicarAmbitoPersonal($consulta, $usuario);
+        abort_unless($consulta->exists(), 403, 'El Personal seleccionado no pertenece a un ámbito organizacional autorizado.');
     }
 }

@@ -59,7 +59,7 @@ final class ProtegerConsultaIdentidad
             }
 
             $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
-            if (!in_array($rol, ['ADMINISTRADOR', 'COORDINADOR'], true)) {
+            if ($rol !== 'ADMINISTRADOR') {
                 return response()->json([
                     'estado' => 'no_autorizado',
                     'mensaje' => 'No tiene autorización para realizar esta operación.',

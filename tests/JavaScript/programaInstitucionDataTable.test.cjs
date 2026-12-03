@@ -59,6 +59,19 @@ test('Instituciones conserva campos, edición, desactivación y respuestas JSON 
     assert.match(institucion, /window\.urlEliminar/);
 });
 
+test('las acciones globales de alta quedan reservadas al Administrador sin quitar edición asignada', () => {
+    assert.match(vistaPrograma, /window\.puedeCrearPrograma = @json\(\\App\\Helpers\\Permisos::esAdmin\(\)\)/);
+    assert.match(vistaPrograma, /@if \(\\App\\Helpers\\Permisos::esAdmin\(\)\)[\s\S]*data-bs-target="#agregarProgramaEstudio"/);
+    assert.match(programa, /const puedeCrearPrograma = !!window\.puedeCrearPrograma/);
+    assert.match(programa, /id \? !puedeEditar : !puedeCrearPrograma/);
+    assert.match(programa, /if \(!puedeEditar\)[\s\S]*\.btnEditar/);
+
+    assert.match(vistaInstitucion, /window\.puedeAdministrarInstituciones = @json\(\\App\\Helpers\\Permisos::esAdmin\(\)\)/);
+    assert.match(vistaInstitucion, /@if \(\\App\\Helpers\\Permisos::esAdmin\(\)\)[\s\S]*data-bs-target="#agregarInstitucion"/);
+    assert.match(institucion, /if \(!puedeAdministrarInstituciones\) return ''/);
+    assert.match(institucion, /if \(!puedeAdministrarInstituciones\) return;/);
+});
+
 test('Programas usa las tarjetas y estilos compartidos sin cambiar estilos globales de DataTables', () => {
     assert.match(vistaPrograma, /partials\.listado-tarjetas/);
     assert.match(partialTarjetas, /data-card-list/);

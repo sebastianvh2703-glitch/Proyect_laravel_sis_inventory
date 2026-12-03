@@ -298,6 +298,124 @@ class CustodiaMovimientosTest extends TestCase
         $this->assertSame($filaPrestamo['idPrestamoBien'], $prestamoExacto->json('listar.0.idPrestamoBien'));
     }
 
+    public function test_respuestas_auxiliares_ocultan_personal_de_otros_ambitos_sin_alterar_snapshots(): void
+    {
+        $usuarioAjeno = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', [$this->dependenciaAjena->idDependencia]);
+        $personalAjeno = $usuarioAjeno->personal;
+        $usuarioAutorizado = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', [$this->dependencia->idDependencia]);
+        $personalAutorizado = $usuarioAutorizado->personal;
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $idPrestamoAjeno = $this->registrarPrestamoSintetico([$this->bien]);
+        DB::table('prestamos_bien')->where('idPrestamoBien', $idPrestamoAjeno)->update([
+            'tipoDestinatario' => 'INTERNO',
+            'idPersonalDestinatario' => $personalAjeno->idPersonal,
+            'nombreDestinatarioExterno' => null,
+        ]);
+        $bienAutorizado = $this->crearBienParaAmbito($this->salaDestino);
+        $idPrestamoAutorizado = $this->registrarPrestamoSintetico([$bienAutorizado]);
+        DB::table('prestamos_bien')->where('idPrestamoBien', $idPrestamoAutorizado)->update([
+            'tipoDestinatario' => 'INTERNO',
+            'idPersonalDestinatario' => $personalAutorizado->idPersonal,
+            'nombreDestinatarioExterno' => null,
+        ]);
+
+        $inventario = Inventario::create([
+            'idProgramaEstudio' => null,
+            'idDependencia' => $this->dependencia->idDependencia,
+            'idSala' => $this->sala->idSala,
+            'tipoUnidadSnapshot' => 'DEPENDENCIA',
+            'nombreUnidadSnapshot' => $this->dependencia->nombre,
+            'nombreSalaSnapshot' => $this->sala->nombre,
+            'serie' => '2026-PRIVACIDAD',
+            'numero' => '90000001',
+            'fechaEntrega' => now()->toDateString(),
+            'st_inventario' => 'CERRADO',
+            'st_registro' => true,
+        ]);
+        $detalle = \App\Models\Detalle_Inventario::create([
+            'idInventario' => $inventario->idInventario,
+            'idBien' => $this->bien->idBien,
+            'idTipo' => $this->bien->idTipo,
+            'nombreTipo' => Tipo::findOrFail($this->bien->idTipo)->nombre,
+            'idEstado' => $this->bien->idEstado,
+            'nombreEstado' => Estado::findOrFail($this->bien->idEstado)->nombre,
+            'descripcion' => $this->bien->descripcion,
+            'idCustodioSnapshot' => $personalAjeno->idPersonal,
+            'nombreCustodioSnapshot' => 'PERSONAL EXTERNO PRIVADO',
+            'st_registro' => true,
+            'pcTerminalCrea' => 'TEST',
+        ]);
+
+        $bienCustodiaAjena = $this->crearBienParaAmbito($this->sala);
+        $this->postJson('/movimientos-bienes/custodio', [
+            'idBien' => $bienCustodiaAjena->idBien,
+            'idPersonal' => $personalAjeno->idPersonal,
+        ])->assertOk();
+
+        $this->withSession(['idUsuario' => $usuarioAutorizado->idUsuario]);
+        $bienes = $this->getJson('/bien/listar')->assertOk()->json('listar');
+        $bienConCustodiaAjena = collect($bienes)->firstWhere('idBien', $bienCustodiaAjena->idBien);
+        $this->assertNull($bienConCustodiaAjena['custodia_vigente']);
+        $this->assertStringNotContainsString('PERSONAL EXTERNO PRIVADO', json_encode($bienConCustodiaAjena, JSON_THROW_ON_ERROR));
+
+        $prestamos = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $prestamoAjeno = collect($prestamos)->firstWhere('idPrestamoBien', $idPrestamoAjeno);
+        $prestamoVisible = collect($prestamos)->firstWhere('idPrestamoBien', $idPrestamoAutorizado);
+        $this->assertNotNull($prestamoAjeno);
+        $this->assertNull($prestamoAjeno['destinatario_personal']);
+        $this->assertSame('Usuario sintético', $prestamoVisible['destinatario_personal']['nombre']);
+        $this->assertStringNotContainsString('PERSONAL EXTERNO PRIVADO', json_encode($prestamos, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('idPersonalDestinatario', json_encode($prestamos, JSON_THROW_ON_ERROR));
+
+        $respuestaDetalle = $this->getJson('/detalleinventario/listar?id_inventario=' . $inventario->idInventario)->assertOk();
+        $detalleJson = collect($respuestaDetalle->json('listar'))->firstWhere('idInventarioDetalle', $detalle->idInventarioDetalle);
+        $this->assertNull($detalleJson['idCustodioSnapshot']);
+        $this->assertNull($detalleJson['nombreCustodioSnapshot']);
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventarioDetalle' => $detalle->idInventarioDetalle,
+            'idCustodioSnapshot' => $personalAjeno->idPersonal,
+            'nombreCustodioSnapshot' => 'PERSONAL EXTERNO PRIVADO',
+        ]);
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $prestamosAdmin = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $this->assertSame('Usuario sintético', collect($prestamosAdmin)->firstWhere('idPrestamoBien', $idPrestamoAjeno)['destinatario_personal']['nombre']);
+        $detalleAdmin = $this->getJson('/detalleinventario/listar?id_inventario=' . $inventario->idInventario)
+            ->assertOk()->json('listar.0');
+        $this->assertSame($personalAjeno->idPersonal, $detalleAdmin['idCustodioSnapshot']);
+        $this->assertSame('PERSONAL EXTERNO PRIVADO', $detalleAdmin['nombreCustodioSnapshot']);
+    }
+
+    public function test_devolucion_rechaza_personal_receptor_fuera_del_ambito(): void
+    {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $idPrestamo = $this->registrarPrestamoSintetico([$this->bien]);
+        $detalle = \App\Models\PrestamoBienDetalle::query()->where('idPrestamoBien', $idPrestamo)->firstOrFail();
+        $usuarioAjeno = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', [$this->dependenciaAjena->idDependencia]);
+        $operador = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', [$this->dependencia->idDependencia]);
+        DB::table('usuario_permisos_bienes')->insert([
+            'idUsuario' => $operador->idUsuario,
+            'accion' => 'devolver',
+            'permitido' => true,
+        ]);
+
+        $this->withSession(['idUsuario' => $operador->idUsuario])
+            ->postJson('/movimientos-bienes/devolver', [
+                'idPrestamoBienDetalle' => $detalle->idPrestamoBienDetalle,
+                'condicionFisica' => 'BUENO',
+                'idPersonalRecibe' => $usuarioAjeno->idPersonal,
+            ])->assertForbidden();
+
+        $this->assertDatabaseMissing('devoluciones_prestamo_bien', [
+            'idPrestamoBienDetalle' => $detalle->idPrestamoBienDetalle,
+        ]);
+        $this->assertDatabaseHas('prestamos_bien', [
+            'idPrestamoBien' => $idPrestamo,
+            'estado' => 'VIGENTE',
+        ]);
+    }
+
     public function test_seguimiento_filtra_alertas_por_ambito_y_no_se_resuelve_al_leer_una_notificacion(): void
     {
         $administrador = $this->createUserForPersonal(
@@ -687,6 +805,474 @@ class CustodiaMovimientosTest extends TestCase
         $respuestaAlertas->assertJsonMissing(['idIncidenciaBien' => $idIncidenciaAjena]);
         $respuestaAlertas->assertJsonMissing(['idPrestamoBien' => $prestamoAjeno]);
         $this->assertSame((int) $bienAjeno->idSala, (int) $bienAjeno->fresh()->idSala);
+    }
+
+    public function test_movimientos_prestamos_y_alertas_excluyen_padres_con_detalles_mixtos_fuera_del_ambito(): void
+    {
+        $salaB = Sala::create([
+            'idDependencia' => $this->dependenciaAjena->idDependencia,
+            'nombre' => 'Sala B sintética para padres mixtos',
+            'st_registro' => true,
+        ]);
+        $programa = Programa_Estudio::query()->firstOrFail();
+        $salaPrograma = Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'nombre' => 'Sala programa sintética para padres mixtos',
+            'st_registro' => true,
+        ]);
+        $bienesMovimiento = [
+            'A' => $this->crearBienParaAmbito($this->sala),
+            'A2' => $this->crearBienParaAmbito($this->sala),
+            'B' => $this->crearBienParaAmbito($salaB),
+            'B2' => $this->crearBienParaAmbito($salaB),
+        ];
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $idAdministrador = (int) Usuario::query()
+            ->whereHas('rol', fn ($query) => $query->where('nombreRol', 'Administrador'))
+            ->orderByDesc('idUsuario')
+            ->value('idUsuario');
+        $idMovimientoA = $this->registrarMovimientoSintetico([$bienesMovimiento['A']]);
+        $idMovimientoMixto = $this->registrarMovimientoSintetico([$bienesMovimiento['A2'], $bienesMovimiento['B']]);
+        $idMovimientoB = $this->registrarMovimientoSintetico([$bienesMovimiento['B2']]);
+        $bienPrograma = $this->crearBienParaAmbito($salaPrograma);
+        $bienProgramaMixto = $this->crearBienParaAmbito($salaPrograma);
+        $bienProgramaConDependencia = $this->crearBienParaAmbito($this->sala);
+        $bienDependenciaMixto = $this->crearBienParaAmbito($salaB);
+        $bienDependenciaEnAmbosAmbitos = $this->crearBienParaAmbito($this->sala);
+        $idMovimientoPrograma = $this->registrarMovimientoSintetico([$bienPrograma]);
+        $idMovimientoProgramaMixto = $this->registrarMovimientoSintetico([$bienProgramaMixto, $bienDependenciaMixto]);
+        $idMovimientoProgramaDependencia = $this->registrarMovimientoSintetico([$bienProgramaConDependencia, $bienDependenciaEnAmbosAmbitos]);
+
+        $bienesPrestamo = [
+            'A' => $this->crearBienParaAmbito($this->sala),
+            'A2' => $this->crearBienParaAmbito($this->sala),
+            'B' => $this->crearBienParaAmbito($salaB),
+            'B2' => $this->crearBienParaAmbito($salaB),
+        ];
+        $idPrestamoA = $this->registrarPrestamoSintetico([$bienesPrestamo['A']]);
+        $idPrestamoMixto = $this->registrarPrestamoSintetico([$bienesPrestamo['A2'], $bienesPrestamo['B']]);
+        $idPrestamoB = $this->registrarPrestamoSintetico([$bienesPrestamo['B2']]);
+        $bienPrestamoPrograma = $this->crearBienParaAmbito($salaPrograma);
+        $bienPrestamoProgramaMixto = $this->crearBienParaAmbito($salaPrograma);
+        $bienPrestamoProgramaConDependencia = $this->crearBienParaAmbito($this->sala);
+        $bienPrestamoDependenciaMixto = $this->crearBienParaAmbito($salaB);
+        $bienPrestamoDependenciaEnAmbosAmbitos = $this->crearBienParaAmbito($this->sala);
+        $idPrestamoPrograma = $this->registrarPrestamoSintetico([$bienPrestamoPrograma]);
+        $idPrestamoProgramaMixto = $this->registrarPrestamoSintetico([$bienPrestamoProgramaMixto, $bienPrestamoDependenciaMixto]);
+        $idPrestamoProgramaDependencia = $this->registrarPrestamoSintetico([$bienPrestamoProgramaConDependencia, $bienPrestamoDependenciaEnAmbosAmbitos]);
+
+        $usuarioCoordinadorA = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', [$this->dependencia->idDependencia]);
+        $usuarioAsistenteA = $this->crearUsuarioConDependencias('ASISTENTE DE SALA', [$this->dependencia->idDependencia]);
+        $usuarioConsultaA = $this->crearUsuarioConDependencias('CONSULTA', [$this->dependencia->idDependencia]);
+        $usuarioCoordinadorAB = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', [
+            $this->dependencia->idDependencia,
+            $this->dependenciaAjena->idDependencia,
+        ]);
+        $usuarioCoordinadorPrograma = $this->crearUsuarioConProgramas([$programa->idProgramaEstudio]);
+        $usuarioCoordinadorProgramaYDependencias = $this->crearUsuarioConProgramas(
+            [$programa->idProgramaEstudio],
+            [$this->dependencia->idDependencia, $this->dependenciaAjena->idDependencia]
+        );
+
+        foreach ([$usuarioCoordinadorA, $usuarioAsistenteA, $usuarioConsultaA] as $usuario) {
+            $this->withSession(['idUsuario' => $usuario->idUsuario]);
+            $movimientos = $this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar');
+            $this->assertContains($idMovimientoA, array_column($movimientos, 'idMovimientoBien'));
+            $this->assertNotContains($idMovimientoMixto, array_column($movimientos, 'idMovimientoBien'));
+            $this->assertNotContains($idMovimientoB, array_column($movimientos, 'idMovimientoBien'));
+            $this->assertNotContains($idMovimientoProgramaMixto, array_column($movimientos, 'idMovimientoBien'));
+            $idsBienesVisibles = collect($movimientos)->flatMap(fn ($movimiento) => $movimiento['detalles'])
+                ->pluck('idBien')->all();
+            $this->assertNotContains($bienesMovimiento['B']->idBien, $idsBienesVisibles);
+            $this->getJson('/movimientos-bienes/listar?idBien=' . $bienesMovimiento['B']->idBien)
+                ->assertOk()->assertJsonCount(0, 'listar');
+
+            $prestamos = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+            $this->assertContains($idPrestamoA, array_column($prestamos, 'idPrestamoBien'));
+            $this->assertNotContains($idPrestamoMixto, array_column($prestamos, 'idPrestamoBien'));
+            $this->assertNotContains($idPrestamoB, array_column($prestamos, 'idPrestamoBien'));
+            $this->assertNotContains($idPrestamoProgramaMixto, array_column($prestamos, 'idPrestamoBien'));
+
+            $this->getJson('/movimientos-bienes/prestamos?idPrestamoBien=' . $idPrestamoMixto)
+                ->assertOk()->assertExactJson(['listar' => [], 'paginacion' => ['hayMas' => false, 'siguiente' => null]]);
+            $alertas = $this->getJson('/movimientos-bienes/alertas?' . http_build_query([
+                'categoria' => 'porVencer',
+                'id' => $idPrestamoMixto,
+            ]))->assertOk();
+            $this->assertNotContains($idPrestamoMixto, array_column($alertas->json('porVencer'), 'idPrestamoBien'));
+        }
+
+        $this->withSession(['idUsuario' => $usuarioCoordinadorAB->idUsuario]);
+        $movimientosAmbos = $this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar');
+        $this->assertContains($idMovimientoMixto, array_column($movimientosAmbos, 'idMovimientoBien'));
+        $prestamosAmbos = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $this->assertContains($idPrestamoMixto, array_column($prestamosAmbos, 'idPrestamoBien'));
+
+        $this->withSession(['idUsuario' => $usuarioCoordinadorPrograma->idUsuario]);
+        $movimientosPrograma = $this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar');
+        $this->assertContains($idMovimientoPrograma, array_column($movimientosPrograma, 'idMovimientoBien'));
+        $this->assertNotContains($idMovimientoProgramaMixto, array_column($movimientosPrograma, 'idMovimientoBien'));
+        $this->assertNotContains($idMovimientoProgramaDependencia, array_column($movimientosPrograma, 'idMovimientoBien'));
+        $prestamosPrograma = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $this->assertContains($idPrestamoPrograma, array_column($prestamosPrograma, 'idPrestamoBien'));
+        $this->assertNotContains($idPrestamoProgramaMixto, array_column($prestamosPrograma, 'idPrestamoBien'));
+        $this->assertNotContains($idPrestamoProgramaDependencia, array_column($prestamosPrograma, 'idPrestamoBien'));
+
+        $this->withSession(['idUsuario' => $usuarioCoordinadorProgramaYDependencias->idUsuario]);
+        $movimientosAmbosTipos = $this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar');
+        $this->assertContains($idMovimientoProgramaDependencia, array_column($movimientosAmbosTipos, 'idMovimientoBien'));
+        $prestamosAmbosTipos = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $this->assertContains($idPrestamoProgramaDependencia, array_column($prestamosAmbosTipos, 'idPrestamoBien'));
+
+        $this->withSession(['idUsuario' => $idAdministrador]);
+        $movimientosAdmin = $this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar');
+        $this->assertContains($idMovimientoMixto, array_column($movimientosAdmin, 'idMovimientoBien'));
+        $prestamosAdmin = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $this->assertContains($idPrestamoMixto, array_column($prestamosAdmin, 'idPrestamoBien'));
+    }
+
+    public function test_padres_sin_detalles_o_con_sala_ambigua_se_excluyen_para_usuarios_no_admin(): void
+    {
+        $programa = Programa_Estudio::query()->firstOrFail();
+        $salaAmbigua = Sala::create([
+            'idProgramaEstudio' => $programa->idProgramaEstudio,
+            'idDependencia' => $this->dependencia->idDependencia,
+            'nombre' => 'Sala ambigua sintética',
+            'st_registro' => true,
+        ]);
+        $bienAmbiguo = $this->crearBienParaAmbito($salaAmbigua);
+
+        $movimientoAmbiguo = \App\Models\MovimientoBien::create([
+            'tipo' => 'ENTREGA',
+            'fechaMovimiento' => now(),
+            'nombreUsuario' => 'Prueba sintética',
+        ]);
+        \App\Models\MovimientoBienDetalle::create([
+            'idMovimientoBien' => $movimientoAmbiguo->idMovimientoBien,
+            'idBien' => $bienAmbiguo->idBien,
+        ]);
+        $movimientoVacio = \App\Models\MovimientoBien::create([
+            'tipo' => 'ENTREGA',
+            'fechaMovimiento' => now(),
+            'nombreUsuario' => 'Prueba sintética',
+        ]);
+
+        $prestamoAmbiguo = PrestamoBien::create([
+            'tipoDestinatario' => 'EXTERNO',
+            'nombreDestinatarioExterno' => 'Destinatario sintético',
+            'fechaPrestamo' => now(),
+            'fechaPrevistaRetorno' => now()->addDay()->toDateString(),
+            'estado' => 'VIGENTE',
+        ]);
+        \App\Models\PrestamoBienDetalle::create([
+            'idPrestamoBien' => $prestamoAmbiguo->idPrestamoBien,
+            'idBien' => $bienAmbiguo->idBien,
+        ]);
+        $prestamoVacio = PrestamoBien::create([
+            'tipoDestinatario' => 'EXTERNO',
+            'nombreDestinatarioExterno' => 'Destinatario sintético',
+            'fechaPrestamo' => now(),
+            'fechaPrevistaRetorno' => now()->addDay()->toDateString(),
+            'estado' => 'VIGENTE',
+        ]);
+
+        $usuario = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', [$this->dependencia->idDependencia]);
+        $this->withSession(['idUsuario' => $usuario->idUsuario]);
+        $movimientos = $this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar');
+        $this->assertNotContains($movimientoAmbiguo->idMovimientoBien, array_column($movimientos, 'idMovimientoBien'));
+        $this->assertNotContains($movimientoVacio->idMovimientoBien, array_column($movimientos, 'idMovimientoBien'));
+        $prestamos = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $this->assertNotContains($prestamoAmbiguo->idPrestamoBien, array_column($prestamos, 'idPrestamoBien'));
+        $this->assertNotContains($prestamoVacio->idPrestamoBien, array_column($prestamos, 'idPrestamoBien'));
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $movimientosAdmin = $this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar');
+        $this->assertContains($movimientoAmbiguo->idMovimientoBien, array_column($movimientosAdmin, 'idMovimientoBien'));
+        $this->assertContains($movimientoVacio->idMovimientoBien, array_column($movimientosAdmin, 'idMovimientoBien'));
+        $prestamosAdmin = $this->getJson('/movimientos-bienes/prestamos')->assertOk()->json('listar');
+        $this->assertContains($prestamoAmbiguo->idPrestamoBien, array_column($prestamosAdmin, 'idPrestamoBien'));
+        $this->assertContains($prestamoVacio->idPrestamoBien, array_column($prestamosAdmin, 'idPrestamoBien'));
+    }
+
+    public function test_snapshots_del_historial_se_filtran_por_adscripcion_historica_verificable_sin_alterar_el_movimiento(): void
+    {
+        $institucion = Institucion::query()->firstOrFail();
+        $programaA = Programa_Estudio::query()->firstOrFail();
+        $programaB = Programa_Estudio::create([
+            'idInstitucion' => $institucion->idInstitucion,
+            'nombre' => 'Programa histórico B ' . Str::random(6),
+            'st_registro' => true,
+        ]);
+        $salaProgramaA = Sala::create([
+            'idProgramaEstudio' => $programaA->idProgramaEstudio,
+            'nombre' => 'Sala histórica programa A', 'st_registro' => true,
+        ]);
+        $salaProgramaB = Sala::create([
+            'idProgramaEstudio' => $programaB->idProgramaEstudio,
+            'nombre' => 'Sala histórica programa B', 'st_registro' => true,
+        ]);
+        $salaDependenciaA = $this->sala;
+        $salaDependenciaB = Sala::create([
+            'idDependencia' => $this->dependenciaAjena->idDependencia,
+            'nombre' => 'Sala histórica dependencia B', 'st_registro' => true,
+        ]);
+        $salaAmbigua = Sala::create([
+            'idProgramaEstudio' => $programaA->idProgramaEstudio,
+            'nombre' => 'Sala histórica ambigua', 'st_registro' => true,
+        ]);
+        $salaLegacy = Sala::create([
+            'idProgramaEstudio' => $programaA->idProgramaEstudio,
+            'nombre' => 'Sala histórica migrada sin fecha', 'st_registro' => true,
+        ]);
+
+        $inicio = now()->subYears(2)->format('Y-m-d H:i:s');
+        $registrarAdscripcion = function (Sala $sala, ?int $idPrograma, ?int $idDependencia, string $tipo) use ($inicio): void {
+            DB::table('historial_adscripciones_sala')->insert([
+                'idSala' => $sala->idSala,
+                'idProgramaEstudio' => $idPrograma,
+                'idDependencia' => $idDependencia,
+                'tipoUnidad' => $tipo,
+                'nombreUnidad' => 'Unidad histórica sintética',
+                'fechaInicio' => $inicio,
+                'fechaFin' => null,
+                'motivo' => 'Fixture de autorización histórica',
+                'fechaRegistro' => now(),
+            ]);
+        };
+        $registrarAdscripcion($salaProgramaA, $programaA->idProgramaEstudio, null, 'PROGRAMA');
+        $registrarAdscripcion($salaProgramaB, $programaB->idProgramaEstudio, null, 'PROGRAMA');
+        $registrarAdscripcion($salaDependenciaA, null, $this->dependencia->idDependencia, 'DEPENDENCIA');
+        $registrarAdscripcion($salaDependenciaB, null, $this->dependenciaAjena->idDependencia, 'DEPENDENCIA');
+        $registrarAdscripcion($salaAmbigua, $programaA->idProgramaEstudio, null, 'PROGRAMA');
+        $registrarAdscripcion($salaAmbigua, $programaA->idProgramaEstudio, null, 'PROGRAMA');
+        DB::table('historial_adscripciones_sala')->insert([
+            'idSala' => $salaLegacy->idSala,
+            'idProgramaEstudio' => $programaA->idProgramaEstudio,
+            'idDependencia' => null,
+            'tipoUnidad' => 'PROGRAMA',
+            'nombreUnidad' => 'Programa histórico migrado',
+            'fechaInicio' => null,
+            'fechaFin' => null,
+            'motivo' => 'Fixture de adscripción migrada sin fecha exacta',
+            'fechaRegistro' => now(),
+        ]);
+
+        $grupoA = Grupo::create(['idSala' => $salaProgramaA->idSala, 'nombre' => 'Grupo A histórico privado', 'st_registro' => true]);
+        $grupoB = Grupo::create(['idSala' => $salaProgramaB->idSala, 'nombre' => 'Grupo B histórico privado', 'st_registro' => true]);
+        $gruposPorSala = [
+            (int) $salaProgramaA->idSala => $grupoA,
+            (int) $salaProgramaB->idSala => $grupoB,
+        ];
+        $bien = $this->crearBienParaAmbito($salaProgramaA);
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $crearMovimiento = function (?Sala $origen, ?Sala $destino, string $nombreOrigen, string $nombreDestino, bool $conGrupos = true) use ($bien, $gruposPorSala): int {
+            $idMovimiento = $this->registrarMovimientoSintetico([$bien]);
+            $fecha = now()->subDay()->format('Y-m-d H:i:s');
+            DB::table('movimientos_bien')->where('idMovimientoBien', $idMovimiento)->update(['fechaMovimiento' => $fecha]);
+            $idDetalle = DB::table('movimiento_bien_detalles')->where('idMovimientoBien', $idMovimiento)->value('idMovimientoBienDetalle');
+            DB::table('movimiento_bien_detalles')->where('idMovimientoBienDetalle', $idDetalle)->update([
+                'idSalaOrigen' => $origen?->idSala,
+                'nombreSalaOrigen' => $nombreOrigen,
+                'idSalaDestino' => $destino?->idSala,
+                'nombreSalaDestino' => $nombreDestino,
+                'idPersonalAnterior' => $this->personal->idPersonal,
+                'idPersonalNuevo' => $this->personal->idPersonal,
+                'nombrePersonalAnterior' => 'Responsable origen privado',
+                'nombrePersonalNuevo' => 'Responsable destino privado',
+                'gruposSnapshotCompleto' => true,
+            ]);
+            if ($conGrupos) {
+                $filasGrupos = [];
+                foreach (['origen' => $origen, 'destino' => $destino] as $lado => $sala) {
+                    $grupo = $sala ? ($gruposPorSala[(int) $sala->idSala] ?? null) : null;
+                    if ($grupo) {
+                        $filasGrupos[] = [
+                            'idMovimientoBienDetalle' => $idDetalle,
+                            'lado' => $lado,
+                            'idGrupo' => $grupo->idGrupo,
+                            'nombreGrupo' => $grupo->nombre,
+                        ];
+                    }
+                }
+                if ($filasGrupos !== []) DB::table('movimiento_bien_detalle_grupos')->insert($filasGrupos);
+            }
+            return (int) $idMovimiento;
+        };
+
+        $idMismoAmbito = $crearMovimiento($salaProgramaA, $salaProgramaA, 'Sala A origen', 'Sala A destino');
+        $idDosAmbitos = $crearMovimiento($salaDependenciaA, $salaProgramaA, 'Sala dependencia A origen', 'Sala programa A destino');
+        $idProgramaAjeno = $crearMovimiento($salaProgramaB, $salaProgramaA, 'Sala programa B privada', 'Sala A destino');
+        $idDependenciaAjena = $crearMovimiento($salaDependenciaB, $salaProgramaA, 'Sala dependencia B privada', 'Sala A destino');
+        $idDestinoAjeno = $crearMovimiento($salaProgramaA, $salaProgramaB, 'Sala A origen', 'Sala programa B privada');
+        $idNoVerificable = $crearMovimiento(null, $salaProgramaA, 'Sala histórica sin ID privada', 'Sala A destino');
+        $idAmbiguo = $crearMovimiento($salaAmbigua, $salaProgramaA, 'Sala ambigua privada', 'Sala A destino');
+        $idLegacy = $crearMovimiento($salaLegacy, $salaProgramaA, 'Sala migrada sin fecha privada', 'Sala A destino');
+        $idResponsableSoloEnOrigen = $crearMovimiento($salaProgramaB, $salaProgramaA, 'Sala programa B privada', 'Sala A destino');
+        $idDetalleResponsable = DB::table('movimiento_bien_detalles')->where('idMovimientoBien', $idResponsableSoloEnOrigen)->value('idMovimientoBienDetalle');
+        DB::table('movimiento_bien_detalles')->where('idMovimientoBienDetalle', $idDetalleResponsable)->update([
+            'idPersonalNuevo' => null,
+            'nombrePersonalNuevo' => null,
+        ]);
+
+        $coordinador = $this->crearUsuarioConProgramas([$programaA->idProgramaEstudio], [$this->dependencia->idDependencia]);
+        $asistente = $this->crearUsuarioConDependencias('ASISTENTE DE SALA', [$this->dependencia->idDependencia]);
+        DB::table('usuario_programaestudios')->insert([
+            'idUsuario' => $asistente->idUsuario, 'idProgramaEstudio' => $programaA->idProgramaEstudio,
+            'acceso' => true, 'pcTerminalCrea' => 'TEST',
+        ]);
+        $consulta = $this->crearUsuarioConDependencias('CONSULTA', [$this->dependencia->idDependencia]);
+        DB::table('usuario_programaestudios')->insert([
+            'idUsuario' => $consulta->idUsuario, 'idProgramaEstudio' => $programaA->idProgramaEstudio,
+            'acceso' => true, 'pcTerminalCrea' => 'TEST',
+        ]);
+
+        foreach ([$coordinador, $asistente, $consulta] as $usuario) {
+            $this->withSession(['idUsuario' => $usuario->idUsuario]);
+            $respuesta = $this->getJson('/movimientos-bienes/listar')->assertOk();
+            $porId = collect($respuesta->json('listar'))->keyBy('idMovimientoBien');
+            foreach ([$idMismoAmbito, $idDosAmbitos, $idProgramaAjeno, $idDependenciaAjena, $idDestinoAjeno, $idNoVerificable, $idAmbiguo, $idLegacy, $idResponsableSoloEnOrigen] as $id) {
+                $this->assertTrue($porId->has($id), 'El movimiento autorizado por la sala actual debe conservarse.');
+            }
+            $mismo = $porId[$idMismoAmbito]['detalles'][0];
+            $this->assertSame('Sala A origen', $mismo['nombreSalaOrigen']);
+            $this->assertSame('Sala A destino', $mismo['nombreSalaDestino']);
+            $this->assertSame('Responsable origen privado', $mismo['nombrePersonalAnterior']);
+            $this->assertSame('Responsable destino privado', $mismo['nombrePersonalNuevo']);
+            $this->assertTrue($mismo['grupos_snapshot_completo']);
+            $this->assertSame(['origen', 'destino'], $mismo['grupos_snapshot_lados_visibles']);
+            $this->assertEqualsCanonicalizing(['Grupo A histórico privado', 'Grupo A histórico privado'], collect($mismo['grupos_snapshot'])->pluck('nombreGrupo')->all());
+            $dosAmbitos = $porId[$idDosAmbitos]['detalles'][0];
+            $this->assertSame('Sala dependencia A origen', $dosAmbitos['nombreSalaOrigen']);
+            $this->assertSame('Sala programa A destino', $dosAmbitos['nombreSalaDestino']);
+            $this->assertSame(['origen', 'destino'], $dosAmbitos['grupos_snapshot_lados_visibles']);
+
+            foreach ([$idProgramaAjeno, $idDependenciaAjena] as $id) {
+                $detalle = $porId[$id]['detalles'][0];
+                $this->assertNull($detalle['nombreSalaOrigen']);
+                $this->assertNull($detalle['nombrePersonalAnterior']);
+                $this->assertSame('Sala A destino', $detalle['nombreSalaDestino']);
+                $this->assertSame('Responsable destino privado', $detalle['nombrePersonalNuevo']);
+                $this->assertFalse($detalle['grupos_snapshot_completo']);
+                $this->assertSame(['destino'], $detalle['grupos_snapshot_lados_visibles']);
+                $this->assertSame(['Grupo A histórico privado'], collect($detalle['grupos_snapshot'])->pluck('nombreGrupo')->all());
+            }
+            $destinoAjeno = $porId[$idDestinoAjeno]['detalles'][0];
+            $this->assertSame('Sala A origen', $destinoAjeno['nombreSalaOrigen']);
+            $this->assertNull($destinoAjeno['nombreSalaDestino']);
+            $this->assertNull($destinoAjeno['nombrePersonalNuevo']);
+            $this->assertSame(['origen'], $destinoAjeno['grupos_snapshot_lados_visibles']);
+            $this->assertSame(['Grupo A histórico privado'], collect($destinoAjeno['grupos_snapshot'])->pluck('nombreGrupo')->all());
+            $this->assertNull($porId[$idNoVerificable]['detalles'][0]['nombreSalaOrigen']);
+            $this->assertNull($porId[$idAmbiguo]['detalles'][0]['nombreSalaOrigen']);
+            $this->assertNull($porId[$idLegacy]['detalles'][0]['nombreSalaOrigen']);
+            $this->assertSame(['destino'], $porId[$idNoVerificable]['detalles'][0]['grupos_snapshot_lados_visibles']);
+            $this->assertSame(['destino'], $porId[$idAmbiguo]['detalles'][0]['grupos_snapshot_lados_visibles']);
+            $this->assertSame(['destino'], $porId[$idLegacy]['detalles'][0]['grupos_snapshot_lados_visibles']);
+
+            $json = json_encode($respuesta->json('listar'), JSON_THROW_ON_ERROR);
+            foreach (['Sala programa B privada', 'Sala dependencia B privada', 'Sala histórica sin ID privada', 'Sala ambigua privada', 'Sala migrada sin fecha privada', 'Grupo origen privado', 'Grupo destino privado'] as $secreto) {
+                $this->assertStringNotContainsString($secreto, $json);
+            }
+            foreach (['idSalaOrigen', 'idSalaDestino', 'idGrupo', 'idPersonalAnterior', 'idPersonalNuevo'] as $campo) {
+                $this->assertStringNotContainsString('"' . $campo . '"', $json);
+            }
+            $this->assertStringNotContainsString("Grupo B hist\u{00f3}rico privado", $json);
+            $resultadoFiltroPersonal = $this->getJson('/movimientos-bienes/listar?idPersonal=' . $this->personal->idPersonal)->assertOk();
+            $this->assertNotContains($idResponsableSoloEnOrigen, array_column($resultadoFiltroPersonal->json('listar'), 'idMovimientoBien'));
+        }
+
+        $usuarioDosAmbitos = $this->crearUsuarioConProgramas([$programaA->idProgramaEstudio, $programaB->idProgramaEstudio]);
+        $this->withSession(['idUsuario' => $usuarioDosAmbitos->idUsuario]);
+        $detalleDosAmbitos = collect($this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar'))
+            ->firstWhere('idMovimientoBien', $idProgramaAjeno)['detalles'][0];
+        $this->assertSame('Sala programa B privada', $detalleDosAmbitos['nombreSalaOrigen']);
+        $this->assertSame('Sala A destino', $detalleDosAmbitos['nombreSalaDestino']);
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $admin = collect($this->getJson('/movimientos-bienes/listar')->assertOk()->json('listar'))
+            ->firstWhere('idMovimientoBien', $idProgramaAjeno)['detalles'][0];
+        $this->assertSame('Sala programa B privada', $admin['nombreSalaOrigen']);
+        $this->assertSame('Responsable origen privado', $admin['nombrePersonalAnterior']);
+        $this->assertTrue($admin['grupos_snapshot_completo']);
+        $this->assertEqualsCanonicalizing(["Grupo B hist\u{00f3}rico privado", "Grupo A hist\u{00f3}rico privado"], collect($admin['grupos_snapshot'])->pluck('nombreGrupo')->all());
+        $this->assertDatabaseHas('movimiento_bien_detalles', [
+            'nombreSalaOrigen' => 'Sala programa B privada',
+            'nombrePersonalAnterior' => 'Responsable origen privado',
+        ]);
+    }
+
+    private function crearBienParaAmbito(Sala $sala): Bien
+    {
+        return Bien::create([
+            'idSala' => $sala->idSala,
+            'idTipo' => $this->bien->idTipo,
+            'idEstado' => $this->bien->idEstado,
+            'idEstadoOperativo' => EstadoOperativoBien::where('codigo', 'DISPONIBLE')->value('idEstadoOperativo'),
+            'descripcion' => 'Bien sintético de autorización mixta ' . Str::random(8),
+        ]);
+    }
+
+    private function registrarMovimientoSintetico(array $bienes): int
+    {
+        return $this->postJson('/movimientos-bienes/registrar', [
+                'tipo' => 'ENTREGA',
+                'bienes' => array_map(fn (Bien $bien) => $bien->idBien, $bienes),
+                'idPersonalNuevo' => $this->personal->idPersonal,
+            ])->assertOk()->json('idMovimientoBien');
+    }
+
+    private function registrarPrestamoSintetico(array $bienes): int
+    {
+        return $this->postJson('/movimientos-bienes/prestar', [
+                'tipoDestinatario' => 'EXTERNO',
+                'nombreDestinatarioExterno' => 'Destinatario sintético de prueba',
+                'fechaPrevistaRetorno' => now()->addDays(2)->toDateString(),
+                'bienes' => array_map(fn (Bien $bien) => $bien->idBien, $bienes),
+            ])->assertOk()->json('idPrestamoBien');
+    }
+
+    private function crearUsuarioConDependencias(string $nombreRol, array $idsDependencias): Usuario
+    {
+        $rol = Rol::firstOrCreate(['nombreRol' => $nombreRol], ['descripcion' => 'Rol sintético', 'st_registro' => true]);
+        $personal = Personal::create([
+            'nombre' => 'Usuario sintético',
+            'apellido' => 'Ámbito mixto',
+            'dni' => (string) random_int(10000000, 99999999),
+            'st_registro' => true,
+        ]);
+        $usuario = Usuario::create([
+            'nickname' => Str::lower(Str::random(16)),
+            'password' => Str::random(24),
+            'idPersonal' => $personal->idPersonal,
+            'idRol' => $rol->idRol,
+            'st_registro' => true,
+        ]);
+        foreach ($idsDependencias as $idDependencia) {
+            DB::table('usuario_dependencias')->insert([
+                'idUsuario' => $usuario->idUsuario,
+                'idDependencia' => $idDependencia,
+                'acceso' => true,
+            ]);
+        }
+
+        return $usuario;
+    }
+
+    private function crearUsuarioConProgramas(array $idsProgramas, array $idsDependencias = []): Usuario
+    {
+        $usuario = $this->crearUsuarioConDependencias('COORDINADOR DE AREA', $idsDependencias);
+        foreach ($idsProgramas as $idPrograma) {
+            DB::table('usuario_programaestudios')->insert([
+                'idUsuario' => $usuario->idUsuario,
+                'idProgramaEstudio' => $idPrograma,
+                'acceso' => true,
+                'pcTerminalCrea' => 'TEST',
+            ]);
+        }
+
+        return $usuario;
     }
 
     public function test_coordinador_de_dependencia_necesita_permiso_explicito_para_inventariar(): void

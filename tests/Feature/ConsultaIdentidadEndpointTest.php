@@ -65,7 +65,7 @@ class ConsultaIdentidadEndpointTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_coordinador_consulta_solo_con_programa_operativo_autorizado(): void
+    public function test_coordinador_no_consulta_identidad_externa_sin_vinculo_verificable(): void
     {
         $permitido = $this->crearPrograma();
         $ajeno = $this->crearPrograma();
@@ -76,7 +76,7 @@ class ConsultaIdentidadEndpointTest extends TestCase
 
         $this->postJson(route('personal.consultar-identidad'), $payload + [
             'idProgramaEstudio' => $permitido->idProgramaEstudio,
-        ])->assertOk()->assertJsonPath('estado', 'sugerencia_disponible');
+        ])->assertForbidden()->assertJsonPath('estado', 'no_autorizado');
 
         $this->postJson(route('personal.consultar-identidad'), $payload + [
             'idProgramaEstudio' => $ajeno->idProgramaEstudio,
@@ -85,10 +85,10 @@ class ConsultaIdentidadEndpointTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private');
 
         $this->postJson(route('personal.consultar-identidad'), $payload)
-            ->assertUnprocessable()
-            ->assertJsonPath('estado', 'contexto_invalido');
+            ->assertForbidden()
+            ->assertJsonPath('estado', 'no_autorizado');
 
-        $this->assertSame(['CE-1234'], $proveedor->documentosConsultados);
+        $this->assertSame([], $proveedor->documentosConsultados);
     }
 
     public function test_asistente_y_consulta_no_pueden_usar_el_endpoint(): void

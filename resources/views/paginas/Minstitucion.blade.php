@@ -12,9 +12,11 @@
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <h4 class="mb-0">Catálogo de instituciones</h4>
+            @if (\App\Helpers\Permisos::esAdmin())
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarInstitucion">
                 <i class="bi bi-plus-lg"></i> Nueva institución
             </button>
+            @endif
         </div>
 
         <div id="institucionDataTableShell" class="estructura-datatable-shell" aria-busy="false">
@@ -46,6 +48,7 @@
 
 @push('scripts')
     <script>
+        window.puedeAdministrarInstituciones = @json(\App\Helpers\Permisos::esAdmin());
         window.urlListar = "{{ route('institucion.lista') }}";
         window.urlAgregar = "{{ route('institucion.agregar') }}";
         window.urlObtenerId = "{{ route('obtener.institucion') }}";

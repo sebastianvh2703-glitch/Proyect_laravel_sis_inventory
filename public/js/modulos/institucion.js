@@ -1,4 +1,5 @@
 $(document).ready(function () {
+    const puedeAdministrarInstituciones = !!window.puedeAdministrarInstituciones;
     const modalInstitucion = new bootstrap.Modal(document.getElementById('agregarInstitucion'));
     const $contenedorInstituciones = $('#institucionDataTableShell');
     const $estadoListaInstituciones = $('#estadoTablaInstituciones');
@@ -44,6 +45,7 @@ $(document).ready(function () {
                 return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
             { data: 'idInstitucion', orderable: false, render: function (id) {
+                if (!puedeAdministrarInstituciones) return '';
                 return `
                     <div class="d-flex justify-content-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
@@ -97,6 +99,10 @@ $(document).ready(function () {
     $('#frmInstitucion').on('submit', function (e) {
         e.preventDefault();
         const id = $('#idInstitucion').val();
+        if (!puedeAdministrarInstituciones) {
+            mostrarNotyf('error', 'Solo el Administrador puede modificar instituciones.');
+            return;
+        }
         const ruc = $('#rucInstitucion').val().trim();
         const nombre = $('#nombreInstitucion').val().trim();
         const fundadoEn = $('#fundadoEnInstitucion').val();
@@ -152,6 +158,7 @@ $(document).ready(function () {
     });
 
     $('#dtInstitucion tbody').on('click', '.btnEditar', function () {
+        if (!puedeAdministrarInstituciones) return;
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_institucion: id }, function (response) {
             const institucion = response.institucion;
@@ -172,6 +179,7 @@ $(document).ready(function () {
     });
 
     $('#dtInstitucion tbody').on('click', '.btnEliminar', function () {
+        if (!puedeAdministrarInstituciones) return;
         const id = $(this).data('id');
         Mconfirmar('Eliminar institución', '¿Deseas desactivar esta institución?', function () {
             $.ajax({

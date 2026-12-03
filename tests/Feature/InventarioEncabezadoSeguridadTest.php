@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Bien;
 use App\Models\Detalle_Inventario;
+use App\Models\Dependencia;
 use App\Models\Estado;
 use App\Models\Grupo;
 use App\Models\Institucion;
@@ -161,8 +162,9 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         $this->withAuthenticatedSession([
             'nomRol' => 'Coordinador de Area',
             'programas' => [$this->programa->idProgramaEstudio, $programaDestino->idProgramaEstudio],
-        ])
-            ->postJson('/inventario/editar', $this->datosActualizacion($inventario, [
+        ]);
+        $this->permitirInventariar((int) session('idUsuario'));
+        $this->postJson('/inventario/editar', $this->datosActualizacion($inventario, [
                 'idProgramaEstudio' => $programaDestino->idProgramaEstudio,
                 'idSala' => $salaDestino->idSala,
             ]))->assertOk();
@@ -310,7 +312,11 @@ class InventarioEncabezadoSeguridadTest extends TestCase
             $this->withAuthenticatedSession([
                 'nomRol' => $rol,
                 'programas' => [$this->programa->idProgramaEstudio],
-            ])->postJson('/inventario/editar', $this->datosActualizacion($inventario, [
+            ]);
+            if ($rol !== 'Administrador') {
+                $this->permitirInventariar((int) session('idUsuario'));
+            }
+            $this->postJson('/inventario/editar', $this->datosActualizacion($inventario, [
                 'idSala' => $salaDestino->idSala,
             ]))->assertOk();
 
@@ -409,6 +415,7 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         $this->crearDetalle($inventarioCierre);
 
         $usuario = $this->crearUsuarioResponsable($this->crearPersonal('Coordinador autorizado'), 'COORDINADOR DE AREA', $this->programa);
+        $this->permitirInventariar($usuario->idUsuario);
         $this->withAuthenticatedSession(['idUsuario' => $usuario->idUsuario]);
 
         $this->postJson('/inventario/estado', [
@@ -729,6 +736,14 @@ class InventarioEncabezadoSeguridadTest extends TestCase
             'idCoordinadorArea' => $usuarioInactivo->idPersonal,
         ])->assertUnprocessable();
         $this->assertDatabaseMissing('inventarios', ['idSala' => $salaCuentaInactiva->idSala]);
+
+        $salaInactiva = $this->crearSala($this->programa, 'Sala inactiva no crea inventario');
+        $salaInactiva->update(['st_registro' => false]);
+        $this->postJson('/inventario/agregar', $base + [
+            'idSala' => $salaInactiva->idSala,
+            'idCoordinadorArea' => $this->coordinador->idPersonal,
+        ])->assertUnprocessable();
+        $this->assertDatabaseMissing('inventarios', ['idSala' => $salaInactiva->idSala]);
     }
 
     public function test_actualizar_otros_campos_conserva_responsables_y_snapshots(): void
@@ -1131,6 +1146,169 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         ]);
     }
 
+    public function test_administrador_reabre_inventario_cerrado_de_sala_inactiva_con_trazabilidad_sin_alterar_sala(): void
+    {
+        $sala = $this->crearSala($this->programa, 'Sala histórica inactiva');
+        $sala->update(['st_registro' => false]);
+        $inventario = $this->crearInventario($this->programa, $sala, 'CERRADO', '00000191');
+        $inventario->update(['fechaCierre' => '2026-11-10 10:15:00']);
+        $this->crearDetalle($inventario);
+        $otro = $this->crearInventario($this->programa, $this->otraSala, 'CERRADO', '00000192');
+        $administrador = $this->crearUsuarioResponsable(
+            $this->crearPersonal('Administrador excepción sala inactiva'),
+            'ADMINISTRADOR',
+            $this->programa
+        );
+        $motivo = 'Revisión administrativa de inventario histórico';
+        $fecha = \Carbon\Carbon::parse('2026-12-03 09:30:00');
+        \Carbon\Carbon::setTestNow($fecha);
+
+        try {
+            $this->withAuthenticatedSession(['idUsuario' => $administrador->idUsuario])
+                ->postJson('/inventario/estado', [
+                    'id_inventario' => $inventario->idInventario,
+                    'st_inventario' => 'ABIERTO',
+                    'motivo_reapertura' => $motivo,
+                ])->assertOk();
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+
+        $this->assertDatabaseHas('inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'st_inventario' => 'ABIERTO',
+            'fechaCierre' => '2026-11-10 10:15:00',
+            'idSala' => $sala->idSala,
+        ]);
+        $this->assertDatabaseHas('salas', [
+            'idSala' => $sala->idSala,
+            'st_registro' => false,
+            'idProgramaEstudio' => $this->programa->idProgramaEstudio,
+            'idDependencia' => null,
+        ]);
+        $this->assertDatabaseHas('inventario_reaperturas', [
+            'idInventario' => $inventario->idInventario,
+            'idUsuario' => $administrador->idUsuario,
+            'estadoAnterior' => 'CERRADO',
+            'motivo' => $motivo,
+            'fechaReapertura' => '2026-12-03 09:30:00',
+        ]);
+        $this->assertDatabaseHas('inventarios', [
+            'idInventario' => $otro->idInventario,
+            'st_inventario' => 'CERRADO',
+        ]);
+        $this->assertDatabaseCount('inventario_reaperturas', 1);
+        $this->assertDatabaseHas('detalle_inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'st_registro' => true,
+        ]);
+    }
+
+    public function test_reapertura_de_sala_inactiva_rechaza_roles_no_administradores_y_admin_sin_cuenta_vigente(): void
+    {
+        $sala = $this->crearSala($this->programa, 'Sala inactiva no autorizada');
+        $sala->update(['st_registro' => false]);
+        $inventario = $this->crearInventario($this->programa, $sala, 'CERRADO', '00000193');
+        $usuarios = [
+            $this->crearUsuarioResponsable($this->crearPersonal('Coordinador sala inactiva'), 'COORDINADOR DE AREA', $this->programa),
+            $this->crearUsuarioResponsable($this->crearPersonal('Asistente sala inactiva'), 'ASISTENTE DE SALA', $this->programa),
+            $this->crearUsuarioResponsable($this->crearPersonal('Consulta sala inactiva'), 'CONSULTA', $this->programa),
+        ];
+
+        foreach ($usuarios as $usuario) {
+            $this->withAuthenticatedSession(['idUsuario' => $usuario->idUsuario])
+                ->postJson('/inventario/estado', [
+                    'id_inventario' => $inventario->idInventario,
+                    'st_inventario' => 'ABIERTO',
+                    'motivo_reapertura' => 'Intento de reapertura no autorizado',
+                ])->assertForbidden();
+        }
+
+        $administrador = $this->crearUsuarioResponsable(
+            $this->crearPersonal('Administrador cuenta inactiva'),
+            'ADMINISTRADOR',
+            $this->programa
+        );
+        $this->withAuthenticatedSession(['idUsuario' => $administrador->idUsuario]);
+        $administrador->update(['st_registro' => false]);
+        $respuestaInhabilitado = $this->postJson('/inventario/estado', [
+            'id_inventario' => $inventario->idInventario,
+            'st_inventario' => 'ABIERTO',
+            'motivo_reapertura' => 'Intento de administrador inhabilitado',
+        ]);
+        $this->assertContains($respuestaInhabilitado->getStatusCode(), [302, 403]);
+
+        $this->assertDatabaseHas('inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'st_inventario' => 'CERRADO',
+        ]);
+        $this->assertDatabaseCount('inventario_reaperturas', 0);
+    }
+
+    public function test_reapertura_administrativa_rechaza_adscripcion_doble_o_ausente(): void
+    {
+        $administrador = $this->crearUsuarioResponsable(
+            $this->crearPersonal('Administrador adscripción inválida'),
+            'ADMINISTRADOR',
+            $this->programa
+        );
+        $doble = $this->crearSala($this->programa, 'Sala doble adscripción');
+        $dependencia = Dependencia::create(['nombre' => 'Dependencia sintética', 'st_registro' => true]);
+        $doble->update(['idDependencia' => $dependencia->idDependencia, 'st_registro' => false]);
+        $sinAdscripcion = $this->crearSala($this->programa, 'Sala sin adscripción');
+        $sinAdscripcion->update(['idProgramaEstudio' => null, 'st_registro' => false]);
+        $inventarios = [
+            $this->crearInventario($this->programa, $doble, 'CERRADO', '00000194'),
+            $this->crearInventario($this->programa, $sinAdscripcion, 'CERRADO', '00000195'),
+        ];
+        $inventarios[1]->update(['idProgramaEstudio' => null]);
+
+        foreach ($inventarios as $inventario) {
+            $this->withAuthenticatedSession(['idUsuario' => $administrador->idUsuario])
+                ->postJson('/inventario/estado', [
+                    'id_inventario' => $inventario->idInventario,
+                    'st_inventario' => 'ABIERTO',
+                    'motivo_reapertura' => 'Reapertura con adscripción no verificable',
+                ])->assertUnprocessable();
+            $this->assertDatabaseHas('inventarios', [
+                'idInventario' => $inventario->idInventario,
+                'st_inventario' => 'CERRADO',
+            ]);
+        }
+
+        $this->assertDatabaseCount('inventario_reaperturas', 0);
+    }
+
+    public function test_administrador_no_puede_cambiar_otro_estado_de_inventario_en_sala_inactiva(): void
+    {
+        $sala = $this->crearSala($this->programa, 'Sala inactiva sin excepción general');
+        $sala->update(['st_registro' => false]);
+        $inventario = $this->crearInventario($this->programa, $sala, 'ABIERTO', '00000196');
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/inventario/estado', [
+                'id_inventario' => $inventario->idInventario,
+                'st_inventario' => 'CERRADO',
+            ])->assertForbidden();
+
+        $this->assertDatabaseHas('inventarios', [
+            'idInventario' => $inventario->idInventario,
+            'st_inventario' => 'ABIERTO',
+        ]);
+        $this->assertDatabaseCount('inventario_reaperturas', 0);
+    }
+
+    public function test_administrador_no_puede_reabrir_un_inventario_inexistente(): void
+    {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/inventario/estado', [
+                'id_inventario' => 99999999,
+                'st_inventario' => 'ABIERTO',
+                'motivo_reapertura' => 'Inventario inexistente para prueba',
+            ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('inventario_reaperturas', 0);
+    }
+
     public function test_coordinador_autorizado_reabre_y_queda_registrado_como_actor(): void
     {
         $inventario = $this->crearInventario($this->programa, $this->sala, 'CERRADO', '00000080');
@@ -1140,6 +1318,7 @@ class InventarioEncabezadoSeguridadTest extends TestCase
             'COORDINADOR DE AREA',
             $this->programa
         );
+        $this->permitirInventariar($coordinador->idUsuario);
         $fechaReapertura = \Carbon\Carbon::parse('2026-11-11 12:30:00');
         \Carbon\Carbon::setTestNow($fechaReapertura);
 
@@ -1317,6 +1496,15 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         ]);
 
         return $usuario;
+    }
+
+    private function permitirInventariar(int $idUsuario): void
+    {
+        DB::table('usuario_permisos_bienes')->insert([
+            'idUsuario' => $idUsuario,
+            'accion' => 'inventariar',
+            'permitido' => true,
+        ]);
     }
 
     private function crearInventario(

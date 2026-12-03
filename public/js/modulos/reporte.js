@@ -2,6 +2,7 @@ $(document).ready(function () {
     let inventarioSeleccionadoId = null;
     let solicitudSalas = 0;
     let solicitudInventarios = 0;
+    let filtrosReporteCargados = false;
 
     function escaparHtml(valor) {
         return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
@@ -88,15 +89,29 @@ $(document).ready(function () {
             } }
         ],
         language: {
-            emptyTable: 'No hay inventarios para este filtro.',
+            emptyTable: '',
             zeroRecords: 'No se encontraron resultados.'
         }
     });
+
+    function actualizarEstadoTablaReporte(estado, mensaje = '') {
+        const $estado = $('#reporteTablaEstado');
+        if (!$estado.length) return;
+        const $shell = $('#reporteTablaShell');
+        const mostrar = estado === 'loading' || estado === 'error' || estado === 'empty';
+        $estado.prop('hidden', !mostrar).removeClass('is-loading is-loaded is-empty is-error').addClass(`is-${estado}`);
+        $estado.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+        $shell.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
+        $estado.find('.spinner-border').prop('hidden', estado !== 'loading');
+        $estado.find('[data-reporte-table-message]').text(mensaje);
+        $estado.find('[data-reporte-table-retry]').prop('hidden', estado !== 'error');
+    }
 
     function cargarFiltros() {
         $.when($.get(window.urlListarProgramas), $.get(window.urlListarDependencias)).done(function (programasResult, dependenciasResult) {
             const programas = programasResult[0].listar || [];
             const dependencias = dependenciasResult[0].listar || [];
+            filtrosReporteCargados = true;
             const $programa = $('#programaReporte').empty().append('<option value="">Todos los programas</option>');
             const $dependencia = $('#dependenciaReporte').empty().append('<option value="">Todas las dependencias</option>');
             programas.forEach(p => $programa.append($('<option>', { value: p.idProgramaEstudio, text: p.nombre || 'Programa sin nombre' })));
@@ -107,6 +122,7 @@ $(document).ready(function () {
             actualizarTituloReporte();
             listarInventarios();
         }).fail(function () {
+            actualizarEstadoTablaReporte('error', 'No se pudieron cargar los filtros organizacionales.');
             mostrarNotyf('error', 'No se pudieron cargar los filtros organizacionales.');
         });
     }
@@ -155,6 +171,7 @@ $(document).ready(function () {
 
     function listarInventarios() {
         const solicitud = ++solicitudInventarios;
+        actualizarEstadoTablaReporte('loading', table.rows().count() ? 'Actualizando inventarios…' : 'Cargando inventarios…');
         const idPrograma = $('#programaReporte').val();
         const idDependencia = $('#dependenciaReporte').val();
         const idSala = $('#salaReporte').val();
@@ -165,8 +182,15 @@ $(document).ready(function () {
             id_sala: idSala || undefined
         }, function (response) {
             if (solicitud !== solicitudInventarios) return;
+            if (!Array.isArray(response?.listar)) {
+                actualizarEstadoTablaReporte('error', 'No se pudo interpretar la lista de inventarios.');
+                mostrarNotyf('error', 'La respuesta de inventarios no tiene el formato esperado.');
+                return;
+            }
             const inventarios = response.listar || [];
+            table.settings()[0].oLanguage.sZeroRecords = inventarios.length ? 'No se encontraron resultados.' : '';
             table.clear().rows.add(inventarios).draw();
+            actualizarEstadoTablaReporte(inventarios.length ? 'loaded' : 'empty', inventarios.length ? '' : 'No hay inventarios disponibles para los filtros seleccionados.');
             if (inventarioSeleccionadoId && !inventarios.some(item => String(item.idInventario) === String(inventarioSeleccionadoId))) {
                 inventarioSeleccionadoId = null;
             }
@@ -177,9 +201,15 @@ $(document).ready(function () {
             actualizarTituloReporte();
         }).fail(function () {
             if (solicitud !== solicitudInventarios) return;
+            actualizarEstadoTablaReporte('error', table.rows().count() ? 'No se pudieron actualizar los inventarios. Se conservan los resultados anteriores.' : 'No se pudieron cargar los inventarios.');
             mostrarNotyf('error', 'No se pudieron actualizar los inventarios. Se conservan los resultados anteriores.');
         });
     }
+
+    $('[data-reporte-table-retry]').on('click', function () {
+        if (!filtrosReporteCargados) cargarFiltros();
+        else listarInventarios();
+    });
 
     $('#programaReporte').on('change', function () {
         const idPrograma = $(this).val();

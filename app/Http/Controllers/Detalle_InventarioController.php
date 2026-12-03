@@ -7,12 +7,37 @@ use App\Models\Detalle_Inventario;
 use App\Models\Inventario;
 use App\Models\Sala;
 use App\Models\Usuario;
+use App\Services\AlcanceOrganizacional;
 use App\Helpers\Permisos;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Detalle_InventarioController extends Controller
 {
+
+    private function protegerSnapshotsCustodio(Collection $detalles): void
+    {
+        if ($detalles->isEmpty()) {
+            return;
+        }
+
+        $alcance = app(AlcanceOrganizacional::class);
+        $usuario = $alcance->usuarioActual();
+        if ($alcance->esAdministrador($usuario)) {
+            return;
+        }
+
+        $ids = $detalles->pluck('idCustodioSnapshot')->filter()->unique()->values()->all();
+        $autorizados = array_flip($alcance->idsPersonalesEnAmbito($usuario, $ids));
+        foreach ($detalles as $detalle) {
+            $idPersonal = (int) ($detalle->idCustodioSnapshot ?? 0);
+            if ($idPersonal <= 0 || !isset($autorizados[$idPersonal])) {
+                $detalle->setAttribute('idCustodioSnapshot', null);
+                $detalle->setAttribute('nombreCustodioSnapshot', null);
+            }
+        }
+    }
 
     private function asegurarAccesoInventario(Inventario $inventario): void
     {
@@ -29,11 +54,7 @@ class Detalle_InventarioController extends Controller
         $query = Inventario::query()->where('st_registro', true);
 
         if (!$alcance->esAdministrador($usuario)) {
-            $idsProgramas = $alcance->idsProgramas($usuario);
-            $idsDependencias = $alcance->idsDependencias($usuario);
-            $query->whereHas('sala', fn ($sala) => $sala
-                ->whereIn('idProgramaEstudio', $idsProgramas ?: [0])
-                ->orWhereIn('idDependencia', $idsDependencias ?: [0]));
+            $query->whereHas('sala', fn ($sala) => $alcance->aplicarAmbitoSalas($sala, $usuario));
         }
 
         $inventario = $query->findOrFail($idInventario);
@@ -55,12 +76,8 @@ class Detalle_InventarioController extends Controller
         $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
 
         if ($rol !== 'ADMINISTRADOR') {
-            $idsPermitidos = Usuario::idsProgramasPermitidosParaSesion($idUsuario);
-            $idsDependencias = app(\App\Services\AlcanceOrganizacional::class)->idsDependencias($usuario);
-            $query->where(function ($ambito) use ($idsPermitidos, $idsDependencias) {
-                $ambito->whereIn('idProgramaEstudio', $idsPermitidos ?: [0])
-                    ->orWhereHas('sala', fn ($sala) => $sala->whereIn('idDependencia', $idsDependencias ?: [0]));
-            });
+            $alcance = app(\App\Services\AlcanceOrganizacional::class);
+            $query->whereHas('sala', fn ($sala) => $alcance->aplicarAmbitoSalas($sala, $usuario));
         }
 
         if ($bloquear) {
@@ -92,9 +109,7 @@ class Detalle_InventarioController extends Controller
         $usuario = $alcance->usuarioActual();
         $sala = Sala::with(['programaEstudio', 'dependencia'])->findOrFail((int) $inventario->idSala);
         abort_unless($alcance->estaEnAmbito($usuario, $sala, true), 422, 'No se permiten operaciones en una sala o unidad inactiva.');
-        if ($sala->idDependencia && !$alcance->esAdministrador($usuario)) {
-            $alcance->autorizar($usuario, 'inventariar', $sala, true);
-        }
+        $alcance->autorizar($usuario, 'inventariar', $sala, true);
     }
 
     private function asegurarSalaDelPrograma(Inventario $inventario): void
@@ -116,6 +131,7 @@ class Detalle_InventarioController extends Controller
             ->where('st_registro', true)
             ->orderBy('idInventarioDetalle', 'desc')
             ->get();
+        $this->protegerSnapshotsCustodio($detalles);
 
         return response()->json(['listar' => $detalles]);
     }
@@ -200,6 +216,8 @@ class Detalle_InventarioController extends Controller
                 ]);
             }
 
+            $this->protegerSnapshotsCustodio(collect([$detalle]));
+
             return response()->json([
                 'men' => 'Detalle de inventario registrado con éxito.',
                 'detalle' => $detalle,
@@ -215,6 +233,7 @@ class Detalle_InventarioController extends Controller
             ->where('idInventario', $inventario->idInventario)
             ->where('st_registro', true)
             ->findOrFail($request->id_detalle_inventario);
+        $this->protegerSnapshotsCustodio(collect([$detalle]));
 
         return response()->json(['detalle' => $detalle]);
     }

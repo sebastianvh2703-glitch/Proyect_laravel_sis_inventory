@@ -48,6 +48,7 @@ class ImportacionBienesController extends Controller
             ->where('st_registro', true)
             ->whereNull('deleted_at')
             ->whereIn('idProgramaEstudio', $idsPrograma ?: [0])
+            ->whereNull('idDependencia')
             ->orderBy('nombre')
             ->get(['idSala', 'idProgramaEstudio', 'nombre']);
 
@@ -235,7 +236,9 @@ class ImportacionBienesController extends Controller
         $preview = $this->obtenerPreviewAutorizado($datos['token'], $usuario);
         $programasPermitidos = Usuario::queryProgramasPermitidos(true)->get(['idProgramaEstudio', 'nombre'])->keyBy('idProgramaEstudio');
         $idsProgramasPermitidos = $programasPermitidos->keys()->map(fn ($id) => (int) $id)->all();
-        $salasPermitidas = Sala::query()->where('st_registro', true)->whereNull('deleted_at')->whereIn('idProgramaEstudio', $idsProgramasPermitidos ?: [0])->get(['idSala', 'idProgramaEstudio', 'nombre'])->keyBy('idSala');
+        $salasPermitidas = Sala::query()->where('st_registro', true)->whereNull('deleted_at')
+            ->whereIn('idProgramaEstudio', $idsProgramasPermitidos ?: [0])->whereNull('idDependencia')
+            ->get(['idSala', 'idProgramaEstudio', 'nombre'])->keyBy('idSala');
         $gruposPermitidos = Grupo::query()->where('st_registro', true)->whereNull('deleted_at')->whereIn('idSala', $salasPermitidas->keys()->all() ?: [0])->get(['idGrupo', 'idSala', 'nombre'])->keyBy('idGrupo');
         $tiposPermitidos = Tipo::query()->where('st_registro', true)->whereNull('deleted_at')->get(['idTipo', 'nombre'])->keyBy('idTipo');
         $estadosPermitidos = Estado::query()->where('st_registro', true)->whereNull('deleted_at')->get(['idEstado', 'nombre'])->keyBy('idEstado');
@@ -747,6 +750,7 @@ class ImportacionBienesController extends Controller
         $idsProgramasPermitidos = $programasPermitidos->keys()->map(fn ($id) => (int) $id)->all();
         $salasPermitidas = Sala::query()->where('st_registro', true)->whereNull('deleted_at')
             ->whereIn('idProgramaEstudio', $idsProgramasPermitidos ?: [0])
+            ->whereNull('idDependencia')
             ->get(['idSala', 'idProgramaEstudio', 'nombre'])->keyBy('idSala');
         $gruposPermitidos = Grupo::query()->where('st_registro', true)->whereNull('deleted_at')
             ->whereIn('idSala', $salasPermitidas->keys()->all() ?: [0])

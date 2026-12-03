@@ -296,8 +296,8 @@ test('la navegación por áreas preserva paneles y reajusta ambas tablas al abri
 test('las tablas de historial usan scroll interno y mantienen sus controles fuera del desplazamiento', () => {
     assert.match(source, /crearDataTable\('#dtMovimientosBien',[\s\S]*?scrollX: true/);
     assert.match(source, /crearDataTable\('#dtPrestamosBien',[\s\S]*?scrollX: true/);
-    assert.match(view, /class="movimientos-table-shell"[^>]*><table id="dtPrestamosBien"/);
-    assert.match(view, /class="movimientos-table-shell"[^>]*><table id="dtMovimientosBien"/);
+    assert.match(view, /class="movimientos-table-shell"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtPrestamosBien"/);
+    assert.match(view, /class="movimientos-table-shell"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtMovimientosBien"/);
     assert.doesNotMatch(view, /class="table-responsive"><table id="dt(?:Prestamos|Movimientos)Bien"/);
     assert.match(source, /columns\.adjust\(\)/);
     assert.match(source, /searchPlaceholder: 'Buscar en el historial'/);
@@ -441,20 +441,21 @@ test('las tablas reajustan columnas al hacer visible Historial y al redimensiona
     assert.match(source, /columns\.adjust\(\)/);
     assert.match(source, /areaHistorial.*classList\.contains\('active'\)/);
     assert.match(styles, /table-layout:\s*fixed/);
-    assert.match(styles, /#dtMovimientosBien,[\s\S]*?min-width:\s*clamp\(62rem, 80cqi, 88rem\)/);
-    assert.match(styles, /#dtPrestamosBien,[\s\S]*?min-width:\s*54rem/);
+    assert.match(styles, /#dtMovimientosBien,[\s\S]*?min-width:\s*clamp\(66\.5rem, 80cqi, 88rem\)/);
+    assert.match(styles, /#dtPrestamosBien,[\s\S]*?min-width:\s*56rem/);
     assert.match(styles, /#dtPrestamosBien_wrapper \.dt-scroll-head table\.dataTable thead th,[\s\S]*?#dtPrestamosBien_wrapper \.dt-scroll-body table\.dataTable thead th\s*\{[^}]*padding-right:\s*0\.55rem;[^}]*padding-left:\s*0\.55rem/);
     assert.match(styles, /#dtPrestamosBien_wrapper \.movimiento-col-detalle \.movimiento-detail-header-icon\s*\{[^}]*width:\s*1rem;[^}]*height:\s*1rem/s);
     assert.match(styles, /overflow-wrap:\s*anywhere/);
-    assert.match(styles, /#dtMovimientosBien_wrapper \.dt-scroll-body,[\s\S]*?#dtPrestamosBien_wrapper \.dt-scroll-body\s*\{[^}]*container-type:\s*inline-size/);
-    assert.match(styles, /@supports\s*\(width:\s*1cqi\)[\s\S]*?\.movimiento-detail\s*\{[^}]*width:\s*100cqi/);
-    assert.match(styles, /@container movimiento-table-viewport \(min-width:\s*48rem\)/);
-    assert.match(styles, /@container movimiento-table-viewport \(min-width:\s*75rem\)/);
+    assert.match(styles, /#dtMovimientosBien_wrapper \.dt-scroll,[\s\S]*?#dtPrestamosBien_wrapper \.dt-scroll\s*\{[^}]*container-name:\s*movimiento-table-viewport;[^}]*container-type:\s*inline-size/);
+    assert.doesNotMatch(styles, /#dtMovimientosBien_wrapper \.dt-scroll-body,[\s\S]*?#dtPrestamosBien_wrapper \.dt-scroll-body\s*\{[^}]*container-type:\s*inline-size/);
+    assert.match(styles, /\.movimiento-detail\s*\{[^}]*width:\s*100%;[^}]*container-name:\s*movimiento-detail-content;[^}]*container-type:\s*inline-size/s);
+    assert.match(styles, /@container movimiento-detail-content \(min-width:\s*48rem\)/);
+    assert.match(styles, /@container movimiento-detail-content \(min-width:\s*75rem\)/);
     assert.match(styles, /\.movimiento-fecha\s*\{[^}]*font-size:\s*0\.75rem/);
     assert.match(styles, /\.movimiento-col-tipo \.movimiento-badge[\s\S]*?white-space:\s*normal/);
 });
 
-test('las tablas con scroll horizontal dejan que DataTables administre el ancho calculado', () => {
+test('las tablas con scroll horizontal conservan un ancho base por columna compatible con el scroll', () => {
     for (const id of ['dtMovimientosBien', 'dtPrestamosBien']) {
         const tableTag = view.match(new RegExp(`<table id="${id}"[^>]*>`))?.[0] || '';
         assert.ok(tableTag, `debe existir #${id}`);
@@ -463,8 +464,9 @@ test('las tablas con scroll horizontal dejan que DataTables administre el ancho 
         const inicio = source.indexOf(`function ${id === 'dtMovimientosBien' ? 'columnasHistorialMovimiento' : 'columnasPrestamosMovimiento'}`);
         const siguiente = source.indexOf('function ', inicio + 10);
         const bloque = source.slice(inicio, siguiente === -1 ? undefined : siguiente);
-        const anchos = [...bloque.matchAll(/width: '(\d+)%'/g)].map(([, ancho]) => Number(ancho));
-        assert.equal(anchos.reduce((total, ancho) => total + ancho, 0), 100);
+        const anchos = [...bloque.matchAll(/width: '(\d+)px'/g)].map(([, ancho]) => Number(ancho));
+        assert.ok(anchos.length > 0, `debe haber anchos base explícitos para ${id}`);
+        assert.equal(anchos.reduce((total, ancho) => total + ancho, 0), id === 'dtMovimientosBien' ? 1064 : 896);
     }
 });
 
@@ -502,10 +504,13 @@ test('encabezados Blade y columnas configuradas conservan una correspondencia ú
             ? helpers.columnasHistorialMovimiento(helpers.escaparTextoMovimiento)
             : helpers.columnasPrestamosMovimiento(helpers.escaparTextoMovimiento, true);
         assert.equal(configuracion.length, columnas, `Columnas configuradas de ${id}`);
-        assert.equal(configuracion.reduce((total, columna) => total + Number.parseFloat(columna.width), 0), 100);
-    assert.deepEqual(JSON.parse(JSON.stringify(configuracion.map(columna => columna.width))), id === 'dtMovimientosBien'
-        ? ['4%', '5%', '11%', '10%', '14%', '13%', '12%', '12%', '10%', '9%']
-        : ['4%', '6%', '15%', '22%', '12%', '19%', '11%', '11%']);
+        const anchos = configuracion.map(columna => columna.width);
+        assert.ok(anchos.every(ancho => /^\d+px$/.test(ancho)), `Anchos base en píxeles para ${id}`);
+        assert.equal(anchos.reduce((total, ancho) => total + Number.parseInt(ancho, 10), 0), id === 'dtMovimientosBien' ? 1064 : 896,
+            `El presupuesto de columnas debe coincidir con el ancho mínimo de ${id}`);
+        assert.deepEqual(JSON.parse(JSON.stringify(anchos)), id === 'dtMovimientosBien'
+            ? ['50px', '60px', '120px', '80px', '124px', '116px', '96px', '136px', '156px', '126px']
+            : ['52px', '60px', '142px', '112px', '120px', '173px', '96px', '141px']);
     }
 });
 
@@ -524,8 +529,43 @@ test('cada detalle de movimiento se transforma una sola vez por columna y la rec
         const resultado = renderizar([detalle], 'display');
         assert.equal((resultado.match(/movimiento-summary__text/g) || []).length, 1);
     }
-    assert.match(source, /bienes\.clear\(\)\.rows\.add\(r\.listar \|\| \[\]\)\.draw\(\)/);
-    assert.match(source, /prestamos\.clear\(\)\.rows\.add\(r\.listar \|\| \[\]\)\.draw\(\)/);
+    assert.match(source, /const filas = Array\.isArray\(r\.listar\) \? r\.listar : \[\];[\s\S]*?bienes\.clear\(\)\.rows\.add\(filas\)\.draw\(\)/);
+    assert.match(source, /const filas = Array\.isArray\(r\.listar\) \? r\.listar : \[\];[\s\S]*?prestamos\.clear\(\)\.rows\.add\(filas\)\.draw\(\)/);
+});
+
+test('el historial tolera snapshots ocultos o nulos sin renderizar undefined ni null', () => {
+    const detalle = {
+        idBien: 17,
+        bien: { descripcion: 'Bien autorizado' },
+        nombreSalaOrigen: null,
+        nombreSalaDestino: undefined,
+        nombrePersonalAnterior: null,
+        nombrePersonalNuevo: undefined,
+        grupos_snapshot_completo: false,
+        grupos_snapshot: null,
+    };
+    const ubicacion = helpers.renderUbicacionMovimiento([detalle], 'display');
+    const grupos = helpers.renderGruposMovimiento([detalle], 'display');
+    const responsables = helpers.renderResponsablesMovimiento([detalle], 'display');
+    const detalleHtml = helpers.renderDetalleMovimiento({ idMovimientoBien: 1, detalles: [detalle] });
+    for (const resultado of [ubicacion, grupos, responsables, detalleHtml]) {
+        assert.doesNotMatch(resultado, /\bundefined\b|\bnull\b/);
+    }
+    assert.match(ubicacion, /Sin ubicaci/);
+    assert.match(responsables, /Sin responsable/);
+    assert.match(grupos, /Snapshot hist/);
+
+    const parcial = {
+        grupos_snapshot_completo: false,
+        grupos_snapshot_lados_visibles: ['destino'],
+        grupos_snapshot: [{ lado: 'destino', nombreGrupo: 'Grupo autorizado' }],
+    };
+    const gruposParciales = helpers.renderGruposMovimiento([parcial], 'filter');
+    const detalleParcial = helpers.renderDetalleMovimiento({ idMovimientoBien: 2, detalles: [{ idBien: 17, ...parcial }] });
+    assert.match(gruposParciales, /No disponible en este ámbito/);
+    assert.match(gruposParciales, /Grupo autorizado/);
+    assert.match(detalleParcial, /No disponible en este ámbito/);
+    assert.match(detalleParcial, /Grupo autorizado/);
 });
 
 test('los controles de detalle usan eventos delegados y filas child sin reinicializar DataTables', () => {
@@ -572,10 +612,11 @@ test('ambas tablas comparten tipografía de cabecera y conservan el ancho de Det
     assert.match(styles, /#dtMovimientosBien_wrapper \.dt-scroll-head table\.dataTable thead th,[\s\S]*?#dtPrestamosBien_wrapper \.dt-scroll-body table\.dataTable thead th\s*\{[^}]*font-size:\s*0\.78rem;[^}]*font-weight:\s*700;[^}]*line-height:\s*1\.25/);
     assert.match(styles, /#dtMovimientosBien_wrapper \.dt-scroll-head \.dt-column-title,[\s\S]*?#dtPrestamosBien_wrapper \.dt-scroll-body \.dt-column-title\s*\{[^}]*font:\s*inherit/);
     assert.match(styles, /#dtPrestamosBien_wrapper \.movimiento-col-detalle \.movimiento-detail-header-icon\s*\{[^}]*width:\s*1rem/);
+    assert.match(styles, /#dtMovimientosBien_wrapper \.dt-scroll-head th\.dt-orderable-asc \.dt-column-order,[\s\S]*?#dtPrestamosBien_wrapper \.dt-scroll-body th\.dt-orderable-desc \.dt-column-order\s*\{[^}]*right:\s*0\.25rem/);
     const historial = helpers.columnasHistorialMovimiento(helpers.escaparTextoMovimiento);
     const prestamos = helpers.columnasPrestamosMovimiento(helpers.escaparTextoMovimiento, true);
-    assert.equal(historial[0].width, '4%');
-    assert.equal(prestamos[0].width, '4%');
+    assert.equal(historial[0].width, '50px');
+    assert.equal(prestamos[0].width, '52px');
 });
 
 test('los contadores de seguimiento usan contraste de tema y una cuadrícula compacta adaptable', () => {
@@ -596,7 +637,7 @@ test('contadores largos apilan etiqueta y cifra en tablet vertical y usan iconos
 });
 
 test('el panel de alertas sigue el encabezado visual compartido y conserva su etiqueta accesible', () => {
-    assert.match(view, /<section id="panelAlertasDetalle"[^>]*aria-labelledby="tituloAlertasDetalle">\s*<div class="movimiento-panel__heading"><span class="movimiento-panel__icon"><i class="fa-solid fa-bell" aria-hidden="true"><\/i><\/span><div><h5 id="tituloAlertasDetalle">Alertas y acciones de seguimiento<\/h5><p>Consulta las alertas y el estado de los bienes/);
+    assert.match(view, /<section id="panelAlertasDetalle"[^>]*aria-labelledby="tituloAlertasDetalle">\s*<div class="movimiento-panel__heading"><span class="movimiento-panel__icon"><i class="fa-solid fa-bell" aria-hidden="true"><\/i><\/span>\s*<div>\s*<h5 id="tituloAlertasDetalle">Alertas y acciones de seguimiento<\/h5>\s*<p>Consulta las alertas y el estado de los bienes/);
 });
 
 test('las alertas enfocan el ID del préstamo en su columna buscable y esperan la pestaña visible', () => {
@@ -606,7 +647,7 @@ test('las alertas enfocan el ID del préstamo en su columna buscable y esperan l
 });
 
 test('el formulario de incidencia distribuye selector, tipo, descripción y acción según el ancho', () => {
-    assert.match(view, /id="frmIncidenciaBien"[^>]*>[\s\S]*?col-12"><fieldset class="selector-bienes"[^>]*data-selector-source="bienIncidencia"[\s\S]*?col-12 col-md-4 col-xl-3[\s\S]*?col-12 col-md-5 col-xl-7[\s\S]*?col-12 col-md-3 col-xl-2/);
+    assert.match(view, /id="frmIncidenciaBien"[^>]*>[\s\S]*?col-12">\s*<fieldset class="selector-bienes"[^>]*data-selector-source="bienIncidencia"[\s\S]*?col-12 col-md-4 col-xl-3[\s\S]*?col-12 col-md-5 col-xl-7[\s\S]*?col-12 col-md-3 col-xl-2/);
     assert.match(styles, /\.selector-bienes\s*\{[^}]*display:\s*grid;[^}]*gap:\s*var\(--movimientos-selector-gap\)/);
     assert.match(styles, /--movimientos-selector-gap:\s*0\.7rem/);
     assert.match(styles, /\.selector-bienes legend\s*\{[^}]*gap:\s*0\.7rem/);
@@ -635,8 +676,8 @@ test('los selectores de grupos comparten el ritmo de espaciado y las listas se a
 
 test('Gestión operativa da una fila completa a cada selector y redistribuye los campos por breakpoint', () => {
     assert.match(view, /id="frmRevertirMovimiento"[^>]*>[\s\S]*?col-12 col-lg-3[\s\S]*?col-12 col-lg-6[\s\S]*?col-12 col-lg-3/);
-    assert.match(view, /id="frmEstadoOperativoBien"[^>]*>[\s\S]*?col-12"><fieldset class="selector-bienes"[^>]*data-selector-source="bienEstadoOperativo"[\s\S]*?col-12 col-md-4 col-xl-3[\s\S]*?col-12 col-md-5 col-xl-7[\s\S]*?col-12 col-md-3 col-xl-2/);
-    assert.match(view, /id="frmReactivarBien"[^>]*>[\s\S]*?col-12"><fieldset class="selector-bienes"[^>]*data-selector-source="bienReactivar"[\s\S]*?col-12 col-md-8 col-xl-10[\s\S]*?col-12 col-md-4 col-xl-2/);
+    assert.match(view, /id="frmEstadoOperativoBien"[^>]*>[\s\S]*?col-12">\s*<fieldset class="selector-bienes"[^>]*data-selector-source="bienEstadoOperativo"[\s\S]*?col-12 col-md-4 col-xl-3[\s\S]*?col-12 col-md-5 col-xl-7[\s\S]*?col-12 col-md-3 col-xl-2/);
+    assert.match(view, /id="frmReactivarBien"[^>]*>[\s\S]*?col-12">\s*<fieldset class="selector-bienes"[^>]*data-selector-source="bienReactivar"[\s\S]*?col-12 col-md-8 col-xl-10[\s\S]*?col-12 col-md-4 col-xl-2/);
 });
 
 test('Operar conserva tarjetas amplias hasta escritorio grande y el filtro de Historial reparte doce columnas', () => {
@@ -644,13 +685,13 @@ test('Operar conserva tarjetas amplias hasta escritorio grande y el filtro de Hi
     for (const id of ['filtroMovimientoDependencia', 'filtroMovimientoSala']) {
         assert.match(view, new RegExp(`class="col-12 col-sm-6 col-xl-2"><label for="${id}"`));
     }
-    assert.match(view, /class="col-12"><fieldset class="selector-bienes selector-bienes--filtro"/);
+    assert.match(view, /class="col-12">\s*<fieldset class="selector-bienes selector-bienes--filtro"/);
     assert.match(view, /id="filtroMovimientoPersonal"[^>]*class="form-select"/);
     assert.equal((view.match(/col-12 col-sm-3 col-xl-2 d-flex align-items-end/g) || []).length, 2);
 });
 
 test('encabezados, filtros de Historial y buscador conservan espacio adaptable', () => {
-    assert.match(view, /movimiento-heading[^>]*>[\s\S]*?id="tituloAlertasBienes"[^>]*>Seguimiento operativo<\/h4><p[^>]*>Consulte alertas y el estado de los bienes/);
+    assert.match(view, /movimiento-heading[^>]*>[\s\S]*?id="tituloAlertasBienes"[^>]*>Seguimiento operativo<\/h4>\s*<p[^>]*>Consulte alertas y el estado de los bienes/);
     assert.match(styles, /\.movimiento-panel__heading > div\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-width:\s*0/);
     assert.match(styles, /#panelPrestamosHistorial > \.movimiento-panel__heading,[\s\S]*?margin-bottom:\s*var\(--movimientos-heading-gap\)/);
     for (const id of ['filtroMovimientoDesde', 'filtroMovimientoHasta', 'filtroMovimientoTipo']) {
@@ -664,8 +705,11 @@ test('encabezados, filtros de Historial y buscador conservan espacio adaptable',
     assert.match(styles, /@media \(max-width:\s*767\.98px\)[\s\S]*?\.movimientos-table-shell \.dt-search\s*\{[^}]*width:\s*100%[\s\S]*?\.movimientos-table-shell \.dt-search label\s*\{[^}]*width:\s*0\.9rem/);
 });
 
-test('las filas child no heredan padding que ensanche el panel y el detalle queda acotado al viewport de scroll', () => {
+test('las filas child y su contenido ocupan el ancho de tabla y distribuyen según el ancho real del detalle', () => {
     assert.match(styles, /\.movimientos-table-shell \.movement-detail-row > td\s*\{[^}]*padding:\s*0;[^}]*white-space:\s*normal/s);
-    assert.match(styles, /@supports \(width: 1cqi\)[\s\S]*?\.movimiento-detail\s*\{[^}]*width:\s*100cqi;[^}]*max-width:\s*100cqi;[^}]*min-width:\s*0/s);
+    assert.match(styles, /\.movimiento-detail\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*100%;[^}]*box-sizing:\s*border-box;[^}]*container-name:\s*movimiento-detail-content;[^}]*container-type:\s*inline-size/s);
+    assert.match(styles, /@container movimiento-detail-content \(min-width:\s*48rem\)/);
+    assert.match(styles, /@container movimiento-detail-content \(min-width:\s*75rem\)/);
+    assert.doesNotMatch(styles, /\.movimiento-detail\s*\{[^}]*width:\s*100cqi/);
     assert.match(source, /fila\.child\(contenido, 'movimiento-detail-row'\)\.show\(\)/);
 });

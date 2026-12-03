@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
-use App\Helpers\Permisos;
 use App\Models\Bien;
 use App\Models\Usuario;
+use App\Services\AlcanceOrganizacional;
 use App\Services\ConsultaIdentidadService;
 use App\Services\ProveedorIdentidadDecolectaDni;
 use App\Services\ProveedorIdentidadSimuladoLocal;
@@ -70,17 +70,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('partials.sidebar', function ($view) {
-            $usuario = Usuario::with('rol')->find((int) session('idUsuario'));
+            $usuario = Usuario::with(['rol', 'personal'])->find((int) session('idUsuario'));
             $totalBienes = 0;
 
-            if ($usuario && $usuario->st_registro && $usuario->rol && $usuario->rol->st_registro) {
-                $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+            if ($usuario && $usuario->cuentaHabilitada()) {
                 $consulta = Bien::query();
+                $alcance = app(AlcanceOrganizacional::class);
 
-                if ($rol !== 'ADMINISTRADOR') {
-                    $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuario->idUsuario);
-                    $consulta->whereHas('sala', function ($query) use ($idsProgramas) {
-                        $query->whereIn('idProgramaEstudio', $idsProgramas ?: [0]);
+                if (!$alcance->esAdministrador($usuario)) {
+                    $consulta->whereHas('sala', function ($salas) use ($alcance, $usuario): void {
+                        $alcance->aplicarAmbitoSalas($salas, $usuario);
                     });
                 }
 

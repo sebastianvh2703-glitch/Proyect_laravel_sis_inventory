@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Institucion;
 
+use App\Helpers\Permisos;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreInstitucionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return Permisos::esAdmin();
     }
 
     public function rules(): array

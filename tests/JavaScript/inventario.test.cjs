@@ -37,6 +37,19 @@ test('el inventario contextual abre el ID exacto una vez y libera los filtros tr
     assert.match(vista, /window\.idInventarioContextual = @json\(\$idInventarioContextual \?\? null\)/);
 });
 
+test('la interfaz de escritura requiere la capacidad de inventariar publicada por el servidor', () => {
+    assert.match(vista, /window\.puedeInventariar = @json\(\(bool\) \(\$puedeInventariar \?\? false\)\)/);
+    assert.match(inventario, /const puedeEditar = !!window\.puedeEditar && !!window\.puedeInventariar/);
+    assert.match(vista, /El permiso funcional «inventariar» es necesario para crear o modificar inventarios/);
+});
+
+test('solo Admin ve la reapertura excepcional de inventarios cerrados en salas inactivas', () => {
+    assert.match(vista, /window\.esAdministradorInventarios = @json\(\(bool\) \(\$esAdministradorInventarios \?\? false\)\)/);
+    assert.match(inventario, /const salaInactiva = row\.sala\?\.st_registro === false/);
+    assert.match(inventario, /const puedeReabrir = puedeEditar && !!row\.sala && \(!salaInactiva \|\| !!window\.esAdministradorInventarios\)/);
+    assert.match(inventario, /row\.st_inventario === 'CERRADO' && puedeReabrir/);
+});
+
 test('la estructura real del encabezado coincide con sus once columnas configuradas', () => {
     const encabezados = [...vista.matchAll(/<th\b/g)];
     const inicioColumnas = inventario.indexOf('columns: [');
@@ -232,14 +245,17 @@ test('el formulario de inventario evita envíos simultáneos y expone estado acc
 });
 
 test('la tabla muestra carga, vacío confirmado y error con reintento sin borrar resultados previos', () => {
-    assert.match(inventario, /emptyTable: '<div class="inventario-table-status" role="status" aria-live="polite"><i class="fa-solid fa-spinner fa-spin"/);
+    assert.match(inventario, /emptyTable: ''/);
     assert.match(inventario, /zeroRecords: 'No se encontraron inventarios para los filtros aplicados\.'/);
-    assert.match(inventario, /listadoCargadoCorrectamente = true;[\s\S]*?sEmptyTable = 'No hay inventarios que coincidan con los filtros seleccionados\.'/);
-    assert.match(inventario, /function mensajeErrorCargaInventarios\(\)[\s\S]*btn-reintentar-inventarios/);
-    assert.match(inventario, /if \(table\.rows\(\)\.count\(\) === 0\) actualizarMensajeVacioInventarios\(mensajeErrorCargaInventarios\(\)\)/);
+    assert.match(inventario, /function actualizarEstadoTablaInventarios\(estado, mensaje = ''\)/);
+    assert.match(inventario, /actualizarEstadoTablaInventarios\('loading'/);
+    assert.match(inventario, /actualizarEstadoTablaInventarios\(response\.listar\.length \? 'loaded' : 'empty'/);
+    assert.match(inventario, /actualizarEstadoTablaInventarios\('error'/);
     assert.match(inventario, /table\.clear\(\)\.rows\.add\(response\.listar\)/);
-    assert.match(inventario, /#dtInventario'\)\.on\('click', '\.btn-reintentar-inventarios', listarInventarios\)/);
-    assert.match(estilos, /\.inventario-table-status\s*\{[^}]*justify-content: center[^}]*text-align: center/s);
+    assert.match(inventario, /\[data-inventario-table-retry\]'\)\.on\('click', listarInventarios\)/);
+    assert.match(vista, /id="inventarioTableStatus"[^>]*aria-busy="true"/);
+    assert.match(vista, /data-inventario-table-retry hidden/);
+    assert.match(estilos, /\.inventario-table-status\s*\{[^}]*min-height: 2\.75rem/s);
 });
 
 test('el modal conserva sus campos y presenta modalidad, valores automáticos y estado inicial de solo lectura', () => {
@@ -472,7 +488,10 @@ test('los estilos de la tabla y la ficha expandida usan scroll limitado y respet
 });
 
 test('el buscador del detalle comparte la barra de controles con el selector de página', () => {
-    assert.match(inventario, /const barra = contenedor\.querySelector\('\.dt-layout-row:first-child'\)[\s\S]*?celdaFin\.append\(toolbar\)/);
-    assert.match(estilos, /#dtDetalleInventario_wrapper \.dt-layout-row:first-child\s*\{[^}]*align-items: center;[^}]*justify-content: space-between/s);
+    assert.match(inventario, /const barra = contenedor\.querySelector\(':scope > \.row:first-child'\)[\s\S]*?const toolbar = document\.querySelector\('#detalleInventarioTablaPanel \.detalle-inventario-table-toolbar'\)[\s\S]*?celdaFin\.append\(toolbar\)/);
+    assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child\s*\{[^}]*flex-wrap: wrap;[^}]*align-items: center;[^}]*justify-content: space-between/s);
+    assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child > \.dt-layout-start\s*\{[^}]*flex: 0 0 auto/s);
+    assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child > \.dt-layout-end\s*\{[^}]*flex: 1 1 13rem;[^}]*min-width: 13rem/s);
     assert.match(estilos, /#dtDetalleInventario_wrapper \.dt-layout-end\s*\{[^}]*justify-content: flex-end/s);
+    assert.doesNotMatch(inventario, /querySelector\('\.dt-layout-row:first-child'\)/);
 });

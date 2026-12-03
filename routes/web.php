@@ -157,10 +157,10 @@ Route::middleware('sesion')->group(function () {
 
     Route::controller(Detalle_InventarioController::class)->group(function () {
         Route::get('detalleinventario/listar', 'listarDetallesInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('detalleinventario.lista');
-        Route::post('detalleinventario/agregar', 'guardarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('detalleinventario.agregar');
+        Route::post('detalleinventario/agregar', 'guardarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('detalleinventario.agregar');
         Route::get('detalleinventario/obtener', 'obtenerDetalleInventarioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('obtener.detalleinventario');
-        Route::post('detalleinventario/editar', 'actualizarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('detalleinventario.editar');
-        Route::post('detalleinventario/eliminar', 'eliminarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('detalleinventario.eliminar');
+        Route::post('detalleinventario/editar', 'actualizarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('detalleinventario.editar');
+        Route::post('detalleinventario/eliminar', 'eliminarDetalleInventario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('detalleinventario.eliminar');
     });
 
     Route::controller(TipoController::class)->group(function () {
@@ -213,27 +213,27 @@ Route::middleware('sesion')->group(function () {
 
     Route::controller(InstitucionController::class)->group(function () {
         Route::get('institucion/listar', 'listarInstituciones')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('institucion.lista');
-        Route::post('institucion/agregar', 'guardarInstitucion')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('institucion.agregar');
+        Route::post('institucion/agregar', 'guardarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.agregar');
         Route::get('institucion/obtener', 'obtenerInstitucionPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('obtener.institucion');
-        Route::post('institucion/editar', 'actualizarInstitucion')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('institucion.editar');
-        Route::post('institucion/eliminar', 'eliminarInstitucion')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('institucion.eliminar');
+        Route::post('institucion/editar', 'actualizarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.editar');
+        Route::post('institucion/eliminar', 'eliminarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.eliminar');
         Route::get('modulo/instituciones', function () {
             return view('paginas.Minstitucion');
         })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('institucion.index');
     });
 
     Route::controller(PersonalController::class)->group(function () {
-        Route::get('personal/listar', 'listarPersonales')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.lista');
+        Route::get('personal/listar', 'listarPersonales')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('personal.lista');
         Route::post('personal/agregar', 'guardarPersonal')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.agregar');
-        Route::get('personal/obtener', 'obtenerPersonalPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.personal');
+        Route::get('personal/obtener', 'obtenerPersonalPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.personal');
         Route::post('personal/editar', 'actualizarPersonal')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.editar');
         Route::post('personal/eliminar', 'eliminarPersonal')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.eliminar');
-        Route::get('modulo/personales', 'index')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('personal.index');
+        Route::get('modulo/personales', 'index')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('personal.index');
     });
 
     Route::controller(ProgramaEstudioController::class)->group(function () {
         Route::get('programaestudio/listar', 'listarProgramasEstudio')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('programaestudio.lista');
-        Route::post('programaestudio/agregar', 'guardarProgramaEstudio')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('programaestudio.agregar');
+        Route::post('programaestudio/agregar', 'guardarProgramaEstudio')->middleware('rol:ADMINISTRADOR')->name('programaestudio.agregar');
         Route::get('programaestudio/obtener', 'obtenerProgramaEstudioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.programaestudio');
         Route::post('programaestudio/editar', 'actualizarProgramaEstudio')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('programaestudio.editar');
         Route::post('programaestudio/eliminar', 'eliminarProgramaEstudio')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('programaestudio.eliminar');

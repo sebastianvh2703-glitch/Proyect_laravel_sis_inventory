@@ -137,7 +137,7 @@ class ConsultaIdentidadLocalTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_coordinador_recibe_solo_programas_operativos_autorizados_para_el_contexto(): void
+    public function test_coordinador_no_recibe_consulta_identidad_ni_selector_de_contexto_aunque_la_simulacion_este_habilitada(): void
     {
         config(['services.identidad_simulada.habilitada' => true]);
         $this->app->forgetInstance(ConsultaIdentidadService::class);
@@ -151,12 +151,15 @@ class ConsultaIdentidadLocalTest extends TestCase
 
         $respuesta = $this->get(route('personal.index'))
             ->assertOk()
-            ->assertSee('Programa para el contexto de consulta')
-            ->assertSee('Programa autorizado A')
-            ->assertSee('Programa autorizado B')
+            ->assertDontSee('Programa para el contexto de consulta')
+            ->assertDontSee('btnConsultarIdentidad')
+            ->assertDontSee('Programa autorizado A')
+            ->assertDontSee('Programa autorizado B')
             ->assertDontSee('Programa fuera de alcance');
 
         $this->assertStringContainsString('window.esCoordinadorPersonal = true', $respuesta->getContent());
+        $this->assertStringContainsString('window.consultaIdentidadDisponible = false', $respuesta->getContent());
+        $this->assertStringContainsString('window.programasConsultaIdentidad = []', $respuesta->getContent());
         Http::assertNothingSent();
     }
 

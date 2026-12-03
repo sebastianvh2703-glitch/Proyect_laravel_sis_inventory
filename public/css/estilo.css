@@ -2536,8 +2536,20 @@ html.dark .notification-item__icon.notification-icon--revision { background: #11
 }
 
 @media (max-width: 575.98px) {
+    .topbar {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .topbar__notifications-panel {
+        position: fixed;
+        top: 8.5rem;
+        right: 0.5rem;
+        left: auto;
+        width: min(22rem, calc(100% - 1rem));
+    }
+
     .topbar__actions {
-        width: 100%;
+        width: auto;
         justify-content: flex-end;
     }
 
@@ -4047,6 +4059,8 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll {
     width: 100%;
     max-width: 100%;
+    container-name: movimiento-table-viewport;
+    container-type: inline-size;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: 0.8rem;
@@ -4055,8 +4069,6 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
 
 .movimientos-page .movimientos-table-shell #dtMovimientosBien_wrapper .dt-scroll-body,
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-body {
-    container-name: movimiento-table-viewport;
-    container-type: inline-size;
     overscroll-behavior-x: contain;
     scrollbar-color: color-mix(in srgb, var(--muted-foreground) 42%, transparent) transparent;
     scrollbar-width: thin;
@@ -4075,7 +4087,7 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
 .movimientos-page .movimientos-table-shell #dtMovimientosBien_wrapper .dt-scroll-body table {
     /* scrollX crea tablas separadas para cabecera y cuerpo. Evitar cqi aquí:
        cada tabla tiene un ancestro de contenedor distinto y calcularía anchos distintos. */
-    min-width: clamp(62rem, 80cqi, 88rem);
+    min-width: clamp(66.5rem, 80cqi, 88rem);
     border-collapse: separate;
     border-spacing: 0;
 }
@@ -4083,7 +4095,7 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
 .movimientos-page .movimientos-table-shell #dtPrestamosBien,
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-head table,
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-body table {
-    min-width: 54rem;
+    min-width: 56rem;
     border-collapse: separate;
     border-spacing: 0;
 }
@@ -4118,6 +4130,45 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
     white-space: nowrap;
 }
 
+/* Mínimos por columna: se aplican por igual a la cabecera y al cuerpo que crea scrollX. */
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(1),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(1) { min-width: 48px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(2),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(2) { min-width: 50px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(3),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(3) { min-width: 112px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(4),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(4) { min-width: 68px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(5),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(5) { min-width: 90px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(6),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(6) { min-width: 112px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(7),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(7) { min-width: 96px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(8),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(8) { min-width: 132px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(9),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(9) { min-width: 154px; }
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-head th:nth-child(10),
+.movimientos-page #dtMovimientosBien_wrapper .dt-scroll-body td:nth-child(10) { min-width: 120px; }
+
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(1),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(1) { min-width: 50px; }
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(2),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(2) { min-width: 56px; }
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(3),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(3) { min-width: 132px; }
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(4),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(4) { min-width: 104px; }
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(5),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(5) { min-width: 112px; }
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(6),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(6) { min-width: 169px; }
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(7),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(7) { min-width: 92px; }
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-head th:nth-child(8),
+.movimientos-page #dtPrestamosBien_wrapper .dt-scroll-body td:nth-child(8) { min-width: 132px; }
+
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-head table.dataTable thead th,
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-body table.dataTable thead th {
     padding-right: 0.55rem;
@@ -4132,6 +4183,19 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
     font: inherit;
     letter-spacing: inherit;
     text-transform: inherit;
+}
+
+/* DataTables 2 posiciona el indicador sobre el borde derecho del th.
+   Este inset deja una separación estable entre texto e indicador en columnas estrechas. */
+.movimientos-page .movimientos-table-shell #dtMovimientosBien_wrapper .dt-scroll-head th.dt-orderable-asc .dt-column-order,
+.movimientos-page .movimientos-table-shell #dtMovimientosBien_wrapper .dt-scroll-head th.dt-orderable-desc .dt-column-order,
+.movimientos-page .movimientos-table-shell #dtMovimientosBien_wrapper .dt-scroll-body th.dt-orderable-asc .dt-column-order,
+.movimientos-page .movimientos-table-shell #dtMovimientosBien_wrapper .dt-scroll-body th.dt-orderable-desc .dt-column-order,
+.movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-head th.dt-orderable-asc .dt-column-order,
+.movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-head th.dt-orderable-desc .dt-column-order,
+.movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-body th.dt-orderable-asc .dt-column-order,
+.movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-body th.dt-orderable-desc .dt-column-order {
+    right: 0.25rem;
 }
 
 .movimientos-page .movimientos-table-shell tbody td {
@@ -4250,6 +4314,8 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
     max-width: 100%;
     padding: 0.8rem;
     box-sizing: border-box;
+    container-name: movimiento-detail-content;
+    container-type: inline-size;
 }
 
 .movimientos-page .movimientos-table-shell .movement-detail-row > td {
@@ -4332,22 +4398,14 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
     overflow-wrap: anywhere;
 }
 
-@supports (width: 1cqi) {
-    .movimientos-page .movimiento-detail {
-        width: 100cqi;
-        max-width: 100cqi;
-        min-width: 0;
-    }
-}
-
-@container movimiento-table-viewport (min-width: 48rem) {
+@container movimiento-detail-content (min-width: 48rem) {
     .movimientos-page .movimiento-detail__fields,
     .movimientos-page .movimiento-detail__assets {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
-@container movimiento-table-viewport (min-width: 75rem) {
+@container movimiento-detail-content (min-width: 75rem) {
     .movimientos-page .movimiento-detail__fields,
     .movimientos-page .movimiento-detail__assets {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4673,6 +4731,142 @@ html.dark .movimientos-page .movimiento-badge--warning {
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-head table,
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-body table {
     table-layout: fixed;
+}
+
+/* Estado compartido para carga, vacío y error en listados y DataTables. */
+body .bien-table-status,
+body .organizacion-table-status,
+body .estructura-table-status,
+body .catalogo-table-status,
+body .catalog-table-status,
+body .inventario-table-status,
+body .inventra-table-state {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .65rem;
+    min-height: 2.75rem;
+    margin: 0 0 .75rem;
+    padding: .65rem .85rem;
+    border: 1px solid var(--border);
+    border-radius: .7rem;
+    color: var(--muted-foreground);
+    background: color-mix(in srgb, var(--muted) 42%, var(--card));
+    line-height: 1.45;
+}
+
+body .bien-table-status[hidden],
+body .organizacion-table-status[hidden],
+body .estructura-table-status[hidden],
+body .catalogo-table-status[hidden],
+body .catalog-table-status[hidden],
+body .inventario-table-status[hidden],
+body .inventra-table-state[hidden],
+body .bien-table-status .spinner-border[hidden],
+body .organizacion-table-status .spinner-border[hidden],
+body .estructura-table-status .spinner-border[hidden],
+body .catalogo-table-status .spinner-border[hidden],
+body .catalog-table-status .spinner-border[hidden],
+body .inventario-table-status .spinner-border[hidden],
+body .inventra-table-state .spinner-border[hidden],
+body .bien-table-status button[hidden],
+body .organizacion-table-status button[hidden],
+body .estructura-table-status button[hidden],
+body .catalogo-table-status button[hidden],
+body .catalog-table-status button[hidden],
+body .inventario-table-status button[hidden],
+body .inventra-table-state button[hidden] {
+    display: none !important;
+}
+
+body .bien-table-status.is-loading,
+body .organizacion-table-status.is-loading,
+body .estructura-table-status.is-loading,
+body .catalogo-table-status.is-loading,
+body .catalog-table-status.is-loading,
+body .inventario-table-status.is-loading,
+body .inventra-table-state.is-loading {
+    color: var(--foreground);
+}
+
+body .bien-table-status.is-empty::before,
+body .organizacion-table-status.is-empty::before,
+body .estructura-table-status.is-empty::before,
+body .catalogo-table-status.is-empty::before,
+body .catalog-table-status.is-empty::before,
+body .inventario-table-status.is-empty::before,
+body .inventra-table-state.is-empty::before {
+    content: "\f05a";
+    color: var(--muted-foreground);
+}
+
+body .bien-table-status.is-error::before,
+body .organizacion-table-status.is-error::before,
+body .estructura-table-status.is-error::before,
+body .catalogo-table-status.is-error::before,
+body .catalog-table-status.is-error::before,
+body .inventario-table-status.is-error::before,
+body .inventra-table-state.is-error::before {
+    content: "\f06a";
+    color: inherit;
+}
+
+body .bien-table-status.is-empty::before,
+body .organizacion-table-status.is-empty::before,
+body .estructura-table-status.is-empty::before,
+body .catalogo-table-status.is-empty::before,
+body .catalog-table-status.is-empty::before,
+body .inventario-table-status.is-empty::before,
+body .inventra-table-state.is-empty::before,
+body .bien-table-status.is-error::before,
+body .organizacion-table-status.is-error::before,
+body .estructura-table-status.is-error::before,
+body .catalogo-table-status.is-error::before,
+body .catalog-table-status.is-error::before,
+body .inventario-table-status.is-error::before,
+body .inventra-table-state.is-error::before {
+    font-family: "Font Awesome 6 Free";
+    font-size: .95rem;
+    font-weight: 900;
+    line-height: 1;
+    flex: 0 0 auto;
+}
+
+body .bien-table-status.is-error,
+body .organizacion-table-status.is-error,
+body .estructura-table-status.is-error,
+body .catalogo-table-status.is-error,
+body .catalog-table-status.is-error,
+body .inventario-table-status.is-error,
+body .inventra-table-state.is-error {
+    border-color: color-mix(in srgb, var(--bs-danger, #dc3545) 34%, var(--border));
+    color: var(--bs-danger-text-emphasis, #b02a37);
+    background: color-mix(in srgb, var(--bs-danger, #dc3545) 7%, var(--card));
+}
+
+html.dark body .bien-table-status.is-error,
+html.dark body .organizacion-table-status.is-error,
+html.dark body .estructura-table-status.is-error,
+html.dark body .catalogo-table-status.is-error,
+html.dark body .catalog-table-status.is-error,
+html.dark body .inventario-table-status.is-error,
+html.dark body .inventra-table-state.is-error {
+    color: #ffb4b4;
+}
+
+body .inventra-table-state--inline {
+    min-height: 2.4rem;
+    margin-bottom: .65rem;
+    padding: .5rem .75rem;
+}
+
+.dt-container .dt-scroll-body td.dt-empty,
+.dt-container td.dt-empty {
+    padding: 1rem .85rem;
+    color: var(--muted-foreground);
+    font-size: .9rem;
+    line-height: 1.5;
+    text-align: center;
 }
 
 .movimientos-page .movimiento-alert-focus {

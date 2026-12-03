@@ -15,9 +15,29 @@ use App\Services\AlcanceOrganizacional;
 use App\Services\BloqueoIntegridadBienes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class BienController extends Controller
 {
+    private function protegerCustodiaPersonal(Collection $bienes, Usuario $usuario, AlcanceOrganizacional $alcance): void
+    {
+        if ($alcance->esAdministrador($usuario) || $bienes->isEmpty()) {
+            return;
+        }
+
+        $ids = $bienes->map(fn (Bien $bien) => $bien->custodiaVigente?->idPersonal)
+            ->filter()->unique()->values()->all();
+        $autorizados = array_flip($alcance->idsPersonalesEnAmbito($usuario, $ids));
+
+        foreach ($bienes as $bien) {
+            $custodia = $bien->custodiaVigente;
+            $idPersonal = (int) ($custodia?->idPersonal ?? 0);
+            if ($custodia && ($idPersonal <= 0 || !isset($autorizados[$idPersonal]))) {
+                $bien->setRelation('custodiaVigente', null);
+            }
+        }
+    }
+
     private function usuarioAutorizado(): ?Usuario
     {
         $idUsuario = (int) session('idUsuario', 0);
@@ -136,6 +156,7 @@ class BienController extends Controller
             'idProgramaEstudio' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:programa_estudios,idProgramaEstudio'],
         ]);
         $usuario = $this->usuarioAutorizado();
+        $alcance = app(AlcanceOrganizacional::class);
         $query = Bien::with([
             'sala' => fn ($relacion) => $relacion->withTrashed(),
             'sala.programaEstudio',
@@ -150,14 +171,10 @@ class BienController extends Controller
             'modelo' => fn ($relacion) => $relacion->withTrashed(),
         ]);
 
-        if (!$this->esAdministradorOCoordinador($usuario)) {
-            $alcance = app(AlcanceOrganizacional::class);
-            $programas = $alcance->idsProgramas($usuario);
-            $dependencias = $alcance->idsDependencias($usuario);
-            $query->whereHas('sala', function ($salaQuery) use ($programas, $dependencias) {
-                $salaQuery->withTrashed()->where(function ($unidad) use ($programas, $dependencias) {
-                    $unidad->whereIn('idProgramaEstudio', $programas ?: [0])->orWhereIn('idDependencia', $dependencias ?: [0]);
-                });
+        if (!$alcance->esAdministrador($usuario)) {
+            $query->whereHas('sala', function ($salaQuery) use ($alcance, $usuario) {
+                $salaQuery->withTrashed();
+                $alcance->aplicarAmbitoSalas($salaQuery, $usuario);
             });
         }
 
@@ -199,6 +216,7 @@ class BienController extends Controller
         $bienes = $query->orderByRaw('CASE WHEN bienes.st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('descripcion')
             ->get();
+        $this->protegerCustodiaPersonal($bienes, $usuario, $alcance);
 
         return response()->json(['listar' => $bienes]);
     }
@@ -253,6 +271,8 @@ class BienController extends Controller
             'modelo' => fn ($relacion) => $relacion->withTrashed(),
             'referenciasHistoricas' => fn ($relacion) => $relacion->orderBy('anioReferencia')->orderBy('idReferenciaHistoricaBien'),
         ]);
+        $alcance = app(AlcanceOrganizacional::class);
+        $this->protegerCustodiaPersonal(collect([$bien]), $this->usuarioAutorizado(), $alcance);
 
         return response()->json(['bien' => $bien]);
     }

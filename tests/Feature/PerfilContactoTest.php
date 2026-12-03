@@ -311,7 +311,7 @@ class PerfilContactoTest extends TestCase
             $this->withSession(['idUsuario' => $usuario->idUsuario]);
 
             $this->postJson('/perfil/contacto', ['telefono' => '900000008'])->assertOk();
-            $this->getJson('/personal/listar')->assertForbidden();
+            $this->getJson('/personal/listar')->assertOk()->assertJsonPath('listar', []);
         }
     }
 
