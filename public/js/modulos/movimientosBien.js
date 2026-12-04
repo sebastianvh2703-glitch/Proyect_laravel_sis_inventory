@@ -1511,7 +1511,8 @@ $(function () {
             if (tipo === 'TRASLADO') payload.idGruposDestino = idsGruposDestino;
             const finalizarEnvio = iniciarEnvioFormularioUnico(this, 'Registrando movimiento...');
             if (!finalizarEnvio) return;
-            $.post(window.movimientosUrls.registrar, payload).done(r => {
+            // JSON conserva la lista vacía de "sin grupo"; $.post la omitiría.
+            $.ajax({ url: window.movimientosUrls.registrar, method: 'POST', contentType: 'application/json', data: JSON.stringify(payload) }).done(r => {
                 notificarSeguro('success', r.men || 'Movimiento registrado.');
                 this.reset(); cambiarCamposMovimiento(); cargarGruposDestino(); listar(); cargarOpciones();
             }).fail(xhr => notificarSeguro('error', xhr.responseJSON?.message || Object.values(xhr.responseJSON?.errors || {}).flat().join(' ') || 'No se pudo registrar el movimiento.'))

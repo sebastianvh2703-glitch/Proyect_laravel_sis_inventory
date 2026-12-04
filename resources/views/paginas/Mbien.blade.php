@@ -5,8 +5,8 @@
 @section('seccion', 'Inventario')
 
 @push('styles')
-    <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css">
-    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/3.1.2/css/buttons.bootstrap5.min.css">
+    <link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.bootstrap5.min.css') }}">
 @endpush
 
 @section('content')
@@ -90,6 +90,6 @@
         window.urlMovimientosBien = "{{ route('movimientos.index') }}";
         window.bienesUrlFilters = window.location.search;
     </script>
-    <script src="https://cdn.datatables.net/buttons/3.1.2/js/buttons.html5.min.js"></script>
+    <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
     <script src="{{ asset('js/modulos/bien.js') }}"></script>
 @endpush

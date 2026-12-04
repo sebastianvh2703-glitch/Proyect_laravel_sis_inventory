@@ -66,7 +66,7 @@ class CustodiaMovimientosTest extends TestCase
         }
 
         $movimientos = $this->get('/modulo/movimientos-bienes')->assertOk();
-        $movimientos->assertSee('https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css');
+        $movimientos->assertSee('vendor/datatables/dataTables.bootstrap5.min.css');
         foreach (['tabOperar', 'tabSeguimiento', 'tabHistorial', 'tabGestion', 'areaOperar', 'areaSeguimiento', 'areaHistorial', 'areaGestion'] as $id) {
             $movimientos->assertSee('id="' . $id . '"', false);
         }

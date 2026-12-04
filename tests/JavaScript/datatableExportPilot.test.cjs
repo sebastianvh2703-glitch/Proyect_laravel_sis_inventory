@@ -22,12 +22,12 @@ function cargarControladoresDataTable() {
 
 test('las extensiones HTML5 se cargan únicamente en las vistas con exportación explícita después de sus dependencias', () => {
     assert.doesNotMatch(scriptsCompartidos, /buttons\.html5\.min\.js/);
-    assert.match(scriptsCompartidos, /jszip@3\.10\.1/);
-    assert.match(scriptsCompartidos, /pdfmake@0\.3\.11/);
-    assert.match(scriptsCompartidos, /buttons\/3\.1\.2\/js\/buttons\.bootstrap5\.min\.js/);
-    assert.match(vistaBienes, /2\.1\.8\/css\/dataTables\.bootstrap5\.min\.css/);
-    assert.match(vistaBienes, /buttons\/3\.1\.2\/css\/buttons\.bootstrap5\.min\.css/);
-    assert.ok(vistaBienes.indexOf('2.1.8/css/dataTables.bootstrap5.min.css') < vistaBienes.indexOf('buttons/3.1.2/css/buttons.bootstrap5.min.css'));
+    assert.match(scriptsCompartidos, /vendor\/jszip\/jszip\.min\.js/);
+    assert.match(scriptsCompartidos, /vendor\/pdfmake\/pdfmake\.min\.js/);
+    assert.match(scriptsCompartidos, /vendor\/datatables\/buttons\.bootstrap5\.min\.js/);
+    assert.match(vistaBienes, /vendor\/datatables\/dataTables\.bootstrap5\.min\.css/);
+    assert.match(vistaBienes, /vendor\/datatables\/buttons\.bootstrap5\.min\.css/);
+    assert.ok(vistaBienes.indexOf('vendor/datatables/dataTables.bootstrap5.min.css') < vistaBienes.indexOf('vendor/datatables/buttons.bootstrap5.min.css'));
     assert.ok(vistaBienes.indexOf('buttons.html5.min.js') < vistaBienes.indexOf('js/modulos/bien.js'));
     assert.ok(layout.indexOf("@include('partials.scripts')") < layout.indexOf("@stack('scripts')"));
 });
@@ -47,7 +47,7 @@ test('Bienes conserva su piloto y Usuarios y Personal exportan columnas autoriza
         assert.match(javascript, /columnas: \[0, 1, 2, 3, 4\]/);
         assert.doesNotMatch(javascript, /buttons:\s*\[/);
         assert.match(vista, /buttons\.html5\.min\.js/);
-        assert.match(vista, /buttons\/3\.1\.2\/css\/buttons\.bootstrap5\.min\.css/);
+        assert.match(vista, /vendor\/datatables\/buttons\.bootstrap5\.min\.css/);
     }
 });
 
@@ -67,7 +67,7 @@ test('la vista piloto separa controles, mensajes y scroll interno de la tabla', 
 test('el encabezado de medición de scrollX se colapsa sin ocultar el encabezado visible', () => {
     const css = fs.readFileSync('public/css/estilo.css', 'utf8');
     assert.equal((vistaBienes.match(/<thead>/g) || []).length, 1);
-    assert.match(vistaBienes, /2\.1\.8\/css\/dataTables\.bootstrap5\.min\.css/);
+    assert.match(vistaBienes, /vendor\/datatables\/dataTables\.bootstrap5\.min\.css/);
     assert.doesNotMatch(css, /\.dt-scroll-sizing\s*\{/);
     assert.doesNotMatch(css, /\.bien-datatable-shell\s+\.dt-scroll-body\s+thead\s*\{[^}]*display:\s*none/s);
 });
