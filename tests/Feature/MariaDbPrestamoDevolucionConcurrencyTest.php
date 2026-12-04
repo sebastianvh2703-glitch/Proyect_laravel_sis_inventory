@@ -96,11 +96,10 @@ class MariaDbPrestamoDevolucionConcurrencyTest extends TestCase
         $fixturePrestamoId = null;
         $tempDirectory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'inventra-return-' . Str::uuid();
         $fixtureCommitted = false;
-        $processes = [];
 
         try {
             $connection->beginTransaction();
-            foreach ([1, 2] as $number) {
+            foreach ([1, 2, 3] as $number) {
                 $fixtureBienes[] = (int) $connection->table('bienes')->insertGetId([
                     'idSala' => $sala->idSala,
                     'idTipo' => $tipoId,
@@ -169,7 +168,8 @@ try {
     $response = $app->make(App\Http\Controllers\OperacionesBienController::class)->devolverPrestamo(
         $request,
         $app->make(App\Services\AlcanceOrganizacional::class),
-        $app->make(App\Services\OperacionesBienService::class)
+        $app->make(App\Services\OperacionesBienService::class),
+        $app->make(App\Services\BloqueoIntegridadBienes::class)
     );
     file_put_contents(getenv('INVENTRA_WORKER_RESULT'), json_encode([
         'ok' => $response->getStatusCode() === 200,
@@ -177,87 +177,110 @@ try {
         'movement_id' => $response->getData(true)['idMovimientoBien'] ?? null,
     ]));
 } catch (Throwable $exception) {
+    $status = $exception instanceof Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+        ? $exception->getStatusCode()
+        : null;
     file_put_contents(getenv('INVENTRA_WORKER_RESULT'), json_encode([
         'ok' => false,
+        'status' => $status,
         'exception' => get_class($exception),
     ]));
-    exit(4);
+    exit($status === 409 ? 0 : 4);
 }
 PHP;
 
-            for ($i = 0; $i < 2; $i++) {
-                $workerEnv = getenv();
-                $workerEnv['DB_CONNECTION'] = 'mysql';
-                $workerEnv['DB_DATABASE'] = 'sis_inventario';
-                $workerEnv['DB_HOST'] = '127.0.0.1';
-                $workerEnv['DB_PORT'] = '3306';
-                $workerEnv['DB_URL'] = '';
-                $workerEnv['INVENTRA_PROJECT_ROOT'] = base_path();
-                $workerEnv['INVENTRA_WORKER_USER_ID'] = (string) $actor->idUsuario;
-                $workerEnv['INVENTRA_WORKER_DETAIL_ID'] = (string) $fixtureDetalles[$i];
-                $workerEnv['INVENTRA_WORKER_MARKER'] = $marker;
-                $workerEnv['INVENTRA_WORKER_READY'] = $tempDirectory . DIRECTORY_SEPARATOR . "ready-{$i}";
-                $workerEnv['INVENTRA_WORKER_GO'] = $tempDirectory . DIRECTORY_SEPARATOR . 'go';
-                $workerEnv['INVENTRA_WORKER_RESULT'] = $tempDirectory . DIRECTORY_SEPARATOR . "result-{$i}.json";
+            $ejecutarConcurrentes = function (array $detalleIds, string $fase) use ($workerCode, $tempDirectory, $actor, $marker): array {
+                $procesosLocales = [];
+                $goPath = $tempDirectory . DIRECTORY_SEPARATOR . "{$fase}-go";
+                try {
+                    foreach ($detalleIds as $index => $detalleId) {
+                        $workerEnv = getenv();
+                        $workerEnv['DB_CONNECTION'] = 'mysql';
+                        $workerEnv['DB_DATABASE'] = 'sis_inventario';
+                        $workerEnv['DB_HOST'] = '127.0.0.1';
+                        $workerEnv['DB_PORT'] = '3306';
+                        $workerEnv['DB_URL'] = '';
+                        $workerEnv['INVENTRA_PROJECT_ROOT'] = base_path();
+                        $workerEnv['INVENTRA_WORKER_USER_ID'] = (string) $actor->idUsuario;
+                        $workerEnv['INVENTRA_WORKER_DETAIL_ID'] = (string) $detalleId;
+                        $workerEnv['INVENTRA_WORKER_MARKER'] = $marker;
+                        $workerEnv['INVENTRA_WORKER_READY'] = $tempDirectory . DIRECTORY_SEPARATOR . "{$fase}-ready-{$index}";
+                        $workerEnv['INVENTRA_WORKER_GO'] = $goPath;
+                        $workerEnv['INVENTRA_WORKER_RESULT'] = $tempDirectory . DIRECTORY_SEPARATOR . "{$fase}-result-{$index}.json";
 
-                $pipes = [];
-                $process = proc_open([PHP_BINARY, '-r', $workerCode], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $workerEnv);
-                $this->assertIsResource($process, 'No se pudo iniciar un proceso PHP de devolución.');
-                fclose($pipes[0]);
-                $processes[] = ['process' => $process, 'stdout' => $pipes[1], 'stderr' => $pipes[2]];
-            }
-
-            $deadline = microtime(true) + 30;
-            while (microtime(true) < $deadline
-                && (!file_exists($tempDirectory . DIRECTORY_SEPARATOR . 'ready-0')
-                    || !file_exists($tempDirectory . DIRECTORY_SEPARATOR . 'ready-1'))) {
-                usleep(10000);
-            }
-            $this->assertFileExists($tempDirectory . DIRECTORY_SEPARATOR . 'ready-0', 'El primer proceso no llegó a la barrera.');
-            $this->assertFileExists($tempDirectory . DIRECTORY_SEPARATOR . 'ready-1', 'El segundo proceso no llegó a la barrera.');
-            file_put_contents($tempDirectory . DIRECTORY_SEPARATOR . 'go', 'go');
-
-            $results = [];
-            foreach ($processes as $index => $entry) {
-                $stdout = stream_get_contents($entry['stdout']);
-                $stderr = stream_get_contents($entry['stderr']);
-                fclose($entry['stdout']);
-                fclose($entry['stderr']);
-                $exitCode = proc_close($entry['process']);
-                $resultPath = $tempDirectory . DIRECTORY_SEPARATOR . "result-{$index}.json";
-                $this->assertFileExists($resultPath, "El proceso {$index} no produjo resultado. STDERR: {$stderr}");
-                $results[] = json_decode((string) file_get_contents($resultPath), true, flags: JSON_THROW_ON_ERROR);
-                $this->assertSame(0, $exitCode, "El proceso {$index} falló. STDERR: {$stderr}; STDOUT: {$stdout}");
-            }
-
-            $this->assertCount(2, $results);
-            $this->assertSame([200, 200], array_column($results, 'status'));
-            $this->assertNotNull($results[0]['movement_id'] ?? null);
-            $this->assertNotNull($results[1]['movement_id'] ?? null);
-            $this->assertSame(0, $connection->table('prestamos_bien_vigentes')->where('idPrestamoBien', $fixturePrestamoId)->count());
-            $this->assertSame(2, $connection->table('devoluciones_prestamo_bien')->whereIn('idPrestamoBienDetalle', $fixtureDetalles)->count());
-            $this->assertSame('DEVUELTO', $connection->table('prestamos_bien')->where('idPrestamoBien', $fixturePrestamoId)->value('estado'));
-            $this->assertSame(2, $connection->table('movimientos_bien')->whereIn('idMovimientoBien', array_column($results, 'movement_id'))->where('tipo', 'DEVOLUCION')->count());
-        } finally {
-            if (is_dir($tempDirectory)) {
-                @file_put_contents($tempDirectory . DIRECTORY_SEPARATOR . 'go', 'go');
-            }
-            foreach ($processes as $entry) {
-                $process = $entry['process'];
-                if (is_resource($process)) {
-                    $status = proc_get_status($process);
-                    if ($status['running']) {
-                        proc_terminate($process);
+                        $pipes = [];
+                        $process = proc_open([PHP_BINARY, '-r', $workerCode], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), $workerEnv);
+                        $this->assertIsResource($process, 'No se pudo iniciar un proceso PHP de devolución.');
+                        fclose($pipes[0]);
+                        $procesosLocales[] = ['process' => $process, 'stdout' => $pipes[1], 'stderr' => $pipes[2]];
                     }
-                    foreach (['stdout', 'stderr'] as $pipeName) {
-                        if (isset($entry[$pipeName]) && is_resource($entry[$pipeName])) {
-                            fclose($entry[$pipeName]);
+
+                    $deadline = microtime(true) + 30;
+                    while (microtime(true) < $deadline) {
+                        $listos = true;
+                        foreach (array_keys($detalleIds) as $index) {
+                            $listos = $listos && file_exists($tempDirectory . DIRECTORY_SEPARATOR . "{$fase}-ready-{$index}");
+                        }
+                        if ($listos) break;
+                        usleep(10000);
+                    }
+                    foreach (array_keys($detalleIds) as $index) {
+                        $this->assertFileExists($tempDirectory . DIRECTORY_SEPARATOR . "{$fase}-ready-{$index}", "El proceso {$index} no llegó a la barrera {$fase}.");
+                    }
+                    file_put_contents($goPath, 'go');
+
+                    $results = [];
+                    foreach ($procesosLocales as $index => $entry) {
+                        $stdout = stream_get_contents($entry['stdout']);
+                        $stderr = stream_get_contents($entry['stderr']);
+                        fclose($entry['stdout']);
+                        fclose($entry['stderr']);
+                        $exitCode = proc_close($entry['process']);
+                        $procesosLocales[$index]['process'] = null;
+                        $resultPath = $tempDirectory . DIRECTORY_SEPARATOR . "{$fase}-result-{$index}.json";
+                        $this->assertFileExists($resultPath, "El proceso {$index} no produjo resultado. STDERR: {$stderr}");
+                        $results[] = json_decode((string) file_get_contents($resultPath), true, flags: JSON_THROW_ON_ERROR);
+                        $this->assertSame(0, $exitCode, "El proceso {$index} falló. STDERR: {$stderr}; STDOUT: {$stdout}");
+                    }
+
+                    return $results;
+                } finally {
+                    file_put_contents($goPath, 'go');
+                    foreach ($procesosLocales as $entry) {
+                        $process = $entry['process'];
+                        if (is_resource($process)) {
+                            $status = proc_get_status($process);
+                            if ($status['running']) proc_terminate($process);
+                            foreach (['stdout', 'stderr'] as $pipeName) {
+                                if (isset($entry[$pipeName]) && is_resource($entry[$pipeName])) fclose($entry[$pipeName]);
+                            }
+                            proc_close($process);
                         }
                     }
-                    proc_close($process);
                 }
-            }
+            };
 
+            $mismoDetalle = $ejecutarConcurrentes([$fixtureDetalles[0], $fixtureDetalles[0]], 'mismo-detalle');
+            $estadosMismoDetalle = array_column($mismoDetalle, 'status');
+            sort($estadosMismoDetalle);
+            $this->assertSame([200, 409], $estadosMismoDetalle);
+            $this->assertSame('VIGENTE', $connection->table('prestamos_bien')->where('idPrestamoBien', $fixturePrestamoId)->value('estado'));
+            $this->assertSame(2, $connection->table('prestamos_bien_vigentes')->where('idPrestamoBien', $fixturePrestamoId)->count());
+
+            $distintosDetalles = $ejecutarConcurrentes([$fixtureDetalles[1], $fixtureDetalles[2]], 'detalles-distintos');
+            $this->assertSame([200, 200], array_column($distintosDetalles, 'status'));
+            $resultadosExitosos = array_values(array_filter(
+                array_merge($mismoDetalle, $distintosDetalles),
+                static fn (array $resultado): bool => $resultado['status'] === 200
+            ));
+            $idsMovimientos = array_column($resultadosExitosos, 'movement_id');
+            $this->assertCount(3, $idsMovimientos);
+            $this->assertNotNull($idsMovimientos[0]);
+            $this->assertSame(0, $connection->table('prestamos_bien_vigentes')->where('idPrestamoBien', $fixturePrestamoId)->count());
+            $this->assertSame(3, $connection->table('devoluciones_prestamo_bien')->whereIn('idPrestamoBienDetalle', $fixtureDetalles)->count());
+            $this->assertSame('DEVUELTO', $connection->table('prestamos_bien')->where('idPrestamoBien', $fixturePrestamoId)->value('estado'));
+            $this->assertSame(3, $connection->table('movimientos_bien')->whereIn('idMovimientoBien', $idsMovimientos)->where('tipo', 'DEVOLUCION')->count());
+        } finally {
             if ($connection->transactionLevel() > 0) {
                 $connection->rollBack();
             }
@@ -265,8 +288,8 @@ PHP;
             if ($fixtureCommitted) {
                 $connection->transaction(function () use ($connection, $fixtureBienes, $fixtureDetalles, $fixturePrestamoId, $marker): void {
                     $bienes = $connection->table('bienes')->whereIn('idBien', $fixtureBienes)->get(['idBien', 'descripcion', 'cbi']);
-                    $expectedCbi = [substr($marker, 0, 17) . '-1', substr($marker, 0, 17) . '-2'];
-                    if ($bienes->count() !== 2 || $bienes->contains(fn ($bien) =>
+                    $expectedCbi = [substr($marker, 0, 17) . '-1', substr($marker, 0, 17) . '-2', substr($marker, 0, 17) . '-3'];
+                    if ($bienes->count() !== 3 || $bienes->contains(fn ($bien) =>
                         !str_starts_with((string) $bien->descripcion, $marker)
                         || !in_array($bien->cbi, $expectedCbi, true)
                     )) {

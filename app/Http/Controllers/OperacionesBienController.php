@@ -627,7 +627,20 @@ class OperacionesBienController extends Controller
 
         return DB::transaction(function () use ($datos, $usuario, $alcance, $operaciones) {
             $personal = !empty($datos['idPersonalDestinatario']) ? Personal::query()->where('st_registro', true)->findOrFail($datos['idPersonalDestinatario']) : null;
-            $bienes = collect($datos['bienes'])->map(fn ($id) => Bien::query()->where('st_registro', true)->lockForUpdate()->with(['sala.programaEstudio', 'sala.dependencia', 'estadoOperativo'])->findOrFail($id));
+
+            // Bloquea siempre los bienes en orden numérico para evitar ciclos
+            // de espera cuando dos lotes iguales llegan en órdenes opuestos.
+            // La colección se reordena después según la petición original,
+            // conservando el orden visible de los detalles y eventos.
+            $idsSolicitados = collect($datos['bienes'])->map(fn ($id) => (int) $id)->values();
+            $idsOrdenados = $idsSolicitados->sort()->values();
+            $bienesBloqueados = $idsOrdenados->map(fn ($id) => Bien::query()
+                ->where('st_registro', true)
+                ->lockForUpdate()
+                ->with(['sala.programaEstudio', 'sala.dependencia', 'estadoOperativo'])
+                ->findOrFail($id));
+            $bienesPorId = $bienesBloqueados->keyBy('idBien');
+            $bienes = $idsSolicitados->map(fn ($id) => $bienesPorId->get($id));
             foreach ($bienes as $bien) {
                 $alcance->autorizar($usuario, 'prestar', $bien->sala, true);
                 if ($personal) $this->asegurarPersonalDentroDelAlcance($personal, $usuario, $alcance);
@@ -683,7 +696,12 @@ class OperacionesBienController extends Controller
         }, 3);
     }
 
-    public function devolverPrestamo(Request $request, AlcanceOrganizacional $alcance, OperacionesBienService $operaciones)
+    public function devolverPrestamo(
+        Request $request,
+        AlcanceOrganizacional $alcance,
+        OperacionesBienService $operaciones,
+        BloqueoIntegridadBienes $bloqueos
+    )
     {
         $datos = $request->validate([
             'idPrestamoBienDetalle' => ['required', 'integer', 'exists:prestamo_bien_detalles,idPrestamoBienDetalle'],
@@ -700,24 +718,67 @@ class OperacionesBienController extends Controller
             ->value('idPrestamoBien');
         abort_unless($idPrestamoBien !== null, 404);
 
-        return DB::transaction(function () use ($datos, $usuario, $alcance, $operaciones, $idPrestamoBien) {
+        return DB::transaction(function () use ($datos, $usuario, $alcance, $operaciones, $bloqueos, $idPrestamoBien) {
             // Serializa devoluciones de bienes distintos del mismo préstamo.
             // El bloqueo del préstamo padre precede a detalle y bien, igual que
             // en extenderPrestamo(), para que solo una transacción decida si
             // corresponde cerrar el préstamo.
             $prestamo = PrestamoBien::query()->lockForUpdate()->findOrFail($idPrestamoBien);
-            $detalle = PrestamoBienDetalle::with(['bien.sala'])
+            $detalle = PrestamoBienDetalle::query()
                 ->lockForUpdate()
                 ->findOrFail($datos['idPrestamoBienDetalle']);
             if ((int) $detalle->idPrestamoBien !== (int) $prestamo->idPrestamoBien) {
                 abort(409, 'El detalle del préstamo cambió durante la devolución.');
             }
+
+            if ($prestamo->estado !== 'VIGENTE') {
+                abort(409, 'El préstamo ya no está vigente.');
+            }
+
+            // Read the current room, then lock all involved rooms in ID order
+            // before locking the asset, matching transfer and inventory flows.
+            $bienPreliminar = Bien::query()->findOrFail($detalle->idBien);
+            $idSalaActualEsperada = $bienPreliminar->idSala === null ? null : (int) $bienPreliminar->idSala;
+            $idSalaRetorno = !empty($datos['idSalaRetorno'])
+                ? (int) $datos['idSalaRetorno']
+                : ($detalle->idSalaOrigen === null ? null : (int) $detalle->idSalaOrigen);
+            $idsSalasBloqueadas = array_values(array_unique(array_filter([
+                $idSalaActualEsperada,
+                $idSalaRetorno,
+            ], static fn (?int $idSala): bool => $idSala !== null && $idSala > 0)));
+            $salasBloqueadas = $bloqueos->bloquearSalas($idsSalasBloqueadas);
+
             $bien = Bien::query()->lockForUpdate()->findOrFail($detalle->idBien);
-            $alcance->autorizar($usuario, 'devolver', $bien->sala, true);
-            $operaciones->bloquearSiInventarioAbierto($bien->sala);
-            if (DevolucionPrestamoBien::where('idPrestamoBienDetalle', $detalle->idPrestamoBienDetalle)->exists()) abort(409, 'Este bien ya tiene una devolución registrada.');
-            $sala = !empty($datos['idSalaRetorno']) ? Sala::query()->with(['programaEstudio', 'dependencia'])->where('st_registro', true)->findOrFail($datos['idSalaRetorno']) : Sala::query()->with(['programaEstudio', 'dependencia'])->whereKey($detalle->idSalaOrigen)->first();
+            $idSalaActual = $bien->idSala === null ? null : (int) $bien->idSala;
+            if ($idSalaActual !== $idSalaActualEsperada) {
+                abort(409, 'La ubicación del bien cambió durante la devolución. Vuelva a cargar el préstamo.');
+            }
+
+            $salaActual = $idSalaActual === null ? null : $salasBloqueadas->get($idSalaActual);
+            $bien->setRelation('sala', $salaActual);
+            $detalle->setRelation('bien', $bien);
+            $alcance->autorizar($usuario, 'devolver', $salaActual, true, true);
+
+            $sala = $idSalaRetorno === null ? null : $salasBloqueadas->get($idSalaRetorno);
+            abort_unless($sala && $sala->st_registro && !$sala->trashed(), 404);
             abort_unless($sala && $alcance->estaEnAmbito($usuario, $sala, true), 403);
+
+            if (DevolucionPrestamoBien::where('idPrestamoBienDetalle', $detalle->idPrestamoBienDetalle)->exists()) {
+                abort(409, 'Este bien ya tiene una devolución registrada.');
+            }
+
+            $vinculoVigente = DB::table('prestamos_bien_vigentes')
+                ->where('idBien', $detalle->idBien)
+                ->lockForUpdate()
+                ->first();
+            if (!$vinculoVigente || (int) $vinculoVigente->idPrestamoBien !== (int) $prestamo->idPrestamoBien) {
+                abort(409, 'El bien no tiene un vínculo vigente con este préstamo.');
+            }
+
+            foreach ($salasBloqueadas->unique('idSala') as $salaBloqueada) {
+                $operaciones->bloquearSiInventarioAbierto($salaBloqueada);
+            }
+
             $requiereRevision = (bool) ($datos['requiereRevision'] ?? false);
             if ($datos['condicionFisica'] === 'DAÑADO') $requiereRevision = true;
             $personalRecibe = !empty($datos['idPersonalRecibe']) ? Personal::query()->where('st_registro', true)->findOrFail($datos['idPersonalRecibe']) : null;
@@ -743,7 +804,13 @@ class OperacionesBienController extends Controller
                 'condicionFisicaActual' => $datos['condicionFisica'],
                 'idEstadoOperativo' => $operaciones->estado($estado)->idEstadoOperativo,
             ]);
-            DB::table('prestamos_bien_vigentes')->where('idBien', $bien->idBien)->where('idPrestamoBien', $detalle->idPrestamoBien)->delete();
+            $vinculosEliminados = DB::table('prestamos_bien_vigentes')
+                ->where('idBien', $bien->idBien)
+                ->where('idPrestamoBien', $prestamo->idPrestamoBien)
+                ->delete();
+            if ($vinculosEliminados !== 1) {
+                abort(409, 'El vínculo vigente cambió durante la devolución.');
+            }
             $evento = $operaciones->registrarEvento('DEVOLUCION', $usuario, [$bien], [['origen' => $detalle->bien->sala, 'destino' => $sala]], $datos['observaciones'] ?? null);
             $restantes = DB::table('prestamos_bien_vigentes')->where('idPrestamoBien', $detalle->idPrestamoBien)->exists();
             if (!$restantes) $prestamo->update(['estado' => 'DEVUELTO']);

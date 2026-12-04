@@ -200,7 +200,9 @@ class OperacionesBienService
     public function bloquearSiInventarioAbierto(?Sala $sala): void
     {
         if (!$sala) return;
-        if ($sala->inventarios()->where('st_registro', true)->where('st_inventario', 'ABIERTO')->exists()) {
+        // A locking read observes commits made while this transaction waited
+        // for the sala lock instead of reusing a REPEATABLE READ snapshot.
+        if ($sala->inventarios()->where('st_registro', true)->where('st_inventario', 'ABIERTO')->lockForUpdate()->first()) {
             abort(409, 'No se puede cambiar la ubicación mientras exista un inventario abierto en la sala.');
         }
     }

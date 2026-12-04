@@ -21,6 +21,7 @@ globalThis.bienesEnOtraSala = bienesEnOtraSala;
 globalThis.crearControlVersionSolicitudes = crearControlVersionSolicitudes;
 globalThis.estadoContadoresAlertas = estadoContadoresAlertas;
 globalThis.iniciarEnvioFormularioUnico = iniciarEnvioFormularioUnico;
+globalThis.extraerMensajeErrorMovimiento = extraerMensajeErrorMovimiento;
 globalThis.renderTipoMovimiento = renderTipoMovimiento;
 globalThis.formatearFechaMovimiento = formatearFechaMovimiento;
 globalThis.renderFechaMovimiento = renderFechaMovimiento;
@@ -45,6 +46,18 @@ test('permite traslado sin grupo cuando el destino no ofrece grupos', () => {
         ids: [],
         mensaje: 'La sala no tiene grupos; los bienes quedarán sin grupo.'
     });
+});
+
+test('incidencias y reversiones presentan errores Laravel de validaciÃ³n y generales sin duplicarlos', () => {
+    assert.equal(helpers.extraerMensajeErrorMovimiento({
+        responseJSON: { errors: { descripcion: ['La descripciÃ³n es obligatoria.'], tipo: ['Seleccione un tipo.'] } }
+    }, 'fallback'), 'La descripciÃ³n es obligatoria. Seleccione un tipo.');
+    assert.equal(helpers.extraerMensajeErrorMovimiento({
+        responseJSON: { message: 'La solicitud no es vÃ¡lida.', errors: { motivo: ['La solicitud no es vÃ¡lida.'] } }
+    }, 'fallback'), 'La solicitud no es vÃ¡lida.');
+    assert.equal(helpers.extraerMensajeErrorMovimiento({ status: 500 }, 'No se pudo completar.'), 'No se pudo completar.');
+    assert.match(source, /extraerMensajeErrorMovimiento\(xhr, 'No se pudo registrar la incidencia\.'/);
+    assert.match(source, /extraerMensajeErrorMovimiento\(xhr, 'No se pudo registrar la correcci/);
 });
 
 test('exige decisión explícita cuando el destino tiene grupos', () => {
@@ -249,6 +262,34 @@ test('el guard de envío impide solicitudes simultáneas y siempre permite resta
     assert.equal(typeof helpers.iniciarEnvioFormularioUnico(form, 'Guardando...'), 'function');
 });
 
+test('iniciarEnvioFormularioUnico busca el submit con selectores CSS nativos', () => {
+    let selectorUsado = null;
+    const button = {
+        textContent: 'Registrar', disabled: false, dataset: {},
+        setAttribute() {}, removeAttribute() {},
+    };
+    const form = {
+        dataset: {},
+        querySelector(selector) {
+            selectorUsado = selector;
+            assert.notEqual(selector, ':submit', 'querySelector nativo no admite el pseudo-selector jQuery :submit');
+            assert.match(selector, /button\[type="submit"\]/);
+            assert.match(selector, /input\[type="submit"\]/);
+            assert.match(selector, /button:not\(\[type\]\)/);
+            return button;
+        },
+        setAttribute() {}, removeAttribute() {},
+    };
+
+    const finalizar = helpers.iniciarEnvioFormularioUnico(form, 'Registrando...');
+
+    assert.equal(typeof finalizar, 'function');
+    assert.equal(button.disabled, true);
+    finalizar();
+    assert.equal(button.disabled, false);
+    assert.notEqual(selectorUsado, ':submit');
+});
+
 test('todas las acciones de escritura usan el bloqueo compartido y esperan a always para liberar el botón', () => {
     const formularios = [
         'frmMovimientoBien', 'frmPrestamoBien', 'frmIncidenciaBien', 'frmResolverIncidencia',
@@ -318,6 +359,27 @@ test('fechas usan una presentación legible sin alterar el valor de ordenamiento
     assert.equal(helpers.formatearFechaMovimiento('2026-11-29'), '29/11/2026');
     assert.equal(helpers.renderFechaMovimiento('2026-11-29', 'sort'), '2026-11-29');
     assert.match(helpers.renderFechaMovimiento('2026-11-29', 'display'), /datetime="2026-11-29"/);
+});
+
+test('formatea timestamps ISO con zona en la hora local y conserva entradas invalidas', () => {
+    const zonaOriginal = process.env.TZ;
+    try {
+        process.env.TZ = 'America/Lima';
+        assert.equal(helpers.formatearFechaMovimiento('2026-12-04T03:34:16.000000Z'), '03/12/2026 · 22:34');
+        assert.equal(helpers.formatearFechaMovimiento('2026-12-04T03:34:16.000000+00:00'), '03/12/2026 · 22:34');
+
+        process.env.TZ = 'Asia/Tokyo';
+        assert.equal(helpers.formatearFechaMovimiento('2026-12-04T03:34:16.000000Z'), '04/12/2026 · 12:34');
+
+        process.env.TZ = 'America/Los_Angeles';
+        assert.equal(helpers.formatearFechaMovimiento('2026-12-04T03:34:16.000000Z'), '03/12/2026 · 19:34');
+        assert.equal(helpers.formatearFechaMovimiento('2026-99-88T03:34:16.000000Z'), '2026-99-88T03:34:16.000000Z');
+        assert.equal(helpers.formatearFechaMovimiento('fecha inválida'), 'fecha inválida');
+        assert.equal(helpers.formatearFechaMovimiento(null), 'Sin fecha registrada');
+    } finally {
+        if (zonaOriginal === undefined) delete process.env.TZ;
+        else process.env.TZ = zonaOriginal;
+    }
 });
 
 test('las celdas distinguen ubicaciones, grupos y responsables, escapando contenido dinámico', () => {

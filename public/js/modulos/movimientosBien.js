@@ -37,6 +37,30 @@ function renderTipoMovimiento(valor, tipo) {
 
 function formatearFechaMovimiento(valor) {
     const texto = String(valor ?? '');
+    const isoConZona = texto.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})$/i);
+    if (isoConZona) {
+        const [, anio, mes, dia, hora, minuto, segundo = '00', fraccion = '', zona] = isoConZona;
+        const [anioNumero, mesNumero, diaNumero, horaNumero, minutoNumero, segundoNumero] = [anio, mes, dia, hora, minuto, segundo].map(Number);
+        const milisegundo = Number(fraccion.padEnd(3, '0').slice(0, 3) || 0);
+        const calendario = new Date(0);
+        calendario.setUTCFullYear(anioNumero, mesNumero - 1, diaNumero);
+        calendario.setUTCHours(horaNumero, minutoNumero, segundoNumero, milisegundo);
+        const fecha = new Date(texto);
+        const offset = zona.toUpperCase() === 'Z' ? null : zona.match(/[+-](\d{2}):(\d{2})$/);
+        const offsetInvalido = offset && (Number(offset[1]) > 23 || Number(offset[2]) > 59);
+        const calendarioInvalido = calendario.getUTCFullYear() !== anioNumero
+            || calendario.getUTCMonth() !== mesNumero - 1
+            || calendario.getUTCDate() !== diaNumero
+            || horaNumero > 23
+            || minutoNumero > 59
+            || segundoNumero > 59;
+        if (!Number.isFinite(fecha.getTime()) || calendarioInvalido || offsetInvalido) return texto;
+
+        const dosDigitos = numero => String(numero).padStart(2, '0');
+        return `${dosDigitos(fecha.getDate())}/${dosDigitos(fecha.getMonth() + 1)}/${fecha.getFullYear()} · ${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-].*)$/i.test(texto)) return texto;
+
     const coincidencia = texto.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
     if (!coincidencia) return texto || 'Sin fecha registrada';
     const [, anio, mes, dia, hora, minuto] = coincidencia;
@@ -395,7 +419,7 @@ function estadoContadoresAlertas(estado, respuesta = {}) {
 function iniciarEnvioFormularioUnico(formulario, textoProcesando) {
     if (!formulario || formulario.dataset.envioEnCurso === 'true') return null;
 
-    const boton = formulario.querySelector(':submit');
+    const boton = formulario.querySelector('button[type="submit"], input[type="submit"], button:not([type])');
     if (!boton || boton.disabled) return null;
 
     const textoOriginal = boton.textContent;
@@ -415,6 +439,16 @@ function iniciarEnvioFormularioUnico(formulario, textoProcesando) {
         boton.removeAttribute('aria-busy');
         boton.textContent = textoOriginal;
     };
+}
+
+function extraerMensajeErrorMovimiento(xhr, fallback) {
+    const respuesta = xhr?.responseJSON || {};
+    const mensajes = [];
+    if (respuesta.message) mensajes.push(String(respuesta.message));
+    Object.values(respuesta.errors || {}).flat().forEach(mensaje => {
+        if (mensaje && !mensajes.includes(String(mensaje))) mensajes.push(String(mensaje));
+    });
+    return mensajes.join(' ') || fallback;
 }
 
 const LIMITE_BIENES_OPERACION = 100;
@@ -1512,7 +1546,7 @@ $(function () {
             if (!finalizarEnvio) return;
             $.post(window.movimientosUrls.incidencia, { idBien: $('#bienIncidencia').val(), tipo: $('#tipoIncidencia').val(), descripcion: $('#descripcionIncidencia').val() })
                 .done(r => { notificarSeguro('success', r.men || 'Incidencia registrada.'); this.reset(); listar(); cargarOpciones(); })
-                .fail(xhr => notificarSeguro('error', xhr.responseJSON?.message || 'No se pudo registrar la incidencia.'))
+                .fail(xhr => notificarSeguro('error', extraerMensajeErrorMovimiento(xhr, 'No se pudo registrar la incidencia.')))
                 .always(finalizarEnvio);
         });
 
@@ -1576,7 +1610,7 @@ $(function () {
                 }).done(r => {
                     notificarSeguro('success', r.men || 'Corrección registrada.');
                     $('#frmRevertirMovimiento')[0].reset(); listar(); cargarOpciones();
-                }).fail(xhr => notificarSeguro('error', xhr.responseJSON?.message || 'No se pudo registrar la corrección.'))
+                }).fail(xhr => notificarSeguro('error', extraerMensajeErrorMovimiento(xhr, 'No se pudo registrar la corrección.')))
                     .always(finalizarEnvio);
             });
         });

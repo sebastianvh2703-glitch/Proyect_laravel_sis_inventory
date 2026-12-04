@@ -1464,6 +1464,53 @@ class CustodiaMovimientosTest extends TestCase
             ->count());
     }
 
+    public function test_prestamo_en_orden_descendente_bloquea_de_forma_determinista_y_conserva_el_orden_recibido(): void
+    {
+        $segundoBien = Bien::create([
+            'idSala' => $this->sala->idSala,
+            'idTipo' => $this->bien->idTipo,
+            'idEstado' => $this->bien->idEstado,
+            'idEstadoOperativo' => $this->bien->idEstadoOperativo,
+            'descripcion' => 'Segundo bien sintético para orden de bloqueo',
+            'cbi' => 'CBI-PRESTAMO-ORDEN-02',
+        ]);
+
+        $idsEnviados = [$segundoBien->idBien, $this->bien->idBien];
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/movimientos-bienes/prestar', [
+                'tipoDestinatario' => 'EXTERNO',
+                'nombreDestinatarioExterno' => 'Destinatario sintético de orden',
+                'fechaPrevistaRetorno' => now()->addDay()->toDateString(),
+                'bienes' => $idsEnviados,
+            ])->assertOk();
+
+        $prestamo = PrestamoBien::query()->firstOrFail();
+        $this->assertSame($idsEnviados, $prestamo->detalles()->orderBy('idPrestamoBienDetalle')->pluck('idBien')->all());
+        $this->assertSame(2, DB::table('prestamos_bien_vigentes')->where('idPrestamoBien', $prestamo->idPrestamoBien)->count());
+    }
+
+    public function test_prestamo_rechaza_ids_repetidos_o_inexistentes_sin_crear_registros(): void
+    {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/movimientos-bienes/prestar', [
+                'tipoDestinatario' => 'EXTERNO',
+                'nombreDestinatarioExterno' => 'Destinatario sintético inválido',
+                'fechaPrevistaRetorno' => now()->addDay()->toDateString(),
+                'bienes' => [$this->bien->idBien, $this->bien->idBien],
+            ])->assertStatus(422);
+
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/movimientos-bienes/prestar', [
+                'tipoDestinatario' => 'EXTERNO',
+                'nombreDestinatarioExterno' => 'Destinatario sintético inexistente',
+                'fechaPrevistaRetorno' => now()->addDay()->toDateString(),
+                'bienes' => [999999999],
+            ])->assertStatus(422);
+
+        $this->assertDatabaseCount('prestamos_bien', 0);
+        $this->assertDatabaseCount('prestamos_bien_vigentes', 0);
+    }
+
     public function test_incidencia_bloquea_operaciones_y_su_descarte_restituye_estado_anterior(): void
     {
         $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
@@ -1997,6 +2044,200 @@ class CustodiaMovimientosTest extends TestCase
         $this->assertSame((int) $this->personal->idPersonal, (int) $this->bien->fresh()->custodiaVigente()->value('idPersonal'));
         $this->assertDatabaseCount('movimientos_bien', 1);
         $this->assertDatabaseCount('movimiento_bien_detalle_grupos', 0);
+    }
+
+    public function test_devolucion_rechaza_prestamo_no_vigente_sin_cambios(): void
+    {
+        [$prestamoId, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien]);
+        DB::table('prestamos_bien')->where('idPrestamoBien', $prestamoId)->update(['estado' => 'DEVUELTO']);
+        $movimientosAntes = DB::table('movimientos_bien')->count();
+        $bienAntes = [$this->bien->idSala, $this->bien->idEstadoOperativo, $this->bien->condicionFisicaActual];
+
+        $this->postJson('/movimientos-bienes/devolver', [
+            'idPrestamoBienDetalle' => $detalleIds[0],
+            'condicionFisica' => 'BUENO',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('prestamos_bien', ['idPrestamoBien' => $prestamoId, 'estado' => 'DEVUELTO']);
+        $this->assertDatabaseHas('prestamos_bien_vigentes', ['idBien' => $this->bien->idBien, 'idPrestamoBien' => $prestamoId]);
+        $this->assertDatabaseMissing('devoluciones_prestamo_bien', ['idPrestamoBienDetalle' => $detalleIds[0]]);
+        $this->assertSame($movimientosAntes, DB::table('movimientos_bien')->count());
+        $this->assertSame($bienAntes, [$this->bien->fresh()->idSala, $this->bien->fresh()->idEstadoOperativo, $this->bien->fresh()->condicionFisicaActual]);
+    }
+
+    public function test_devolucion_rechaza_vinculo_vigente_ausente_sin_escrituras(): void
+    {
+        [$prestamoId, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien]);
+        DB::table('prestamos_bien_vigentes')->where('idBien', $this->bien->idBien)->delete();
+        $movimientosAntes = DB::table('movimientos_bien')->count();
+        $bienAntes = [$this->bien->idSala, $this->bien->idEstadoOperativo, $this->bien->condicionFisicaActual];
+
+        $this->postJson('/movimientos-bienes/devolver', [
+            'idPrestamoBienDetalle' => $detalleIds[0],
+            'condicionFisica' => 'BUENO',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('prestamos_bien', ['idPrestamoBien' => $prestamoId, 'estado' => 'VIGENTE']);
+        $this->assertDatabaseMissing('prestamos_bien_vigentes', ['idBien' => $this->bien->idBien]);
+        $this->assertDatabaseMissing('devoluciones_prestamo_bien', ['idPrestamoBienDetalle' => $detalleIds[0]]);
+        $this->assertSame($movimientosAntes, DB::table('movimientos_bien')->count());
+        $this->assertSame($bienAntes, [$this->bien->fresh()->idSala, $this->bien->fresh()->idEstadoOperativo, $this->bien->fresh()->condicionFisicaActual]);
+    }
+
+    public function test_devolucion_rechaza_vinculo_de_otro_prestamo_y_no_lo_elimina(): void
+    {
+        $otroBien = $this->crearBienParaAmbito($this->sala);
+        [$prestamoId, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien]);
+        [$otroPrestamoId] = $this->crearPrestamoInternoParaDevolucion([$otroBien]);
+        DB::table('prestamos_bien_vigentes')
+            ->where('idBien', $this->bien->idBien)
+            ->update(['idPrestamoBien' => $otroPrestamoId]);
+        $movimientosAntes = DB::table('movimientos_bien')->count();
+        $bienAntes = [$this->bien->idSala, $this->bien->idEstadoOperativo, $this->bien->condicionFisicaActual];
+
+        $this->postJson('/movimientos-bienes/devolver', [
+            'idPrestamoBienDetalle' => $detalleIds[0],
+            'condicionFisica' => 'BUENO',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('prestamos_bien_vigentes', ['idBien' => $this->bien->idBien, 'idPrestamoBien' => $otroPrestamoId]);
+        $this->assertDatabaseHas('prestamos_bien_vigentes', ['idBien' => $otroBien->idBien, 'idPrestamoBien' => $otroPrestamoId]);
+        $this->assertDatabaseHas('prestamos_bien', ['idPrestamoBien' => $prestamoId, 'estado' => 'VIGENTE']);
+        $this->assertDatabaseHas('prestamos_bien', ['idPrestamoBien' => $otroPrestamoId, 'estado' => 'VIGENTE']);
+        $this->assertDatabaseMissing('devoluciones_prestamo_bien', ['idPrestamoBienDetalle' => $detalleIds[0]]);
+        $this->assertSame($movimientosAntes, DB::table('movimientos_bien')->count());
+        $this->assertSame($bienAntes, [$this->bien->fresh()->idSala, $this->bien->fresh()->idEstadoOperativo, $this->bien->fresh()->condicionFisicaActual]);
+    }
+
+    public function test_devolucion_duplicada_se_rechaza_y_preserva_el_prestamo_parcialmente_vigente(): void
+    {
+        $otroBien = $this->crearBienParaAmbito($this->sala);
+        [$prestamoId, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien, $otroBien]);
+        $payload = ['idPrestamoBienDetalle' => $detalleIds[0], 'condicionFisica' => 'BUENO'];
+
+        $this->postJson('/movimientos-bienes/devolver', $payload)->assertOk();
+        $movimientosDespuesPrimera = DB::table('movimientos_bien')->count();
+        $devolucionesDespuesPrimera = DB::table('devoluciones_prestamo_bien')->count();
+        $estadoDespuesPrimera = $this->bien->fresh()->idEstadoOperativo;
+
+        $this->postJson('/movimientos-bienes/devolver', $payload)->assertStatus(409);
+
+        $this->assertDatabaseHas('prestamos_bien', ['idPrestamoBien' => $prestamoId, 'estado' => 'VIGENTE']);
+        $this->assertDatabaseHas('prestamos_bien_vigentes', ['idBien' => $otroBien->idBien, 'idPrestamoBien' => $prestamoId]);
+        $this->assertSame($movimientosDespuesPrimera, DB::table('movimientos_bien')->count());
+        $this->assertSame($devolucionesDespuesPrimera, DB::table('devoluciones_prestamo_bien')->count());
+        $this->assertSame($estadoDespuesPrimera, $this->bien->fresh()->idEstadoOperativo);
+    }
+
+    public function test_devolucion_rechaza_inventario_abierto_en_sala_actual(): void
+    {
+        [$prestamoId, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien]);
+        $this->crearInventarioAbiertoParaSala($this->sala);
+        $movimientosAntes = DB::table('movimientos_bien')->count();
+
+        $this->postJson('/movimientos-bienes/devolver', [
+            'idPrestamoBienDetalle' => $detalleIds[0],
+            'condicionFisica' => 'BUENO',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('prestamos_bien', ['idPrestamoBien' => $prestamoId, 'estado' => 'VIGENTE']);
+        $this->assertDatabaseHas('prestamos_bien_vigentes', ['idBien' => $this->bien->idBien, 'idPrestamoBien' => $prestamoId]);
+        $this->assertDatabaseMissing('devoluciones_prestamo_bien', ['idPrestamoBienDetalle' => $detalleIds[0]]);
+        $this->assertSame($movimientosAntes, DB::table('movimientos_bien')->count());
+        $this->assertSame((int) $this->sala->idSala, (int) $this->bien->fresh()->idSala);
+    }
+
+    public function test_devolucion_rechaza_inventario_abierto_en_sala_de_retorno_distinta(): void
+    {
+        [$prestamoId, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien]);
+        $this->crearInventarioAbiertoParaSala($this->salaDestino);
+        $movimientosAntes = DB::table('movimientos_bien')->count();
+
+        $this->postJson('/movimientos-bienes/devolver', [
+            'idPrestamoBienDetalle' => $detalleIds[0],
+            'idSalaRetorno' => $this->salaDestino->idSala,
+            'condicionFisica' => 'BUENO',
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('prestamos_bien', ['idPrestamoBien' => $prestamoId, 'estado' => 'VIGENTE']);
+        $this->assertDatabaseHas('prestamos_bien_vigentes', ['idBien' => $this->bien->idBien, 'idPrestamoBien' => $prestamoId]);
+        $this->assertDatabaseMissing('devoluciones_prestamo_bien', ['idPrestamoBienDetalle' => $detalleIds[0]]);
+        $this->assertSame($movimientosAntes, DB::table('movimientos_bien')->count());
+        $this->assertSame((int) $this->sala->idSala, (int) $this->bien->fresh()->idSala);
+    }
+
+    public function test_devolucion_acepta_retorno_a_la_misma_sala_sin_inventario_abierto(): void
+    {
+        [, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien]);
+
+        $respuesta = $this->postJson('/movimientos-bienes/devolver', [
+            'idPrestamoBienDetalle' => $detalleIds[0],
+            'idSalaRetorno' => $this->sala->idSala,
+            'condicionFisica' => 'REGULAR',
+        ])->assertOk();
+
+        $devolucion = DB::table('devoluciones_prestamo_bien')->where('idPrestamoBienDetalle', $detalleIds[0])->first();
+        $movimiento = DB::table('movimientos_bien')->where('idMovimientoBien', $respuesta->json('idMovimientoBien'))->first();
+        $detalleMovimiento = DB::table('movimiento_bien_detalles')->where('idMovimientoBien', $respuesta->json('idMovimientoBien'))->first();
+        $this->assertSame((int) $this->sala->idSala, (int) $devolucion->idSalaRetorno);
+        $this->assertSame('DEVOLUCION', $movimiento->tipo);
+        $this->assertSame((int) $this->sala->idSala, (int) $detalleMovimiento->idSalaOrigen);
+        $this->assertSame((int) $this->sala->idSala, (int) $detalleMovimiento->idSalaDestino);
+    }
+
+    public function test_devolucion_acepta_otra_sala_sin_inventario_abierto(): void
+    {
+        [, $detalleIds] = $this->crearPrestamoInternoParaDevolucion([$this->bien]);
+
+        $respuesta = $this->postJson('/movimientos-bienes/devolver', [
+            'idPrestamoBienDetalle' => $detalleIds[0],
+            'idSalaRetorno' => $this->salaDestino->idSala,
+            'condicionFisica' => 'BUENO',
+        ])->assertOk();
+
+        $devolucion = DB::table('devoluciones_prestamo_bien')->where('idPrestamoBienDetalle', $detalleIds[0])->first();
+        $detalleMovimiento = DB::table('movimiento_bien_detalles')->where('idMovimientoBien', $respuesta->json('idMovimientoBien'))->first();
+        $this->assertSame((int) $this->salaDestino->idSala, (int) $devolucion->idSalaRetorno);
+        $this->assertSame((int) $this->sala->idSala, (int) $detalleMovimiento->idSalaOrigen);
+        $this->assertSame((int) $this->salaDestino->idSala, (int) $detalleMovimiento->idSalaDestino);
+        $this->assertSame((int) $this->salaDestino->idSala, (int) $this->bien->fresh()->idSala);
+    }
+
+    private function crearPrestamoInternoParaDevolucion(array $bienes): array
+    {
+        $prestamoId = $this->withAuthenticatedSession(['nomRol' => 'Administrador'])
+            ->postJson('/movimientos-bienes/prestar', [
+                'tipoDestinatario' => 'INTERNO',
+                'idPersonalDestinatario' => $this->personal->idPersonal,
+                'fechaPrevistaRetorno' => now()->addDays(2)->toDateString(),
+                'bienes' => array_map(static fn (Bien $bien): int => (int) $bien->idBien, $bienes),
+            ])->assertOk()->json('idPrestamoBien');
+
+        $detalleIds = DB::table('prestamo_bien_detalles')
+            ->where('idPrestamoBien', $prestamoId)
+            ->orderBy('idPrestamoBienDetalle')
+            ->pluck('idPrestamoBienDetalle')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        return [(int) $prestamoId, $detalleIds];
+    }
+
+    private function crearInventarioAbiertoParaSala(Sala $sala): Inventario
+    {
+        return Inventario::create([
+            'idProgramaEstudio' => $sala->idProgramaEstudio,
+            'idDependencia' => $sala->idDependencia,
+            'idSala' => $sala->idSala,
+            'tipoUnidadSnapshot' => $sala->idDependencia ? 'DEPENDENCIA' : 'PROGRAMA',
+            'nombreUnidadSnapshot' => $sala->idDependencia ? $this->dependencia->nombre : 'Programa sintético de prueba',
+            'nombreSalaSnapshot' => $sala->nombre,
+            'serie' => '2026-DEV-' . Str::upper(Str::random(6)),
+            'numero' => (string) random_int(10000000, 99999999),
+            'fechaEntrega' => now()->toDateString(),
+            'st_inventario' => 'ABIERTO',
+            'st_registro' => true,
+        ]);
     }
 
 }
