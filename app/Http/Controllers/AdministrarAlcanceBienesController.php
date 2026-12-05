@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdministrarAlcanceBienesController extends Controller
 {
-    private const ACCIONES = [
+    public const ACCIONES = [
         'entregar', 'trasladar', 'asignar_responsable', 'prestar', 'extender_prestamo',
         'devolver', 'reactivar', 'cambiar_estado_operativo', 'registrar_incidencia', 'corregir', 'inventariar',
     ];
@@ -120,9 +120,14 @@ class AdministrarAlcanceBienesController extends Controller
         $idUsuario = (int) $datos['idUsuario'];
         $idsDependencias = array_values(array_unique(array_map('intval', $datos['dependencias'] ?? [])));
         $acciones = array_values(array_unique($datos['acciones'] ?? []));
-        $actor = (int) session('idUsuario');
-        $terminal = $request->ip();
+        $this->aplicarAmbitos($idUsuario, $idsDependencias, $acciones, (int) session('idUsuario'), (string) $request->ip());
 
+        return response()->json(['men' => 'Ámbitos y permisos operativos actualizados.']);
+    }
+
+    /** Guarda dependencias y operaciones. Quien la llame debe haber autorizado al actor. */
+    public function aplicarAmbitos(int $idUsuario, array $idsDependencias, array $acciones, int $actor, string $terminal): void
+    {
         DB::transaction(function () use ($idUsuario, $idsDependencias, $acciones, $actor, $terminal) {
             $usuario = Usuario::query()->lockForUpdate()->findOrFail($idUsuario);
 
@@ -190,7 +195,5 @@ class AdministrarAlcanceBienesController extends Controller
                 );
             }
         });
-
-        return response()->json(['men' => 'Ámbitos y permisos operativos actualizados.']);
     }
 }

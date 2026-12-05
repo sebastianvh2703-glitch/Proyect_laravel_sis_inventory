@@ -29,6 +29,7 @@ class Usuario extends Authenticatable
         'idPersonal',
         'idRol',
         'st_registro',
+        'debe_cambiar_password',
         'idUsuarioCrea',
         'fechaCrea',
         'pcTerminalCrea',
@@ -44,6 +45,7 @@ class Usuario extends Authenticatable
 
     protected $casts = [
         'st_registro' => 'boolean',
+        'debe_cambiar_password' => 'boolean',
         'fechaCrea' => 'datetime',
         'fechaModifica' => 'datetime',
         'password' => 'hashed',

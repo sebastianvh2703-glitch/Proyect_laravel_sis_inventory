@@ -1,62 +1,84 @@
 <div class="modal fade" id="agregarUsuario" tabindex="-1" aria-labelledby="agregarUsuarioLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content modal-panel">
-            <div class="modal-header border-0 pb-2">
-                <div>
-                    <p class="modal-kicker">Seguridad</p>
-                    <h5 class="modal-title" id="agregarUsuarioLabel">Usuario</h5>
+            <div class="modal-header">
+                <div class="modulo-titulo">
+                    <span class="modulo-icono"><i id="iconoModalUsuario" class="bi bi-person-plus" aria-hidden="true"></i></span>
+                    <div>
+                        <h2 id="agregarUsuarioLabel">Nuevo usuario</h2>
+                        <p id="subtituloUsuario">Primero la cuenta; después sus accesos.</p>
+                    </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <form id="frmUsuario">
+            <form id="frmUsuario" class="d-flex flex-column overflow-hidden" novalidate>
                 <input type="hidden" id="idUsuario" name="idUsuario">
 
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="nicknameUsuario" class="form-label"><i class="bi bi-person me-1" aria-hidden="true"></i>Usuario</label>
-                            <input type="text" id="nicknameUsuario" name="nickname" class="form-control" maxlength="20" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label for="rolUsuario" class="form-label"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Rol</label>
-                            <select id="rolUsuario" name="idRol" class="form-select" required>
-                                <option value="">Seleccione un rol</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label for="personalUsuario" class="form-label"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>Personal</label>
-                            <select id="personalUsuario" name="idPersonal" class="form-select" required>
-                                <option value="">Seleccione un personal</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label for="passwordUsuario" class="form-label"><i class="bi bi-key me-1" aria-hidden="true"></i>Contraseña</label>
-                            <input type="password" id="passwordUsuario" name="password" class="form-control" minlength="6" placeholder="Requerida al crear">
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>Programas de estudio <span class="text-danger">*</span></label>
-                            <div id="programasUsuario" class="programas-usuario-list" aria-label="Programas de estudio"></div>
-                            <div class="form-text">Selecciona al menos un programa para que el usuario pueda acceder al sistema.</div>
-                        </div>
-                        <div class="col-12">
-                            <hr class="my-2">
-                            <h6 class="mb-1">Permisos de Catálogos</h6>
-                            <p class="form-text mb-2"><strong id="sugerenciaCatalogos"></strong> Selecciona en qué catálogos este usuario podrá registrar, editar o desactivar información. Si no marcas uno, tendrá acceso de solo lectura.</p>
-                            <div id="permisosCatalogosUsuario" class="row g-2">
-                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="tipo"> Tipos de bien</label></div>
-                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="marca"> Marcas</label></div>
-                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="modelo"> Modelos</label></div>
-                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="estado"> Estados</label></div>
-                                <div class="col-sm-6 col-md-4"><label class="form-check"><input class="form-check-input permiso-catalogo" type="checkbox" value="rol"> Roles</label></div>
+                            <label for="nicknameUsuario" class="form-label">Usuario <span class="text-danger">*</span></label>
+                            <div class="input-group campo-icono">
+                                <span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span>
+                                <input type="text" id="nicknameUsuario" name="nickname" class="form-control" maxlength="20" autocomplete="off" placeholder="Ej. mperez" required>
                             </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="rolUsuario" class="form-label">Rol <span class="text-danger">*</span></label>
+                            <div class="input-group campo-icono">
+                                <span class="input-group-text"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                                <select id="rolUsuario" name="idRol" class="form-select" required>
+                                    <option value="">Seleccione un rol</option>
+                                </select>
+                            </div>
+                            <div id="ayudaRolUsuario" class="form-text"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="personalUsuario" class="form-label">Personal <span class="text-danger">*</span></label>
+                            <div class="input-group campo-icono">
+                                <span class="input-group-text"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
+                                <select id="personalUsuario" name="idPersonal" class="form-select" required>
+                                    <option value="">Seleccione un personal</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="passwordUsuario" class="form-label">Contraseña</label>
+                            <div class="input-group campo-icono">
+                                <span class="input-group-text"><i class="bi bi-key" aria-hidden="true"></i></span>
+                                <input type="password" id="passwordUsuario" name="password" class="form-control" minlength="6" autocomplete="new-password">
+                                <button type="button" class="btn btn-outline-secondary" id="btnVerClave" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar u ocultar"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn-outline-secondary" id="btnGenerarClave" aria-label="Generar contraseña segura" title="Generar contraseña segura"><i class="bi bi-magic" aria-hidden="true"></i></button>
+                            </div>
+                        </div>
+                        @unless ($puedeAsignarRolesPrivilegiados)
+                            <div class="col-12" id="bloqueProgramaInicial">
+                                <label for="programaInicialUsuario" class="form-label">Programa inicial <span class="text-danger">*</span></label>
+                                <div class="input-group campo-icono">
+                                    <span class="input-group-text"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
+                                    <select id="programaInicialUsuario" class="form-select">
+                                        <option value="">Seleccione un programa</option>
+                                    </select>
+                                </div>
+                                <div class="form-text">La cuenta quedará dentro de su ámbito. Puede añadir más desde la tuerca.</div>
+                            </div>
+                        @endunless
+                        <div class="col-12">
+                            <label class="envio-correo form-switch" for="enviarCredenciales">
+                                <input type="checkbox" class="form-check-input" role="switch" id="enviarCredenciales" disabled>
+                                <span>
+                                    <strong><i class="bi bi-envelope me-1" aria-hidden="true"></i>Enviar credenciales por correo</strong>
+                                    <small id="ayudaEnvioCorreo" aria-live="polite">Seleccione el personal para ver su correo.</small>
+                                </span>
+                            </label>
                         </div>
                     </div>
                 </div>
 
-                <div class="modal-footer border-0 pt-2">
+                <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" id="btnGuardarUsuario">Guardar</button>
+                    <button type="submit" class="btn btn-primary" id="btnGuardarUsuario"><i class="bi bi-save me-1" aria-hidden="true"></i><span id="textoGuardarUsuario">Crear usuario</span></button>
                 </div>
             </form>
         </div>

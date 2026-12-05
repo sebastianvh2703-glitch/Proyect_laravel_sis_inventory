@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Usuario;
 
 use App\Helpers\Permisos;
+use App\Models\Personal;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Foundation\Http\FormRequest;
@@ -25,9 +26,22 @@ class UpdateUsuarioRequest extends FormRequest
             'password' => ['nullable', 'string', 'min:6'],
             'idPersonal' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)->whereNull('deleted_at')), Rule::unique('usuarios', 'idPersonal')->ignore($this->input('id'), 'idUsuario')],
             'idRol' => ['required', 'integer', 'exists:roles,idRol', Rule::in($this->idsRolesAsignables())],
-            'programas' => ['required', 'array', 'min:1'],
+            'programas' => ['sometimes', 'array', 'min:1'],
+            'enviarCredenciales' => ['sometimes', 'boolean'],
             'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio,st_registro,1', Rule::in($this->idsProgramasAsignables())],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if (!$this->boolean('enviarCredenciales')) return;
+            if (!$this->filled('password')) {
+                $validator->errors()->add('enviarCredenciales', 'Escriba una contraseña nueva para poder enviarla.');
+            } elseif (!Personal::query()->whereKey((int) $this->input('idPersonal'))->whereNotNull('email')->where('email', '<>', '')->exists()) {
+                $validator->errors()->add('enviarCredenciales', 'El personal seleccionado no tiene correo registrado.');
+            }
+        });
     }
 
     private function idsRolesAsignables(): array

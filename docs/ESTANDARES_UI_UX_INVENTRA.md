@@ -2,6 +2,8 @@
 
 Este documento es la referencia obligatoria para nuevas tablas y modales y para cambios visuales en módulos existentes. Los ajustes deben respetar el comportamiento aprobado de cada módulo. Antes de reutilizar una regla, comprobar que corresponde a la estructura, los datos y el ciclo de vida del componente.
 
+> **Tablas de gestión (listados CRUD):** usar `docs/ESTANDAR_TABLA_GESTION.md`.
+
 ## Versiones y recursos del proyecto
 
 Las vistas y dependencias del repositorio declaran:

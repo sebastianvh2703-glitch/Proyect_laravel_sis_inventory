@@ -17,7 +17,7 @@ for (const [nombre, javascript, vista, selector, shell, retry, columnas] of [
         assert.equal((javascript.match(/\{ data:/g) || []).length, columnas);
         assert.match(javascript, /order: \[\[4, 'asc'\], \[0, 'desc'\]\]/);
         // Usuarios pliega columnas (sin scroll horizontal); Personal conserva el scroll.
-        if (nombre === 'Usuarios') assert.match(javascript, /new ResizeObserver\(/);
+        if (nombre === 'Usuarios') assert.match(javascript, /TablaEstandar\.plegable\(/);
         else assert.match(javascript, /scrollX: true/);
         assert.match(javascript, /language: \{ emptyTable: '' \}/);
         assert.match(javascript, /\.on\('click', '\.btnEditar'/);
@@ -56,7 +56,7 @@ test('Usuarios conserva filtros y selectores de datos; Personal mantiene la cons
     assert.match(usuario, /window\.urlListarPersonales/);
     assert.match(usuario, /window\.urlListarRoles/);
     assert.match(usuario, /window\.urlListarProgramas/);
-    assert.match(usuario, /llenarSelectPersonales\(\);[\s\S]*llenarSelectRoles\(\);[\s\S]*llenarProgramasUsuario\(\);[\s\S]*listarUsuarios\(\);/);
+    assert.match(usuario, /llenarSelectPersonales\(\);[\s\S]*llenarSelectRoles\(\);[\s\S]*llenarProgramaInicial\(\);[\s\S]*listarUsuarios\(\);/);
     assert.match(personal, /window\.urlConsultarIdentidad/);
     assert.match(personal, /window\.urlObtenerId/);
     assert.match(personal, /puede_editar/);

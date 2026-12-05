@@ -22,6 +22,13 @@ class VerificarSesion
             return redirect()->route('acceso.index');
         }
 
+        // Con una contraseña enviada por correo, primero hay que reemplazarla.
+        if ($usuario->debe_cambiar_password && !$request->routeIs('password.*', 'logout*', '*cerrar*', '*salir*')) {
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Debe cambiar su contraseña antes de continuar.'], 403)
+                : redirect()->route('password.cambiar');
+        }
+
         return $next($request);
     }
 }

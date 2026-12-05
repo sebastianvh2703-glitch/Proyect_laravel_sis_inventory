@@ -98,6 +98,10 @@ class Permisos
             return self::esAdmin();
         }
 
+        if (self::esAdmin()) {
+            return true;
+        }
+
         if (!self::puedeEditar()) {
             return false;
         }

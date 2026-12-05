@@ -36,104 +36,31 @@
 .solicitud-vacia { padding: 2rem 1rem; text-align: center; color: var(--muted-foreground); border: 1px dashed var(--border); border-radius: var(--radius-lg); }
 .solicitud-vacia i { display: block; margin-bottom: .5rem; font-size: 1.8rem; color: var(--primary); }
 
-/* ---------- Estándar de tabla de gestión (módulo Usuarios) ---------- */
-.usuarios-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .9rem; }
-.usuarios-filtros__titulo { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; font-weight: 700; color: var(--muted-foreground); }
-.usuarios-filtros .form-select { width: auto; min-width: 12rem; min-height: 2.5rem; border-radius: .6rem; }
-
-/* Barra superior: todos los controles sobre una misma línea. */
-.usuarios-page div.dt-container > .row:not(.dt-layout-table) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .85rem; }
-.usuarios-page div.dt-container > .row:not(.dt-layout-table) > div { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; width: auto; margin: 0; padding: 0; }
-.usuarios-page div.dt-container > .row:not(.dt-layout-table) > .dt-layout-end { margin-left: auto; justify-content: flex-end; }
-.usuarios-page div.dt-container > .row:last-child:not(.dt-layout-table) { margin: .85rem 0 0; }
-.usuarios-page .dt-length, .usuarios-page .dt-info, .usuarios-page .dt-paging { margin: 0; padding: 0; }
-.usuarios-page .dt-length { display: flex; align-items: center; gap: .4rem; }
-.usuarios-page .dt-length label { margin: 0; white-space: nowrap; }
-.usuarios-page .dt-length select { width: auto; min-height: 2.5rem; margin: 0; border-radius: .6rem; }
-.usuarios-page .dt-paging .pagination { margin: 0; flex-wrap: wrap; justify-content: center; }
-
-.usuarios-page div.dt-container .dt-search { position: relative; width: 19rem; max-width: 100%; margin: 0; }
-.usuarios-page .dt-search label { position: absolute; top: 50%; left: .8rem; z-index: 1; margin: 0; transform: translateY(-50%); font-size: 0; pointer-events: none; }
-.usuarios-page .dt-search label::before { content: "\f002"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: .85rem; color: var(--muted-foreground); }
-.usuarios-page div.dt-container .dt-search input { display: block; width: 100%; min-height: 2.5rem; margin: 0; padding: .45rem .75rem .45rem 2.25rem; border: 1px solid var(--border); border-radius: .6rem; text-align: left; }
-
-.usuarios-page .dt-buttons { display: flex !important; flex-wrap: wrap; gap: .4rem; margin: 0; }
-.usuarios-page .dt-buttons .btn { min-height: 2.5rem; background: transparent; color: var(--foreground); border: 1px solid var(--border); border-radius: .6rem; font-size: .85rem; font-weight: 600; }
-.usuarios-page .dt-buttons .btn:hover { border-color: var(--primary); color: var(--primary); background: var(--accent); }
-
-/* Tabla */
-.usuarios-page div.dt-container > .dt-layout-table { margin: 0 !important; }
-.usuarios-page div.dt-container > .dt-layout-table > div { width: 100%; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-.usuarios-page table#dtUsuario { min-width: 0; width: 100% !important; margin: 0 !important; border-collapse: collapse !important; }
-.usuarios-page table#dtUsuario > thead > tr > th { padding: .85rem .8rem; background: color-mix(in oklab, var(--primary) 9%, var(--card)); color: var(--foreground); font-size: .875rem; font-weight: 700; letter-spacing: .01em; text-align: left; vertical-align: middle; white-space: nowrap; border-bottom: 2px solid color-mix(in oklab, var(--primary) 35%, var(--border)); }
-.usuarios-page table#dtUsuario > tbody > tr > td { padding: .75rem .8rem; font-size: .9rem; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); box-shadow: none; }
-.usuarios-page table#dtUsuario > tbody > tr:last-child > td { border-bottom: 0; }
-.usuarios-page table#dtUsuario > thead > tr > th.col-centro,
-.usuarios-page table#dtUsuario > tbody > tr > td.col-centro { text-align: center; }
-/* Relleno simétrico para que el título centrado no lo desplace la flecha de orden. */
-.usuarios-page table#dtUsuario > thead > tr > th.col-centro { padding-inline: 1.4rem; }
-.usuarios-page table#dtUsuario .col-id { width: 6rem; }
-.usuarios-page table#dtUsuario .col-estado { width: 8rem; }
-.usuarios-page table#dtUsuario .col-acciones { width: 10rem; }
-
-.usuario-id { display: inline-block; min-width: 2.6rem; padding: .2rem .55rem; border: 1px solid var(--border); border-radius: 999px; background: var(--muted); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.usuario-nombre { overflow-wrap: anywhere; }
-
-.acciones-usuario { display: inline-flex; gap: .3rem; justify-content: center; }
-.accion-usuario { display: inline-grid; place-items: center; width: 2.15rem; height: 2.15rem; padding: 0; border: 1px solid color-mix(in oklab, var(--tono) 45%, transparent); border-radius: .6rem; background: color-mix(in oklab, var(--tono) 10%, transparent); color: var(--tono); }
-.accion-usuario--editar { --tono: var(--primary); }
-.accion-usuario--permisos { --tono: var(--violet); }
-.accion-usuario--desactivar { --tono: var(--danger); }
-.accion-usuario--activar { --tono: var(--success); }
-.accion-usuario:hover, .accion-usuario:focus-visible { background: color-mix(in oklab, var(--tono) 22%, transparent); border-color: var(--tono); color: var(--tono); }
-.accion-usuario:disabled { --tono: var(--muted-foreground); opacity: .4; pointer-events: auto; cursor: not-allowed; }
-html.dark .accion-usuario--permisos { --tono: oklch(.76 .13 293); }
-html.dark .accion-usuario:disabled { --tono: var(--muted-foreground); }
-
-/* Filas desplegables cuando no caben todas las columnas. */
-.fila-detalle { display: none; flex: none; place-items: center; width: 1.8rem; height: 1.8rem; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--card); color: var(--primary); }
-.fila-detalle i { transition: transform .15s ease; }
-.fila-detalle[aria-expanded="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-.fila-detalle[aria-expanded="true"] i { transform: rotate(90deg); }
-.tiene-ocultas .fila-detalle { display: inline-grid; }
-.usuarios-page table#dtUsuario > tbody > tr.usuario-fila-detalle > td { padding: .75rem; background: var(--muted); }
-.usuario-detalle { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; margin: 0; }
-.usuario-detalle > div { padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--card); }
-.usuario-detalle dt { margin-bottom: .25rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; color: var(--muted-foreground); }
-.usuario-detalle dd { margin: 0; overflow-wrap: anywhere; }
-
-@media (max-width: 767.98px) {
-    .usuarios-filtros__titulo { width: 100%; }
-    .usuarios-filtros .form-select { flex: 1 1 8rem; min-width: 0; }
-    .usuarios-page div.dt-container > .row:not(.dt-layout-table) { flex-direction: column; align-items: stretch; }
-    .usuarios-page div.dt-container > .row:not(.dt-layout-table) > div { justify-content: center; width: 100%; margin: 0; text-align: center; }
-    .usuarios-page div.dt-container .dt-search { width: 100%; }
-    .usuarios-page .dt-buttons { width: 100%; }
-    .usuarios-page .dt-buttons .btn { flex: 1; }
-    .usuarios-page .dt-info, .usuarios-page .dt-paging { width: 100%; text-align: center; }
-    .usuarios-page .dt-paging nav { display: flex; justify-content: center; }
-}
-@media (max-width: 419.98px) {
-    .usuario-avatar { display: none !important; }
-    .usuarios-page table#dtUsuario > thead > tr > th, .usuarios-page table#dtUsuario > tbody > tr > td { padding-inline: .5rem; }
-    .usuarios-page table#dtUsuario .col-acciones { width: 8rem; }
-}
-
 .ayuda-breve.ayuda-breve--alerta { border-left-color: var(--warning); }
 .ayuda-breve.ayuda-breve--alerta > i { color: var(--warning); }
 .ayuda-breve[hidden] { display: none !important; }
 
-html.dark .usuarios-page table#dtUsuario > thead > tr > th { background: color-mix(in oklab, var(--primary) 20%, var(--card)) !important; color: var(--foreground) !important; border-bottom-color: color-mix(in oklab, var(--primary) 55%, var(--card)) !important; }
-@media (min-width: 768px) and (max-width: 1199.98px) {
-    .usuarios-page div.dt-container > .row:not(.dt-layout-table) > .dt-layout-end { flex: 1 1 14rem; }
-    .usuarios-page div.dt-container .dt-search { flex: 1; width: auto; }
-}
-@media (max-width: 767.98px) {
-    .usuarios-page .dt-length { width: 100%; justify-content: center; }
-    /* En pantallas angostas bastan anterior, números y siguiente. */
-    .usuarios-page .dt-paging .page-item:has([data-dt-idx="first"]),
-    .usuarios-page .dt-paging .page-item:has([data-dt-idx="last"]) { display: none; }
-}
-@media (max-width: 479.98px) {
-    .usuarios-filtros .form-select { flex-basis: 100%; }
+/* Formulario de cuenta y ventana de accesos */
+.accesos-pestanas { gap: .4rem; border-bottom: 1px solid var(--border); padding-bottom: .6rem; }
+.accesos-pestanas .nav-link { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid var(--border); border-radius: .6rem; color: var(--foreground); background: transparent; font-weight: 600; font-size: .88rem; }
+.accesos-pestanas .nav-link.active { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.accesos-pestanas .cuenta { min-width: 1.35rem; padding: 0 .35rem; border-radius: 999px; background: color-mix(in oklab, currentColor 18%, transparent); font-size: .72rem; text-align: center; }
+.campo-icono .input-group-text { background: var(--muted); border-color: var(--border); color: var(--primary); }
+.campo-icono .btn { border-color: var(--border); color: var(--foreground); }
+.envio-correo { display: flex; gap: .75rem; align-items: flex-start; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
+.envio-correo .form-check-input { flex: none; width: 2.4rem; height: 1.3rem; margin: .1rem 0 0; }
+.envio-correo small { display: block; color: var(--muted-foreground); }
+.marca-sin-acceso { display: inline-flex; align-items: center; gap: .25rem; margin-left: .35rem; padding: .15rem .5rem; border: 1px solid var(--warning); border-radius: 999px; color: var(--foreground); font-size: .72rem; font-weight: 600; white-space: nowrap; }
+.marca-sin-acceso i { color: var(--warning); }
+
+/* Las utilidades d-flex de Bootstrap no deben anular el atributo hidden. */
+#modalPermisosUsuario [data-avanzado][hidden] { display: none !important; }
+
+/* ".nav-item" también es el estilo del menú lateral: se neutraliza en las pestañas. */
+.accesos-pestanas .nav-item { display: block; width: auto; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; transform: none; }
+.accesos-pestanas .nav-item::before { content: none; }
+@media (max-width: 575.98px) {
+    .accesos-pestanas { flex-wrap: nowrap; }
+    .accesos-pestanas .nav-item { flex: 1 1 0; min-width: 0; }
+    .accesos-pestanas .nav-link { flex-direction: column; justify-content: center; width: 100%; gap: .15rem; padding: .45rem .25rem; font-size: .75rem; }
 }

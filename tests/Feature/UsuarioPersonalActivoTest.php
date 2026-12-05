@@ -152,7 +152,7 @@ class UsuarioPersonalActivoTest extends TestCase
             ->firstWhere('idUsuario', $usuario->idUsuario);
 
         $this->assertNotNull($fila);
-        $this->assertSame(['idUsuario', 'nickname', 'personal', 'rol', 'st_registro'], array_keys($fila));
+        $this->assertSame(['idUsuario', 'nickname', 'personal', 'rol', 'st_registro', 'sinAccesos'], array_keys($fila));
         $this->assertSame(['apellido', 'nombre'], array_keys($fila['personal']));
         $this->assertSame(['nombreRol'], array_keys($fila['rol']));
         $this->assertArrayNotHasKey('dni', $fila['personal']);

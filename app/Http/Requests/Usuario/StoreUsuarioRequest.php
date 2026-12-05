@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Usuario;
 
+use App\Models\Personal;
 use App\Models\Rol;
 use App\Models\Usuario;
 use App\Helpers\Permisos;
@@ -30,9 +31,32 @@ class StoreUsuarioRequest extends FormRequest
             'password' => ['required', 'string', 'min:6'],
             'idPersonal' => ['required', 'integer', Rule::exists('personales', 'idPersonal')->where(fn ($query) => $query->where('st_registro', true)->whereNull('deleted_at')), 'unique:usuarios,idPersonal'],
             'idRol' => ['required', 'integer', 'exists:roles,idRol', Rule::in($this->idsRolesAsignables())],
-            'programas' => ['required', 'array', 'min:1'],
+            // El Coordinador debe dar un programa inicial para no perder de vista la cuenta;
+            // el Administrador puede asignar los accesos después, desde la tuerca.
+            'programas' => $this->esAdministrador() ? ['sometimes', 'array'] : ['required', 'array', 'min:1'],
+            'enviarCredenciales' => ['sometimes', 'boolean'],
             'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio,st_registro,1', Rule::in($this->idsProgramasAsignables())],
         ];
+    }
+
+    private function esAdministrador(): bool
+    {
+        $idUsuario = (int) session('idUsuario', 0);
+        if ($idUsuario <= 0) {
+            return false;
+        }
+
+        return Permisos::normalizarRol((string) (Usuario::with('rol')->find($idUsuario)?->rol?->nombreRol ?? '')) === 'ADMINISTRADOR';
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if ($this->boolean('enviarCredenciales')
+                && !Personal::query()->whereKey((int) $this->input('idPersonal'))->whereNotNull('email')->where('email', '<>', '')->exists()) {
+                $validator->errors()->add('enviarCredenciales', 'El personal seleccionado no tiene correo registrado. Añádalo en Personal o desmarque el envío.');
+            }
+        });
     }
 
     private function idsRolesAsignables(): array

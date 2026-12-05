@@ -31,7 +31,8 @@ class UsuarioProgramasTest extends TestCase
         $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->get('/modulo/usuarios')
             ->assertOk()
-            ->assertSee('id="programasUsuario"', false);
+            ->assertSee('id="permisosUsuarioProgramas"', false)
+            ->assertDontSee('id="programasUsuario"', false);
 
         $this->withAuthenticatedSession(['usuario' => 'admin'])
             ->getJson('/programaestudio/listar')

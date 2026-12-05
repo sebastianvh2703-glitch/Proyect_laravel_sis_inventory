@@ -42,6 +42,11 @@ Route::middleware(NoStorePrivateResponse::class)->group(function () {
     });
 });
 
+Route::middleware(['sesion', NoStorePrivateResponse::class])->controller(UsuarioController::class)->group(function () {
+    Route::get('cambiar-contrasena', 'mostrarCambioPassword')->name('password.cambiar');
+    Route::post('cambiar-contrasena', 'cambiarPassword')->middleware('throttle:6,1')->name('password.actualizar');
+});
+
 Route::middleware('sesion')->group(function () {
     Route::middleware([NoStorePrivateResponse::class, 'rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA'])
         ->controller(NotificacionController::class)->group(function () {
@@ -100,6 +105,8 @@ Route::middleware('sesion')->group(function () {
     Route::controller(UsuarioController::class)->group(function () {
         Route::get('usuario/listar', 'listarUsuarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.lista');
         Route::post('usuario/agregar', 'guardarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.agregar');
+        Route::get('usuario/accesos', 'obtenerAccesos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.accesos');
+        Route::post('usuario/accesos', 'guardarAccesos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.accesos.guardar');
         Route::get('usuario/obtener', 'obtenerUsuarioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.usuario');
         Route::post('usuario/editar', 'actualizarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.editar');
         Route::post('usuario/eliminar', 'eliminarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.eliminar');

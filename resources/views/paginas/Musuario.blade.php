@@ -8,10 +8,11 @@
     <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.bootstrap5.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/tabla-estandar.css') }}">
 @endpush
 
 @section('content')
-    <div class="surface-card p-3 p-md-4 usuarios-page">
+    <div class="surface-card p-3 p-md-4 usuarios-page tabla-estandar">
         <div class="modulo-cabecera">
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-people" aria-hidden="true"></i></span>
@@ -27,7 +28,7 @@
 
         <div class="ayuda-breve mb-2">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>Acciones por fila: <i class="bi bi-pencil mx-1" aria-hidden="true"></i>editar datos{!! $puedeAsignarRolesPrivilegiados ? ', <i class="bi bi-gear mx-1" aria-hidden="true"></i>permisos de bienes y <i class="bi bi-person-dash mx-1" aria-hidden="true"></i>activar o desactivar' : '' !!}.</span>
+            <span>Acciones por fila: <i class="bi bi-pencil mx-1" aria-hidden="true"></i>datos de la cuenta, <i class="bi bi-gear mx-1" aria-hidden="true"></i>accesos y permisos{!! $puedeAsignarRolesPrivilegiados ? ' y <i class="bi bi-person-dash mx-1" aria-hidden="true"></i>activar o desactivar' : '' !!}.</span>
         </div>
         <details class="mb-3">
             <summary class="small texto-suave">¿Qué puede hacer cada rol?</summary>
@@ -39,8 +40,8 @@
             </div>
         </details>
 
-        <div class="usuarios-filtros" role="group" aria-label="Filtros de usuarios">
-            <span class="usuarios-filtros__titulo"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</span>
+        <div class="tabla-filtros" role="group" aria-label="Filtros de usuarios">
+            <span class="tabla-filtros__titulo"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</span>
             <select id="filtroRolUsuario" class="form-select" aria-label="Filtrar por rol">
                 <option value="">Todos los roles</option>
             </select>
@@ -58,7 +59,7 @@
                 <span id="mensajeTablaUsuarios"></span>
                 <button id="reintentarTablaUsuarios" type="button" class="btn btn-sm btn-outline-primary" hidden>Reintentar</button>
             </div>
-            <table id="dtUsuario" class="table table-hover align-middle" style="width: 100%">
+            <table id="dtUsuario" class="table table-hover align-middle tabla-estandar__tabla" style="width: 100%">
                 <thead>
                     <tr>
                         <th class="text-center">ID</th>
@@ -77,9 +78,7 @@
 
 @section('modales')
     @include('modales.modalUsuario')
-    @if ($puedeAsignarRolesPrivilegiados)
-        @include('modales.modalPermisosUsuario')
-    @endif
+    @include('modales.modalPermisosUsuario')
 @endsection
 
 @push('scripts')
@@ -92,12 +91,10 @@
         window.urlListarPersonales = "{{ route('personal.lista') }}";
         window.urlListarRoles = "{{ route('rol.lista') }}";
         window.urlListarProgramas = "{{ route('programaestudio.lista') }}";
-        window.urlGuardarProgramas = "{{ route('usuario.programa.guardar') }}";
         window.usuarioPuedeAsignarRolesPrivilegiados = @json($puedeAsignarRolesPrivilegiados);
     </script>
     <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
-    @if ($puedeAsignarRolesPrivilegiados)
-        <script src="{{ asset('js/modulos/permisosUsuario.js') }}"></script>
-    @endif
+    <script src="{{ asset('js/tabla-estandar.js') }}"></script>
+    <script src="{{ asset('js/modulos/permisosUsuario.js') }}"></script>
     <script src="{{ asset('js/modulos/usuario.js') }}"></script>
 @endpush

@@ -47,33 +47,31 @@ $(document).ready(function () {
     const controladorCargaUsuarios = crearControladorCargaDataTable(actualizarEstadoListaUsuarios);
     const estaActivo = valor => valor === true || valor === 1 || valor === '1';
 
-    function botonAccion(id, clase, icono, texto, variante, motivoBloqueo) {
-        return '<button type="button" class="btn accion-usuario accion-usuario--' + variante + ' ' + clase + '" data-id="' + id + '" title="' + (motivoBloqueo || texto) + '" aria-label="' + texto + '"' + (motivoBloqueo ? ' disabled' : '') + '><i class="bi bi-' + icono + '" aria-hidden="true"></i></button>';
-    }
-
     // Siempre en el mismo orden: Editar, Permisos y Estado.
     function accionesUsuario(id, row) {
         const puedeAsignar = window.usuarioPuedeAsignarRolesPrivilegiados;
         const puedeGestionarUsuario = puedeAsignar || rolAsignablePorCoordinador(row.rol?.nombreRol);
         const activo = estaActivo(row.st_registro);
-        const inactivo = activo ? '' : 'Active la cuenta para usar esta opción';
+        const motivo = activo ? '' : 'Active la cuenta para usar esta opción';
         const botones = [];
 
-        if (puedeGestionarUsuario) botones.push(botonAccion(id, 'btnEditar', 'pencil', 'Editar datos', 'editar', inactivo));
-        if (puedeAsignar) botones.push(botonAccion(id, 'btnPermisos', 'gear', 'Permisos de bienes', 'permisos', inactivo));
+        if (puedeGestionarUsuario) {
+            botones.push(TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: 'Editar datos', variante: 'editar', motivo }));
+            botones.push(TablaEstandar.boton({ id, clase: 'btnPermisos', icono: 'gear', texto: 'Accesos y permisos', variante: 'permisos', motivo }));
+        }
 
         if (puedeAsignar && puedeGestionarUsuario) {
             if (activo) {
                 const esUltimoAdministradorActivo = esAdministrador(row.rol?.nombreRol)
                     && !window.hayMasDeUnAdministradorActivo;
-                botones.push(botonAccion(id, 'btnEliminar', 'person-dash', 'Desactivar usuario', 'desactivar',
-                    esUltimoAdministradorActivo ? 'Debe quedar al menos un administrador activo' : ''));
+                botones.push(TablaEstandar.boton({ id, clase: 'btnEliminar', icono: 'person-dash', texto: 'Desactivar usuario', variante: 'desactivar',
+                    motivo: esUltimoAdministradorActivo ? 'Debe quedar al menos un administrador activo' : '' }));
             } else {
-                botones.push(botonAccion(id, 'btnEliminar', 'person-check', 'Activar usuario', 'activar', ''));
+                botones.push(TablaEstandar.boton({ id, clase: 'btnEliminar', icono: 'person-check', texto: 'Activar usuario', variante: 'activar' }));
             }
         }
 
-        return botones.length ? '<div class="acciones-usuario">' + botones.join('') + '</div>' : '<span class="texto-suave">—</span>';
+        return TablaEstandar.grupo(botones);
     }
 
     const table = crearDataTable('#dtUsuario', {
@@ -87,22 +85,23 @@ $(document).ready(function () {
         },
         columns: [
             { data: 'idUsuario', className: 'col-centro col-id', render: function (data, type) {
-                return type === 'display' ? '<span class="usuario-id">#' + escaparHtml(data) + '</span>' : data;
+                return type === 'display' ? '<span class="tabla-id">#' + escaparHtml(data) + '</span>' : data;
             } },
             { data: 'nickname', className: 'col-usuario', render: function (data, type) {
                 if (type !== 'display') return escaparHtml(data);
-                return '<span class="usuario-celda"><button type="button" class="fila-detalle" aria-expanded="false" aria-label="Ver más datos"><i class="bi bi-chevron-right" aria-hidden="true"></i></button><span class="usuario-avatar" aria-hidden="true">' + escaparHtml(String(data || '?').charAt(0)) + '</span><span class="usuario-nombre">' + escaparHtml(data) + '</span></span>';
+                return '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="usuario-avatar" aria-hidden="true">' + escaparHtml(String(data || '?').charAt(0)) + '</span><span class="tabla-texto">' + escaparHtml(data) + '</span></span>';
             } },
             { data: 'personal', className: 'col-personal', render: function (data) {
                 if (!data) return '—';
                 return escaparHtml(`${data.apellido || ''} ${data.nombre || ''}`.trim());
             } },
-            { data: 'rol', className: 'col-rol', render: function (data, type) {
+            { data: 'rol', className: 'col-rol', render: function (data, type, row) {
                 if (!data) return '—';
                 if (type !== 'display') return escaparHtml(data.nombreRol);
                 const iconos = { ADMINISTRADOR: 'shield-lock', COORDINADOR: 'diagram-3', ASISTENTE: 'person-gear', CONSULTA: 'eye' };
                 const icono = iconos[normalizarRol(data.nombreRol).split(' ')[0]] || 'person';
-                return '<span class="rol-pill"><i class="bi bi-' + icono + '" aria-hidden="true"></i>' + escaparHtml(data.nombreRol) + '</span>';
+                return '<span class="rol-pill"><i class="bi bi-' + icono + '" aria-hidden="true"></i>' + escaparHtml(data.nombreRol) + '</span>'
+                    + (row.sinAccesos ? '<span class="marca-sin-acceso" title="Asígnele programas o dependencias desde la tuerca"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Sin accesos</span>' : '');
             } },
             { data: 'st_registro', className: 'col-centro col-estado', render: function (data, type) {
                 const activo = estaActivo(data);
@@ -116,54 +115,8 @@ $(document).ready(function () {
     });
 
     // Columnas que se pliegan según el ancho disponible: [índice, ancho mínimo, etiqueta].
-    const PLEGABLES = [[2, 860, 'Personal'], [0, 700, 'ID'], [3, 600, 'Rol'], [4, 480, 'Estado']];
-    const contenedorTabla = document.getElementById('usuarioDataTableShell');
-
-    function detalleFila(fila) {
-        const campos = PLEGABLES
-            .filter(([indice]) => !table.column(indice).visible())
-            .sort((a, b) => a[0] - b[0])
-            .map(([indice, , etiqueta]) => '<div><dt>' + etiqueta + '</dt><dd>' + table.cell(fila.index(), indice).render('display') + '</dd></div>');
-        return '<dl class="usuario-detalle">' + campos.join('') + '</dl>';
-    }
-
-    function marcarDetalle(tr, abierto) {
-        const boton = tr.querySelector('.fila-detalle');
-        if (!boton) return;
-        boton.setAttribute('aria-expanded', String(abierto));
-        boton.setAttribute('aria-label', abierto ? 'Ocultar datos' : 'Ver más datos');
-    }
-
-    function adaptarColumnas() {
-        const ancho = contenedorTabla.clientWidth;
-        if (!ancho) return;
-        PLEGABLES.forEach(([indice, minimo]) => {
-            const visible = ancho >= minimo;
-            if (table.column(indice).visible() !== visible) table.column(indice).visible(visible, false);
-        });
-        const hayOcultas = PLEGABLES.some(([indice]) => !table.column(indice).visible());
-        contenedorTabla.classList.toggle('tiene-ocultas', hayOcultas);
-        table.rows().every(function () {
-            if (!this.child.isShown()) return;
-            if (hayOcultas) {
-                this.child(detalleFila(this), 'usuario-fila-detalle').show();
-            } else {
-                this.child.hide();
-                marcarDetalle(this.node(), false);
-            }
-        });
-    }
-
-    new ResizeObserver(() => window.requestAnimationFrame(adaptarColumnas)).observe(contenedorTabla);
-
-    $('#dtUsuario tbody').on('click', '.fila-detalle', function () {
-        const tr = this.closest('tr');
-        const fila = table.row(tr);
-        const abrir = !fila.child.isShown();
-        if (abrir) fila.child(detalleFila(fila), 'usuario-fila-detalle').show();
-        else fila.child.hide();
-        marcarDetalle(tr, abrir);
-    });
+    TablaEstandar.plegable(table, document.getElementById('usuarioDataTableShell'),
+        [[2, 860, 'Personal'], [0, 700, 'ID'], [3, 600, 'Rol'], [4, 480, 'Estado']]);
 
     const filtroRol = document.getElementById('filtroRolUsuario');
     const filtroEstado = document.getElementById('filtroEstadoUsuario');
@@ -202,7 +155,7 @@ $(document).ready(function () {
                 select.append($('<option>', {
                     value: persona.idPersonal,
                     text: nombreCompleto || 'Sin nombre'
-                }));
+                }).attr('data-email', persona.email || ''));
             });
         });
     }
@@ -255,108 +208,123 @@ $(document).ready(function () {
 
     $reintentarListaUsuarios.on('click', listarUsuarios);
 
+    let rolAlEditar = '';
+    const $enviar = $('#enviarCredenciales');
+    const nombreRolElegido = () => $('#rolUsuario').val() ? $('#rolUsuario option:selected').text() : '';
+    const RESUMEN_ROL = {
+        ADMINISTRADOR: 'Acceso institucional completo.',
+        COORDINADOR: 'Gestiona solo los programas y ámbitos que le asigne.',
+        ASISTENTE: 'Solo ejecuta las operaciones que se le concedan.',
+        CONSULTA: 'Solo lectura dentro de sus ámbitos.'
+    };
+
+    function actualizarAyudas() {
+        const rol = normalizarRol(nombreRolElegido()).split(' ')[0];
+        $('#ayudaRolUsuario').text(RESUMEN_ROL[rol] || '');
+
+        const correo = $('#personalUsuario option:selected').attr('data-email') || '';
+        const esNuevo = !$('#idUsuario').val();
+        const hayClave = Boolean($('#passwordUsuario').val());
+        const posible = Boolean(correo) && (esNuevo || hayClave);
+        const antes = $enviar.prop('disabled');
+        $enviar.prop('disabled', !posible);
+        if (!posible) $enviar.prop('checked', false);
+        else if (antes) $enviar.prop('checked', true);
+
+        let ayuda = 'Seleccione el personal para ver su correo.';
+        if ($('#personalUsuario').val()) {
+            if (!correo) ayuda = 'Este personal no tiene correo. Añádalo en el módulo Personal.';
+            else if (!esNuevo && !hayClave) ayuda = 'Escriba una contraseña nueva para poder enviarla a ' + correo + '.';
+            else ayuda = 'Se enviará a ' + correo + '. Deberá cambiar la contraseña al ingresar.';
+        }
+        $('#ayudaEnvioCorreo').text(ayuda);
+    }
+
+    function mostrarClave(visible) {
+        $('#passwordUsuario').attr('type', visible ? 'text' : 'password');
+        $('#btnVerClave').attr('aria-pressed', String(visible)).find('i').attr('class', 'bi ' + (visible ? 'bi-eye-slash' : 'bi-eye'));
+    }
+
+    function generarClave() {
+        const grupos = ['ABCDEFGHJKMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '#$%*+-?'];
+        const azar = max => window.crypto.getRandomValues(new Uint32Array(1))[0] % max;
+        const letras = grupos.map(g => g[azar(g.length)]);
+        const todos = grupos.join('');
+        while (letras.length < 12) letras.push(todos[azar(todos.length)]);
+        for (let i = letras.length - 1; i > 0; i--) {
+            const j = azar(i + 1);
+            [letras[i], letras[j]] = [letras[j], letras[i]];
+        }
+        return letras.join('');
+    }
+
+    function prepararFormulario(esNuevo) {
+        $('#agregarUsuarioLabel').text(esNuevo ? 'Nuevo usuario' : 'Editar usuario');
+        $('#iconoModalUsuario').attr('class', 'bi ' + (esNuevo ? 'bi-person-plus' : 'bi-pencil-square'));
+        $('#subtituloUsuario').text(esNuevo ? 'Primero la cuenta; después sus accesos.' : 'Datos de la cuenta. Los accesos se cambian desde la tuerca.');
+        $('#passwordUsuario').prop('required', esNuevo).attr('placeholder', esNuevo ? 'Mínimo 6 caracteres' : 'Dejar vacío para no cambiarla');
+        $('#textoGuardarUsuario').text(esNuevo ? 'Crear usuario' : 'Guardar cambios');
+        // Solo el Coordinador elige un programa inicial, para no perder de vista la cuenta.
+        $('#bloqueProgramaInicial').prop('hidden', !esNuevo);
+        $enviar.prop('disabled', true).prop('checked', false);
+        mostrarClave(false);
+        actualizarAyudas();
+    }
+
     function limpiarFormulario() {
-        $('#idUsuario').val('');
-        $('#nicknameUsuario').val('');
-        $('#personalUsuario').val('');
-        $('#rolUsuario').val('');
-        $('#passwordUsuario').val('');
-        $('#passwordUsuario').prop('required', true);
-        $('#btnGuardarUsuario').text('Guardar');
-        $('#programasUsuario input[type="checkbox"]').prop('checked', false);
-        sugerirCatalogos();
+        rolAlEditar = '';
+        $('#idUsuario, #nicknameUsuario, #personalUsuario, #rolUsuario, #passwordUsuario').val('');
+        prepararFormulario(true);
     }
 
-    // Sugerencia inicial según el rol; el usuario puede cambiarla.
-    function sugerirCatalogos() {
-        const nombre = $('#rolUsuario').val() ? $('#rolUsuario option:selected').text() : '';
-        const rol = normalizarRol(nombre).split(' ')[0];
-        const sugeridos = { ADMINISTRADOR: ['tipo', 'marca', 'modelo', 'estado', 'rol'], COORDINADOR: ['tipo', 'marca', 'modelo', 'estado'] }[rol] || [];
-        $('#permisosCatalogosUsuario .permiso-catalogo').each(function () {
-            $(this).prop('checked', sugeridos.includes(this.value));
-        });
-        $('#sugerenciaCatalogos').text(rol ? 'Marcado según el rol ' + nombre + '.' : '');
-    }
-
-    function llenarProgramasUsuario() {
+    function llenarProgramaInicial() {
+        const select = $('#programaInicialUsuario');
+        if (!select.length) return;
         return $.get(window.urlListarProgramas, function (response) {
-            const container = $('#programasUsuario');
-            container.empty();
-            const programas = response.listar || [];
-            window.programasUsuario = programas;
-
-            if (!programas.length) {
-                container.append('<div class="text-muted small">No hay programas de estudio disponibles.</div>');
-                return;
-            }
-
-            programas.forEach(function (programa) {
-                const id = String(programa.idProgramaEstudio);
-                const item = $('<label>', {
-                    class: 'programa-option d-flex align-items-center gap-2'
-                });
-                const checkbox = $('<input>', {
-                    type: 'checkbox',
-                    class: 'form-check-input programa-check',
-                    value: id
-                });
-                const nombre = $('<span>').text(programa.nombre || 'Programa');
-
-                item.append(checkbox, nombre);
-                container.append(item);
-            });
-        }).fail(function (xhr) {
-            const container = $('#programasUsuario');
-            const detalle = xhr.responseJSON?.message || 'No se pudieron cargar los programas de estudio.';
-            window.programasUsuario = [];
-            container.html('<div class="text-danger small">Error al cargar los programas.</div>');
-            mostrarNotyf('error', detalle);
+            const programas = (response.listar || []).filter(p => p.st_registro !== false && p.st_registro !== 0);
+            select.empty().append($('<option>', { value: '', text: 'Seleccione un programa' }));
+            programas.forEach(p => select.append($('<option>', { value: p.idProgramaEstudio, text: p.nombre })));
+            if (programas.length === 1) select.val(programas[0].idProgramaEstudio);
+        }).fail(function () {
+            mostrarNotyf('error', 'No se pudieron cargar los programas de estudio.');
         });
     }
 
-    function obtenerPermisosCatalogosSeleccionados() {
-        return $('#permisosCatalogosUsuario .permiso-catalogo:checked').map(function () {
-            return this.value;
-        }).get();
+    $('#rolUsuario, #personalUsuario').on('change', actualizarAyudas);
+    $('#passwordUsuario').on('input', actualizarAyudas);
+    $('#btnVerClave').on('click', () => mostrarClave($('#passwordUsuario').attr('type') === 'password'));
+    $('#btnGenerarClave').on('click', () => {
+        $('#passwordUsuario').val(generarClave());
+        mostrarClave(true);
+        actualizarAyudas();
+    });
+
+    function textoCorreo(correo) {
+        if (!correo) return '';
+        return {
+            enviado: 'Las credenciales se enviaron a ' + correo.destino + '.',
+            no_configurado: 'El correo del sistema aún no está configurado: entregue las credenciales personalmente.',
+            fallido: 'No se pudo enviar el correo a ' + correo.destino + ': entregue las credenciales personalmente.',
+            sin_correo: 'El personal no tiene correo: entregue las credenciales personalmente.'
+        }[correo.estado] || '';
     }
 
-    function sincronizarPermisosCatalogos(permisos) {
-        const seleccionados = Array.isArray(permisos) ? permisos : ['tipo', 'marca', 'modelo', 'estado', 'rol'];
-        $('#permisosCatalogosUsuario .permiso-catalogo').each(function () {
-            $(this).prop('checked', seleccionados.includes(this.value));
-        });
-    }
-
-    function obtenerProgramasSeleccionados() {
-        return $('#programasUsuario input.programa-check:checked').map(function () {
-            return Number(this.value);
-        }).get();
-    }
-
-    function sincronizarProgramasUsuario(usuarioProgramas) {
-        const idsAsignados = (usuarioProgramas || [])
-            .filter(function (item) { return item.acceso; })
-            .map(function (item) { return String(item.idProgramaEstudio); });
-
-        $('#programasUsuario input.programa-check').prop('checked', false);
-        idsAsignados.forEach(function (id) {
-            $('#programasUsuario input.programa-check[value="' + id + '"]').prop('checked', true);
-        });
-    }
-
-    $('#rolUsuario').on('change', sugerirCatalogos);
-
-    function ofrecerPermisos(usuario, nombreRol) {
-        if (!window.abrirPermisosUsuario || !usuario?.idUsuario || esAdministrador(nombreRol)) return;
+    function despuesDeGuardar(opciones) {
+        const aviso = textoCorreo(opciones.correo);
+        const correoFallo = Boolean(opciones.correo) && opciones.correo.estado !== 'enviado';
+        if (!opciones.ofrecer || esAdministrador(opciones.nombreRol)) {
+            if (aviso) window.Swal.fire({ icon: correoFallo ? 'warning' : 'success', title: opciones.titulo, text: aviso });
+            return;
+        }
         window.Swal.fire({
-            icon: 'success',
-            title: 'Cuenta creada',
-            text: '¿Desea asignar ahora los permisos de ' + usuario.nickname + '? También puede hacerlo después desde la tuerca de su fila.',
+            icon: correoFallo ? 'warning' : 'success',
+            title: opciones.titulo,
+            text: [aviso, '¿Desea asignar ahora los accesos de ' + opciones.usuario.nickname + '? También puede hacerlo después con la tuerca de su fila.'].filter(Boolean).join(' '),
             showCancelButton: true,
-            confirmButtonText: 'Asignar permisos',
+            confirmButtonText: 'Asignar accesos',
             cancelButtonText: 'Más tarde'
         }).then(function (resultado) {
-            if (resultado.isConfirmed) window.abrirPermisosUsuario(usuario.idUsuario, usuario.nickname, nombreRol);
+            if (resultado.isConfirmed) window.abrirPermisosUsuario(opciones.usuario.idUsuario, opciones.usuario.nickname, opciones.nombreRol);
         });
     }
 
@@ -364,6 +332,7 @@ $(document).ready(function () {
         const fila = table.row($(this).closest('tr')).data();
         if (fila) window.abrirPermisosUsuario(fila.idUsuario, fila.nickname, fila.rol?.nombreRol);
     });
+    document.addEventListener('accesos:guardados', () => listarUsuarios());
 
     $('#frmUsuario').on('submit', function (e) {
         e.preventDefault();
@@ -373,46 +342,40 @@ $(document).ready(function () {
         const idRol = $('#rolUsuario').val();
         const password = $('#passwordUsuario').val();
 
-        if (!nickname) {
-            mostrarNotyf('warning', 'El nombre de usuario es obligatorio.');
-            return;
-        }
+        if (!nickname) return mostrarNotyf('warning', 'El nombre de usuario es obligatorio.');
+        if (!idRol) return mostrarNotyf('warning', 'Debe seleccionar un rol.');
+        if (!idPersonal) return mostrarNotyf('warning', 'Debe seleccionar un personal.');
+        if (!id && !password) return mostrarNotyf('warning', 'La contraseña es obligatoria al crear el usuario.');
 
-        if (!idPersonal) {
-            mostrarNotyf('warning', 'Debe seleccionar un personal.');
-            return;
-        }
-
-        if (!idRol) {
-            mostrarNotyf('warning', 'Debe seleccionar un rol.');
-            return;
-        }
-
-        if (!id && !password) {
-            mostrarNotyf('warning', 'La contraseña es obligatoria al crear el usuario.');
-            return;
-        }
-
-        const programasSeleccionados = obtenerProgramasSeleccionados();
-        if (!programasSeleccionados.length) {
-            mostrarNotyf('warning', 'Debe seleccionar al menos un programa de estudio.');
-            return;
-        }
-
-        const payload = { nickname, idPersonal, idRol, programas: programasSeleccionados, permisosCatalogos: obtenerPermisosCatalogosSeleccionados() };
+        const payload = { nickname, idPersonal, idRol, enviarCredenciales: $enviar.prop('checked') ? 1 : 0 };
         if (password) payload.password = password;
         if (id) payload.id = id;
 
-        const url = id ? window.urlEditar : window.urlAgregar;
+        const $programa = $('#programaInicialUsuario');
+        if (!id && $programa.length) {
+            if (!$programa.val()) return mostrarNotyf('warning', 'Seleccione el programa inicial.');
+            payload.programas = [Number($programa.val())];
+        }
+
+        const nombreRol = nombreRolElegido();
+        const cambioRol = Boolean(id) && rolAlEditar !== String(idRol);
+        const $guardar = $('#btnGuardarUsuario').prop('disabled', true);
 
         $.ajax({
             type: 'POST',
-            url,
+            url: id ? window.urlEditar : window.urlAgregar,
             data: payload,
             success: function (response) {
-                const nombreRol = $('#rolUsuario option:selected').text();
                 mostrarNotyf('success', response.men || 'Operación exitosa.');
-                if (!id) $('#agregarUsuario').one('hidden.bs.modal', function () { ofrecerPermisos(response.usuario, nombreRol); });
+                $('#agregarUsuario').one('hidden.bs.modal', function () {
+                    despuesDeGuardar({
+                        usuario: response.usuario || { idUsuario: Number(id), nickname },
+                        nombreRol,
+                        correo: response.correo,
+                        ofrecer: !id || cambioRol,
+                        titulo: id ? (cambioRol ? 'Rol actualizado' : 'Usuario actualizado') : 'Cuenta creada'
+                    });
+                });
                 cerrarModalConFoco(modalUsuario);
                 limpiarFormulario();
                 listarUsuarios();
@@ -420,7 +383,8 @@ $(document).ready(function () {
             error: function (xhr) {
                 const mensaje = xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.men || xhr.responseJSON?.message || 'No se pudo guardar el usuario.');
                 mostrarNotyf('error', mensaje);
-            }
+            },
+            complete: function () { $guardar.prop('disabled', false); }
         });
     });
 
@@ -433,11 +397,8 @@ $(document).ready(function () {
             $('#personalUsuario').val(usuario.idPersonal || '');
             $('#rolUsuario').val(usuario.idRol || '');
             $('#passwordUsuario').val('');
-            $('#passwordUsuario').prop('required', false);
-            $('#btnGuardarUsuario').text('Actualizar');
-
-            sincronizarProgramasUsuario(usuario.usuarioProgramaEstudios || usuario.usuario_programa_estudios || []);
-            sincronizarPermisosCatalogos(usuario.permisosCatalogos);
+            rolAlEditar = String(usuario.idRol || '');
+            prepararFormulario(false);
             modalUsuario.show();
         });
     });
@@ -465,6 +426,6 @@ $(document).ready(function () {
     $('#agregarUsuario').on('hidden.bs.modal', limpiarFormulario);
     llenarSelectPersonales();
     llenarSelectRoles();
-    llenarProgramasUsuario();
+    llenarProgramaInicial();
     listarUsuarios();
 });
