@@ -29,6 +29,16 @@ use Illuminate\Support\Facades\DB;
 
 class OperacionesBienController extends Controller
 {
+    /** Solo lo activa una solicitud ya aprobada; nunca proviene de la petición HTTP. */
+    private bool $solicitudAprobada = false;
+
+    public function conSolicitudAprobada(): static
+    {
+        $this->solicitudAprobada = true;
+
+        return $this;
+    }
+
     public function index(AlcanceOrganizacional $alcance)
     {
         $usuario = $alcance->usuarioActual();
@@ -521,7 +531,8 @@ class OperacionesBienController extends Controller
                 }
                 $alcance->autorizar($usuario, $accion, $bien->sala, true, true);
                 $validarInventarioUnaVez($bien->sala);
-                if ($destino) $alcance->autorizar($usuario, 'trasladar', $destino, true, true);
+                // El destino lo pidió quien tiene ese ámbito; aquí basta con el origen.
+                if ($destino && !$this->solicitudAprobada) $alcance->autorizar($usuario, 'trasladar', $destino, true, true);
                 if ($destino) $validarInventarioUnaVez($destino);
                 if ($datos['tipo'] === 'TRASLADO') {
                     if ((int) $destino->idSala === (int) $bien->idSala) {
@@ -1391,7 +1402,7 @@ class OperacionesBienController extends Controller
 
     private function asegurarPersonalDentroDelAlcance(Personal $personal, Usuario $usuario, AlcanceOrganizacional $alcance): void
     {
-        if ($alcance->esAdministrador($usuario)) return;
+        if ($this->solicitudAprobada || $alcance->esAdministrador($usuario)) return;
 
         $consulta = Personal::query()->whereKey($personal->idPersonal);
         $alcance->aplicarAmbitoPersonal($consulta, $usuario);

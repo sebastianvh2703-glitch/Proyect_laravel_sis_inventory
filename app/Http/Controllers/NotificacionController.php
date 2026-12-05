@@ -33,6 +33,9 @@ class NotificacionController extends Controller
             $targetUrl = $esInventario && $disponible
                 ? route('inventario.index', ['inventario' => $evento->idObjetivo])
                 : null;
+            if ($evento->tipoObjetivo === 'solicitud_bien') {
+                $targetUrl = route('movimientos.index', ['seccion' => 'solicitudes']);
+            }
 
             return [
                 'id' => (int) $entrega->idNotificacionEntrega,
@@ -76,6 +79,10 @@ class NotificacionController extends Controller
             if ($contextoDisponible) {
                 $url = route('inventario.index', ['inventario' => $entrega->evento->idObjetivo]);
             }
+        }
+
+        if ($entrega->evento?->tipoObjetivo === 'solicitud_bien') {
+            $url = route('movimientos.index', ['seccion' => 'solicitudes']);
         }
 
         return response()->json([

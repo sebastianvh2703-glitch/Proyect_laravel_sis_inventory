@@ -68,6 +68,14 @@ Route::middleware('sesion')->group(function () {
         Route::post('movimientos-bienes/estado-operativo', 'cambiarEstadoOperativo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.estado-operativo');
         Route::post('movimientos-bienes/revertir', 'revertirMovimiento')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('movimientos.revertir');
     });
+    Route::controller(\App\Http\Controllers\SolicitudBienController::class)
+        ->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->group(function () {
+            Route::get('solicitudes-bienes/opciones', 'opciones')->name('solicitudes.opciones');
+            Route::get('solicitudes-bienes', 'listar')->name('solicitudes.lista');
+            Route::post('solicitudes-bienes', 'crear')->name('solicitudes.crear');
+            Route::post('solicitudes-bienes/{id}/resolver', 'resolver')->whereNumber('id')->name('solicitudes.resolver');
+        });
+
     Route::controller(AdministrarAlcanceBienesController::class)->middleware('rol:ADMINISTRADOR')->group(function () {
         Route::get('modulo/alcances-bienes', 'index')->name('alcance-bienes.index');
         Route::get('alcances-bienes/usuarios', 'usuarios')->name('alcance-bienes.usuarios');

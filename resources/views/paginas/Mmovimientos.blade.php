@@ -47,6 +47,7 @@
             <button class="nav-link" id="tabSeguimiento" data-bs-toggle="tab" data-bs-target="#areaSeguimiento" type="button" role="tab" aria-controls="areaSeguimiento" aria-selected="false"><i class="fa-solid fa-chart-line me-1" aria-hidden="true"></i>Seguimiento</button>
             <button class="nav-link" id="tabHistorial" data-bs-toggle="tab" data-bs-target="#areaHistorial" type="button" role="tab" aria-controls="areaHistorial" aria-selected="false"><i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>Historial</button>
             <button class="nav-link" id="tabGestion" data-bs-toggle="tab" data-bs-target="#areaGestion" type="button" role="tab" aria-controls="areaGestion" aria-selected="false"><i class="fa-solid fa-screwdriver-wrench me-1" aria-hidden="true"></i>Gestión operativa</button>
+            <button class="nav-link" id="tabSolicitudes" data-bs-toggle="tab" data-bs-target="#areaSolicitudes" type="button" role="tab" aria-controls="areaSolicitudes" aria-selected="false"><i class="fa-solid fa-hand-holding me-1" aria-hidden="true"></i>Solicitudes <span id="contadorSolicitudes" class="badge text-bg-danger ms-1" hidden></span></button>
         </div>
     </nav>
     <div class="tab-content movimientos-tab-content" id="contenidoMovimientos">
@@ -163,6 +164,7 @@
             </div>
             @endif
         </section>
+        @include('partials.solicitudesBien')
         <section class="tab-pane fade" id="areaSeguimiento" role="tabpanel" aria-labelledby="tabSeguimiento" tabindex="0">
             <section id="panelAlertasDetalle" class="surface-card p-3 p-md-4" aria-labelledby="tituloAlertasDetalle">
                 <div class="movimiento-panel__heading"><span class="movimiento-panel__icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></span>
@@ -446,4 +448,5 @@
     };
 </script>
 <script src="{{ asset('js/modulos/movimientosBien.js') }}"></script>
+<script src="{{ asset('js/modulos/solicitudesBien.js') }}"></script>
 @endpush
