@@ -5088,3 +5088,21 @@ body .inventra-table-state--inline {
         padding-left: 0;
     }
 }
+
+/* Modo oscuro: el texto fijo #0f172a de los botones con borde azul no se leía. */
+html.dark .btn-outline-primary,
+html.dark .btn-outline-primary:hover,
+html.dark .btn-outline-primary:focus,
+html.dark .btn-outline-primary:active {
+    color: #e2e8f0;
+}
+
+html.dark .btn-outline-primary:hover {
+    background: rgba(45, 127, 249, 0.24);
+}
+
+html.dark .btn-check:checked + .btn-outline-primary,
+html.dark .btn-outline-primary.active {
+    color: #fff;
+    background: #1d64d8;
+}

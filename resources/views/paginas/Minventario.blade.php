@@ -4,6 +4,10 @@
 @section('titulo_modulo', 'Inventarios')
 @section('seccion', 'Inventario')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
+@endpush
+
 @section('content')
     @php $puedeEditar = (bool) ($puedeInventariar ?? false); @endphp
     <div class="surface-card p-3 p-md-4 inventario-page">
@@ -14,7 +18,13 @@
             <div class="alert alert-warning" role="status">El registro ya no está disponible para tu ámbito.</div>
         @endif
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h4 class="mb-0">Gestión de inventarios</h4>
+            <div class="modulo-titulo">
+                <span class="modulo-icono"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+                <div>
+                    <h4>Gestión de inventarios</h4>
+                    <p>Registre, revise y cierre los inventarios por sala.</p>
+                </div>
+            </div>
             @if ($puedeEditar)
                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarInventario">
                     <i class="bi bi-plus-lg"></i> Nuevo inventario

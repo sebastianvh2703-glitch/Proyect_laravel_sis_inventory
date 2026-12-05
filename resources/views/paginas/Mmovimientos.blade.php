@@ -5,6 +5,7 @@
 @section('seccion', 'Inventario')
 
 @push('styles')
+<link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
 <link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
 @endpush
 

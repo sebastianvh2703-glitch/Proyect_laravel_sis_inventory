@@ -1,0 +1,65 @@
+/* Encabezados, ayudas y tarjetas de gestión. Usa solo los tokens del tema. */
+.modulo-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.modulo-titulo { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.modulo-titulo h4, .modulo-titulo h2 { margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--foreground); }
+.modulo-titulo p { margin: .1rem 0 0; font-size: .85rem; color: var(--muted-foreground); }
+.modulo-icono { display: inline-grid; place-items: center; flex: 0 0 auto; width: 2.75rem; height: 2.75rem; border-radius: var(--radius-lg); background: var(--accent); color: var(--primary); font-size: 1.25rem; }
+
+.ayuda-breve { display: flex; gap: .6rem; align-items: flex-start; padding: .7rem .85rem; border: 1px solid var(--border); border-left: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--muted); color: var(--foreground); font-size: .85rem; }
+.ayuda-breve > i { color: var(--primary); margin-top: .15rem; }
+
+.panel-tema { background: var(--card); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.texto-suave { color: var(--muted-foreground); }
+
+.rol-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .6rem; border: 1px solid var(--border); border-radius: 999px; background: var(--muted); color: var(--foreground); font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.rol-pill i { color: var(--primary); }
+.usuario-celda { display: flex; align-items: center; gap: .6rem; }
+.usuario-avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: var(--primary); font-weight: 700; text-transform: uppercase; }
+
+.roles-guia { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; margin-top: .75rem; }
+.roles-guia > div { padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); font-size: .82rem; color: var(--muted-foreground); }
+.roles-guia strong { display: block; margin-bottom: .2rem; color: var(--foreground); }
+
+.permiso-opcion { display: flex; gap: .6rem; align-items: flex-start; height: 100%; margin: 0; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); cursor: pointer; }
+.permiso-opcion:has(input:checked) { border-color: var(--primary); background: var(--accent); }
+.permiso-opcion:has(input:disabled) { cursor: not-allowed; opacity: .65; }
+.permiso-opcion .form-check-input { flex: 0 0 auto; margin: .15rem 0 0; }
+.permiso-opcion small { display: block; color: var(--muted-foreground); }
+
+.solicitud-tipos .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+.solicitud-ruta { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .75rem; padding: .85rem; border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--muted); text-align: center; }
+.solicitud-ruta > i { color: var(--primary); }
+.solicitud-tarjeta { padding: 1rem; background: var(--card); color: var(--foreground); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: var(--radius-lg); }
+.solicitud-tarjeta[data-estado="PENDIENTE"] { border-left-color: var(--warning); }
+.solicitud-tarjeta[data-estado="APROBADA"] { border-left-color: var(--success); }
+.solicitud-tarjeta[data-estado="RECHAZADA"] { border-left-color: var(--danger); }
+.solicitud-vacia { padding: 2rem 1rem; text-align: center; color: var(--muted-foreground); border: 1px dashed var(--border); border-radius: var(--radius-lg); }
+.solicitud-vacia i { display: block; margin-bottom: .5rem; font-size: 1.8rem; color: var(--primary); }
+
+/* backdrop-filter descolocaba el menú fijo de la tuerca. */
+.usuarios-page.surface-card { backdrop-filter: none; }
+
+html.dark .usuarios-page td .btn-outline-primary,
+html.dark .usuarios-page td .btn-outline-primary i { color: var(--foreground); opacity: 1; }
+html.dark .usuarios-page td .btn-outline-primary { border-color: var(--primary); }
+
+/* Tabla de usuarios con la misma presentación que la de inventarios. */
+.usuarios-page .dt-scroll { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.usuarios-page table.dataTable thead th { font-size: .75rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; padding-block: .75rem; }
+.usuarios-page table.dataTable tbody td { padding-block: .8rem; font-size: .88rem; }
+.usuarios-page table.table-striped > tbody > tr > * { box-shadow: none; }
+
+/* Buscador con icono y botones de exportación, como en inventarios. */
+.usuarios-page .dt-search { position: relative; width: min(19rem, 100%); margin-left: auto; }
+.usuarios-page .dt-search label { position: absolute; top: 50%; left: .8rem; z-index: 1; margin: 0; transform: translateY(-50%); font-size: 0; pointer-events: none; }
+.usuarios-page .dt-search label::before { content: "\f002"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: .85rem; color: var(--text-muted, #64748b); }
+.usuarios-page .dt-search input { width: 100%; min-height: 2.5rem; margin: 0 !important; padding: .45rem .75rem .45rem 2.25rem; border-radius: .6rem; border: 1px solid var(--border); }
+.usuarios-page .dt-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.usuarios-page .dt-buttons .btn { margin: 0; background: transparent; color: inherit; border: 1px solid var(--border); border-radius: .6rem; font-size: .85rem; }
+.usuarios-page .dt-buttons .btn:hover { border-color: var(--primary-blue, #0d6efd); color: var(--primary-blue, #0d6efd); }
+html.dark .usuarios-page .dt-buttons .btn { background: transparent; color: #e2e8f0; }
+html.dark .usuarios-page .dt-buttons .btn:hover { color: #fff; }
+@media (max-width: 767.98px) {
+    .usuarios-page div.dt-container .dt-search { width: 100%; margin: 0; text-align: left; }
+    .usuarios-page div.dt-container .dt-search input { display: block; width: 100% !important; text-align: left; }
+}

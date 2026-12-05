@@ -5,18 +5,39 @@
 @section('seccion', 'Administración')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.bootstrap5.min.css') }}">
 @endpush
 
 @section('content')
-    <div class="surface-card p-3 p-md-4">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h4 class="mb-0">Catálogo de usuarios</h4>
+    <div class="surface-card p-3 p-md-4 usuarios-page">
+        <div class="modulo-cabecera">
+            <div class="modulo-titulo">
+                <span class="modulo-icono"><i class="bi bi-people" aria-hidden="true"></i></span>
+                <div>
+                    <h4>Gestión de usuarios</h4>
+                    <p>Cuentas, roles y permisos en un solo lugar.</p>
+                </div>
+            </div>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarUsuario">
-                <i class="bi bi-plus-lg"></i> Nuevo usuario
+                <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Nuevo usuario
             </button>
         </div>
+
+        <div class="ayuda-breve mb-2">
+            <i class="bi bi-gear" aria-hidden="true"></i>
+            <span>Use la tuerca de cada fila para editar{{ $puedeAsignarRolesPrivilegiados ? ', asignar permisos' : '' }} o cambiar el estado de la cuenta.</span>
+        </div>
+        <details class="mb-3">
+            <summary class="small texto-suave">¿Qué puede hacer cada rol?</summary>
+            <div class="roles-guia">
+                <div><strong><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Administrador</strong>Acceso institucional completo.</div>
+                <div><strong><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Coordinador</strong>Gestiona solo sus programas y ámbitos autorizados.</div>
+                <div><strong><i class="bi bi-person-gear me-1" aria-hidden="true"></i>Asistente</strong>Ejecuta únicamente las operaciones concedidas.</div>
+                <div><strong><i class="bi bi-eye me-1" aria-hidden="true"></i>Consulta</strong>Solo lectura dentro de sus ámbitos.</div>
+            </div>
+        </details>
 
         <div id="usuarioDataTableShell" class="catalogo-datatable-shell" aria-busy="false">
             <div id="estadoTablaUsuarios" class="catalogo-table-status" role="status" aria-live="polite" aria-atomic="true" hidden>
@@ -43,6 +64,9 @@
 
 @section('modales')
     @include('modales.modalUsuario')
+    @if ($puedeAsignarRolesPrivilegiados)
+        @include('modales.modalPermisosUsuario')
+    @endif
 @endsection
 
 @push('scripts')
@@ -59,5 +83,8 @@
         window.usuarioPuedeAsignarRolesPrivilegiados = @json($puedeAsignarRolesPrivilegiados);
     </script>
     <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
+    @if ($puedeAsignarRolesPrivilegiados)
+        <script src="{{ asset('js/modulos/permisosUsuario.js') }}"></script>
+    @endif
     <script src="{{ asset('js/modulos/usuario.js') }}"></script>
 @endpush

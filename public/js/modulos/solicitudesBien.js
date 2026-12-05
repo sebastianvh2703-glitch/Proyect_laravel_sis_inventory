@@ -11,7 +11,6 @@
         PRESTAMO: 'El bien sigue perteneciendo a su sala y se devuelve en la fecha indicada.',
         ENTREGA: 'Usted queda como responsable. El bien no cambia de sala.'
     };
-    const COLORES = { PENDIENTE: 'warning', APROBADA: 'success', RECHAZADA: 'danger', CANCELADA: 'secondary' };
     let bienes = [], salas = [], solicitudes = [], filtro = '';
 
     const avisar = (tipo, texto) => typeof window.notificarSeguro === 'function'
@@ -72,15 +71,17 @@
     }
 
     function tarjeta(s) {
-        const caja = nodo('article', 'card border-0 shadow-sm');
-        const cuerpo = nodo('div', 'card-body');
+        const caja = nodo('article', 'solicitud-tarjeta');
+        caja.dataset.estado = s.estado;
+        const cuerpo = nodo('div');
         const cabecera = nodo('div', 'd-flex justify-content-between align-items-start gap-2 mb-2');
         const titulo = nodo('div');
-        titulo.append(nodo('div', 'fw-bold', s.bien), nodo('div', 'small text-muted', `${s.tipo} · pedido por ${s.solicitante} · ${s.fecha}`));
-        cabecera.append(titulo, nodo('span', `badge text-bg-${COLORES[s.estado]}`, s.estado));
+        titulo.append(nodo('div', 'fw-bold', s.bien), nodo('div', 'small texto-suave', `${s.tipo} · pedido por ${s.solicitante} · ${s.fecha}`));
+        const estado = { PENDIENTE: 'warning', APROBADA: 'success', RECHAZADA: 'danger' }[s.estado];
+        cabecera.append(titulo, nodo('span', estado ? `status-pill status-pill--${estado}` : 'rol-pill', s.estado));
         cuerpo.append(cabecera, nodo('div', 'small mb-1', `${s.origen}  →  ${s.destino}`), nodo('div', 'small', `Motivo: ${s.motivo}`));
         if (s.fechaRetorno) cuerpo.append(nodo('div', 'small', `Devolver el ${s.fechaRetorno}`));
-        if (s.resolutor) cuerpo.append(nodo('div', 'small text-muted mt-1', `Atendida por ${s.resolutor}${s.respuesta ? ': ' + s.respuesta : ''}`));
+        if (s.resolutor) cuerpo.append(nodo('div', 'small texto-suave mt-1', `Atendida por ${s.resolutor}${s.respuesta ? ': ' + s.respuesta : ''}`));
 
         const acciones = nodo('div', 'd-flex gap-2 mt-3');
         const boton = (texto, clase, decision) => {
@@ -100,7 +101,11 @@
     function pintarLista() {
         const visibles = solicitudes.filter(s => !filtro || (filtro === 'resolver' ? s.puedeResolver : s.estado === filtro));
         lista.replaceChildren(...visibles.map(tarjeta));
-        if (!visibles.length) lista.append(nodo('div', 'text-center text-muted border rounded-3 p-4', 'No hay solicitudes en esta vista.'));
+        if (!visibles.length) {
+            const vacio = nodo('div', 'solicitud-vacia');
+            vacio.append(nodo('i', 'fa-regular fa-folder-open'), nodo('div', '', 'No hay solicitudes en esta vista.'));
+            lista.append(vacio);
+        }
         const porAprobar = solicitudes.filter(s => s.puedeResolver).length;
         $id('contadorSolicitudes').textContent = porAprobar;
         $id('contadorSolicitudes').hidden = !porAprobar;
