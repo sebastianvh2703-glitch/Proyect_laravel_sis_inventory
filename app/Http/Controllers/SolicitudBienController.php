@@ -132,7 +132,7 @@ class SolicitudBienController extends Controller
                 ->where('idUsuario', '!=', $usuario->idUsuario)->get()
                 ->filter(fn (Usuario $u) => $alcance->puede($u, self::ACCIONES[$datos['tipo']], $bien->sala, true))
                 ->pluck('idUsuario')->all();
-            abort_if($aprobadores === [], 409, 'Nadie tiene permiso para aprobar este pedido. Pida al administrador que lo configure en Permisos de bienes.');
+            abort_if($aprobadores === [], 409, 'Nadie tiene permiso para aprobar este pedido. Pida al administrador que lo configure en Usuarios y roles (botón de la tuerca).');
 
             $solicitud = SolicitudBien::create([
                 'tipo' => $datos['tipo'],

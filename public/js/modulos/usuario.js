@@ -45,65 +45,152 @@ $(document).ready(function () {
     }
 
     const controladorCargaUsuarios = crearControladorCargaDataTable(actualizarEstadoListaUsuarios);
+    const estaActivo = valor => valor === true || valor === 1 || valor === '1';
+
+    function botonAccion(id, clase, icono, texto, variante, motivoBloqueo) {
+        return '<button type="button" class="btn accion-usuario accion-usuario--' + variante + ' ' + clase + '" data-id="' + id + '" title="' + (motivoBloqueo || texto) + '" aria-label="' + texto + '"' + (motivoBloqueo ? ' disabled' : '') + '><i class="bi bi-' + icono + '" aria-hidden="true"></i></button>';
+    }
+
+    // Siempre en el mismo orden: Editar, Permisos y Estado.
+    function accionesUsuario(id, row) {
+        const puedeAsignar = window.usuarioPuedeAsignarRolesPrivilegiados;
+        const puedeGestionarUsuario = puedeAsignar || rolAsignablePorCoordinador(row.rol?.nombreRol);
+        const activo = estaActivo(row.st_registro);
+        const inactivo = activo ? '' : 'Active la cuenta para usar esta opción';
+        const botones = [];
+
+        if (puedeGestionarUsuario) botones.push(botonAccion(id, 'btnEditar', 'pencil', 'Editar datos', 'editar', inactivo));
+        if (puedeAsignar) botones.push(botonAccion(id, 'btnPermisos', 'gear', 'Permisos de bienes', 'permisos', inactivo));
+
+        if (puedeAsignar && puedeGestionarUsuario) {
+            if (activo) {
+                const esUltimoAdministradorActivo = esAdministrador(row.rol?.nombreRol)
+                    && !window.hayMasDeUnAdministradorActivo;
+                botones.push(botonAccion(id, 'btnEliminar', 'person-dash', 'Desactivar usuario', 'desactivar',
+                    esUltimoAdministradorActivo ? 'Debe quedar al menos un administrador activo' : ''));
+            } else {
+                botones.push(botonAccion(id, 'btnEliminar', 'person-check', 'Activar usuario', 'activar', ''));
+            }
+        }
+
+        return botones.length ? '<div class="acciones-usuario">' + botones.join('') + '</div>' : '<span class="texto-suave">—</span>';
+    }
+
     const table = crearDataTable('#dtUsuario', {
         order: [[4, 'asc'], [0, 'desc']],
-        scrollX: true,
+        autoWidth: false,
         language: { emptyTable: '' },
-        initComplete: function () { document.querySelector('#usuarioDataTableShell .dt-search input')?.setAttribute('placeholder', 'Buscar usuario o rol'); },
+        initComplete: function () { document.querySelector('#usuarioDataTableShell .dt-search input')?.setAttribute('placeholder', 'Buscar usuario o persona'); },
         exportacion: {
             formatos: ['copyHtml5', 'excelHtml5', 'pdfHtml5'],
             columnas: [0, 1, 2, 3, 4]
         },
         columns: [
-            { data: 'idUsuario' },
-            { data: 'nickname', render: function (data, type) {
-                if (type !== 'display') return escaparHtml(data);
-                return '<span class="usuario-celda"><span class="usuario-avatar" aria-hidden="true">' + escaparHtml(String(data || '?').charAt(0)) + '</span>' + escaparHtml(data) + '</span>';
+            { data: 'idUsuario', className: 'col-centro col-id', render: function (data, type) {
+                return type === 'display' ? '<span class="usuario-id">#' + escaparHtml(data) + '</span>' : data;
             } },
-            { data: 'personal', render: function (data) {
+            { data: 'nickname', className: 'col-usuario', render: function (data, type) {
+                if (type !== 'display') return escaparHtml(data);
+                return '<span class="usuario-celda"><button type="button" class="fila-detalle" aria-expanded="false" aria-label="Ver más datos"><i class="bi bi-chevron-right" aria-hidden="true"></i></button><span class="usuario-avatar" aria-hidden="true">' + escaparHtml(String(data || '?').charAt(0)) + '</span><span class="usuario-nombre">' + escaparHtml(data) + '</span></span>';
+            } },
+            { data: 'personal', className: 'col-personal', render: function (data) {
                 if (!data) return '—';
                 return escaparHtml(`${data.apellido || ''} ${data.nombre || ''}`.trim());
             } },
-            { data: 'rol', render: function (data, type) {
+            { data: 'rol', className: 'col-rol', render: function (data, type) {
                 if (!data) return '—';
                 if (type !== 'display') return escaparHtml(data.nombreRol);
                 const iconos = { ADMINISTRADOR: 'shield-lock', COORDINADOR: 'diagram-3', ASISTENTE: 'person-gear', CONSULTA: 'eye' };
                 const icono = iconos[normalizarRol(data.nombreRol).split(' ')[0]] || 'person';
                 return '<span class="rol-pill"><i class="bi bi-' + icono + '" aria-hidden="true"></i>' + escaparHtml(data.nombreRol) + '</span>';
             } },
-            { data: 'st_registro', render: function (data, type) {
-                const activo = data === true || data === 1 || data === '1';
+            { data: 'st_registro', className: 'col-centro col-estado', render: function (data, type) {
+                const activo = estaActivo(data);
                 if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
                 return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idUsuario', orderable: false, render: function (id, type, row) {
-                const puedeGestionarUsuario = window.usuarioPuedeAsignarRolesPrivilegiados || rolAsignablePorCoordinador(row.rol?.nombreRol);
-                const opciones = [];
-                const item = function (clase, icono, texto, extra) {
-                    return '<li><button type="button" class="dropdown-item ' + clase + ' ' + (extra || '') + '" data-id="' + id + '"><i class="bi bi-' + icono + ' me-2" aria-hidden="true"></i>' + texto + '</button></li>';
-                };
-
-                if (row.st_registro && puedeGestionarUsuario) opciones.push(item('btnEditar', 'pencil', 'Editar datos'));
-                if (row.st_registro && window.usuarioPuedeAsignarRolesPrivilegiados) opciones.push(item('btnPermisos', 'shield-check', 'Permisos de bienes'));
-
-                if (window.usuarioPuedeAsignarRolesPrivilegiados && puedeGestionarUsuario) {
-                    if (row.st_registro) {
-                        const esUltimoAdministradorActivo = esAdministrador(row.rol?.nombreRol)
-                            && !window.hayMasDeUnAdministradorActivo;
-
-                        if (!esUltimoAdministradorActivo) {
-                            opciones.push(item('btnEliminar', 'person-dash', 'Desactivar', 'text-danger'));
-                        }
-                    } else {
-                        opciones.push(item('btnEliminar', 'person-check', 'Activar', 'text-success'));
-                    }
-                }
-
-                if (!opciones.length) return '<span class="texto-suave">—</span>';
-
-                return '<div class="dropdown d-flex justify-content-center"><button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="dropdown" data-bs-popper-config=\'{"strategy":"fixed"}\' aria-expanded="false" aria-label="Acciones del usuario" title="Acciones"><i class="bi bi-gear" aria-hidden="true"></i></button><ul class="dropdown-menu dropdown-menu-end">' + opciones.join('') + '</ul></div>';
+            { data: 'idUsuario', orderable: false, className: 'col-centro col-acciones', render: function (id, type, row) {
+                return accionesUsuario(id, row);
             } }
         ]
+    });
+
+    // Columnas que se pliegan según el ancho disponible: [índice, ancho mínimo, etiqueta].
+    const PLEGABLES = [[2, 860, 'Personal'], [0, 700, 'ID'], [3, 600, 'Rol'], [4, 480, 'Estado']];
+    const contenedorTabla = document.getElementById('usuarioDataTableShell');
+
+    function detalleFila(fila) {
+        const campos = PLEGABLES
+            .filter(([indice]) => !table.column(indice).visible())
+            .sort((a, b) => a[0] - b[0])
+            .map(([indice, , etiqueta]) => '<div><dt>' + etiqueta + '</dt><dd>' + table.cell(fila.index(), indice).render('display') + '</dd></div>');
+        return '<dl class="usuario-detalle">' + campos.join('') + '</dl>';
+    }
+
+    function marcarDetalle(tr, abierto) {
+        const boton = tr.querySelector('.fila-detalle');
+        if (!boton) return;
+        boton.setAttribute('aria-expanded', String(abierto));
+        boton.setAttribute('aria-label', abierto ? 'Ocultar datos' : 'Ver más datos');
+    }
+
+    function adaptarColumnas() {
+        const ancho = contenedorTabla.clientWidth;
+        if (!ancho) return;
+        PLEGABLES.forEach(([indice, minimo]) => {
+            const visible = ancho >= minimo;
+            if (table.column(indice).visible() !== visible) table.column(indice).visible(visible, false);
+        });
+        const hayOcultas = PLEGABLES.some(([indice]) => !table.column(indice).visible());
+        contenedorTabla.classList.toggle('tiene-ocultas', hayOcultas);
+        table.rows().every(function () {
+            if (!this.child.isShown()) return;
+            if (hayOcultas) {
+                this.child(detalleFila(this), 'usuario-fila-detalle').show();
+            } else {
+                this.child.hide();
+                marcarDetalle(this.node(), false);
+            }
+        });
+    }
+
+    new ResizeObserver(() => window.requestAnimationFrame(adaptarColumnas)).observe(contenedorTabla);
+
+    $('#dtUsuario tbody').on('click', '.fila-detalle', function () {
+        const tr = this.closest('tr');
+        const fila = table.row(tr);
+        const abrir = !fila.child.isShown();
+        if (abrir) fila.child(detalleFila(fila), 'usuario-fila-detalle').show();
+        else fila.child.hide();
+        marcarDetalle(tr, abrir);
+    });
+
+    const filtroRol = document.getElementById('filtroRolUsuario');
+    const filtroEstado = document.getElementById('filtroEstadoUsuario');
+    const limpiarFiltros = document.getElementById('limpiarFiltrosUsuario');
+
+    function aplicarFiltros() {
+        table.column(3).search(crearFiltroExactoDataTable(filtroRol.value, fila => fila.rol?.nombreRol));
+        table.column(4).search(crearFiltroExactoDataTable(filtroEstado.value, fila => estaActivo(fila.st_registro) ? 'activo' : 'inactivo'));
+        table.draw();
+        limpiarFiltros.hidden = !filtroRol.value && !filtroEstado.value;
+    }
+
+    function llenarFiltroRol(usuarios) {
+        const elegido = filtroRol.value;
+        const roles = [...new Set(usuarios.map(u => u.rol?.nombreRol).filter(Boolean))].sort();
+        filtroRol.replaceChildren(new Option('Todos los roles', ''), ...roles.map(nombre => new Option(nombre, nombre)));
+        filtroRol.value = roles.includes(elegido) ? elegido : '';
+        aplicarFiltros();
+    }
+
+    filtroRol.addEventListener('change', aplicarFiltros);
+    filtroEstado.addEventListener('change', aplicarFiltros);
+    limpiarFiltros.addEventListener('click', () => {
+        filtroRol.value = '';
+        filtroEstado.value = '';
+        table.search('');
+        aplicarFiltros();
     });
 
     function llenarSelectPersonales() {
@@ -155,6 +242,7 @@ $(document).ready(function () {
                 window.hayMasDeUnAdministradorActivo = administradoresActivos.length > 1;
                 if (!controladorCargaUsuarios.completar(idSolicitud, usuarios.length > 0)) return;
                 table.clear().rows.add(usuarios).draw(false);
+                llenarFiltroRol(usuarios);
                 window.requestAnimationFrame(function () {
                     table.columns.adjust().draw(false);
                 });

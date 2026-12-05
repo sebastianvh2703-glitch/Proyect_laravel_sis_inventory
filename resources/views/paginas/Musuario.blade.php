@@ -26,8 +26,8 @@
         </div>
 
         <div class="ayuda-breve mb-2">
-            <i class="bi bi-gear" aria-hidden="true"></i>
-            <span>Use la tuerca de cada fila para editar{{ $puedeAsignarRolesPrivilegiados ? ', asignar permisos' : '' }} o cambiar el estado de la cuenta.</span>
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span>Acciones por fila: <i class="bi bi-pencil mx-1" aria-hidden="true"></i>editar datos{!! $puedeAsignarRolesPrivilegiados ? ', <i class="bi bi-gear mx-1" aria-hidden="true"></i>permisos de bienes y <i class="bi bi-person-dash mx-1" aria-hidden="true"></i>activar o desactivar' : '' !!}.</span>
         </div>
         <details class="mb-3">
             <summary class="small texto-suave">¿Qué puede hacer cada rol?</summary>
@@ -39,16 +39,29 @@
             </div>
         </details>
 
+        <div class="usuarios-filtros" role="group" aria-label="Filtros de usuarios">
+            <span class="usuarios-filtros__titulo"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</span>
+            <select id="filtroRolUsuario" class="form-select" aria-label="Filtrar por rol">
+                <option value="">Todos los roles</option>
+            </select>
+            <select id="filtroEstadoUsuario" class="form-select" aria-label="Filtrar por estado">
+                <option value="">Todos los estados</option>
+                <option value="activo">Activos</option>
+                <option value="inactivo">Inactivos</option>
+            </select>
+            <button type="button" id="limpiarFiltrosUsuario" class="btn btn-sm btn-link" hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar</button>
+        </div>
+
         <div id="usuarioDataTableShell" class="catalogo-datatable-shell" aria-busy="false">
             <div id="estadoTablaUsuarios" class="catalogo-table-status" role="status" aria-live="polite" aria-atomic="true" hidden>
                 <span class="catalogo-table-status__spinner spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
                 <span id="mensajeTablaUsuarios"></span>
                 <button id="reintentarTablaUsuarios" type="button" class="btn btn-sm btn-outline-primary" hidden>Reintentar</button>
             </div>
-            <table id="dtUsuario" class="table table-striped table-hover align-middle" style="width: 100%">
+            <table id="dtUsuario" class="table table-hover align-middle" style="width: 100%">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th class="text-center">ID</th>
                         <th>Usuario</th>
                         <th>Personal</th>
                         <th>Rol</th>

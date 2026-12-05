@@ -58,7 +58,6 @@ class CustodiaMovimientosTest extends TestCase
 
         foreach ([
             '/modulo/dependencias',
-            '/modulo/alcances-bienes',
             '/modulo/movimientos-bienes',
             '/modulo/reportes',
         ] as $ruta) {

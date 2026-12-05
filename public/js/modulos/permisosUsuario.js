@@ -86,6 +86,9 @@
         $id('permisosUsuarioDependencias').replaceChildren();
         $id('permisosUsuarioAcciones').replaceChildren();
         $id('btnGuardarPermisos').disabled = true;
+        $id('permisosUsuarioProgramas').replaceChildren();
+        $id('permisosUsuarioAviso').hidden = true;
+        $id('permisosUsuarioHistoricas').hidden = true;
         contar();
         modal.show();
 
@@ -104,6 +107,21 @@
 
             $id('permisosUsuarioAcciones').replaceChildren(...Object.entries(ACCIONES).map(([clave, [titulo, detalle]]) =>
                 opcion('accion', clave, titulo, detalle, esAdmin || (!sinOperaciones && datos.acciones.includes(clave)), sinOperaciones)));
+
+            const programas = (datos.programasDetalle || []).map(programa => {
+                const pastilla = document.createElement('span');
+                pastilla.className = 'rol-pill';
+                pastilla.textContent = programa.estado === 'Activo' ? programa.nombre : `${programa.nombre} (${programa.estado})`;
+                return pastilla;
+            });
+            $id('permisosUsuarioProgramas').replaceChildren(...programas);
+            if (esAdmin) $id('permisosUsuarioProgramas').textContent = 'Todos: acceso institucional.';
+            else if (!programas.length) $id('permisosUsuarioProgramas').textContent = 'Sin programas asignados.';
+
+            const historicas = datos.dependenciasHistoricas || [];
+            $id('permisosUsuarioHistoricas').textContent = `Sin acceso por estar inactivas: ${historicas.map(d => d.nombre).join(', ')}.`;
+            $id('permisosUsuarioHistoricas').hidden = !historicas.length;
+            $id('permisosUsuarioAviso').hidden = datos.cuentaHabilitada !== false;
 
             $id('permisosUsuarioAyuda').textContent = AYUDAS[rol] || 'Revise los permisos de esta cuenta.';
             $id('btnPermisosSugeridos').hidden = !SUGERIDOS[rol];

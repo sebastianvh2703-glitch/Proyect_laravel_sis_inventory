@@ -21,7 +21,8 @@ class AdministrarAlcanceBienesController extends Controller
     public function index(AlcanceOrganizacional $alcance)
     {
         abort_unless($alcance->esAdministrador($alcance->usuarioActual()), 403);
-        return view('paginas.MalcanceBienes', ['acciones' => self::ACCIONES]);
+        // La pantalla suelta se retiró: los permisos se asignan desde Usuarios.
+        return redirect()->route('usuario.index');
     }
 
     public function usuarios(AlcanceOrganizacional $alcance)

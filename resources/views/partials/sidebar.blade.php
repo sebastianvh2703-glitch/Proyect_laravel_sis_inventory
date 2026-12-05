@@ -101,12 +101,6 @@
                         <i class="fa-solid fa-user-shield"></i>
                         <span>Usuarios y roles</span>
                     </a>
-                    @if ($esAdmin)
-                        <a href="{{ route('alcance-bienes.index') }}" class="{{ $navItemClass('alcance-bienes.index') }}" title="Ámbitos y permisos de bienes">
-                            <i class="fa-solid fa-shield-halved"></i>
-                            <span>Permisos de bienes</span>
-                        </a>
-                    @endif
                     <a href="{{ route('institucion.index') }}" class="{{ $navItemClass('institucion.index') }}" title="Institución">
                         <i class="fa-solid fa-building-columns"></i>
                         <span>Institución</span>

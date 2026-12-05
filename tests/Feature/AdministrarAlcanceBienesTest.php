@@ -212,18 +212,9 @@ class AdministrarAlcanceBienesTest extends TestCase
             ]);
     }
 
-    public function test_panel_renderiza_la_estructura_accesible_y_los_grupos_de_acciones_existentes(): void
+    public function test_la_pantalla_antigua_redirige_a_usuarios(): void
     {
-        $this->get('/modulo/alcances-bienes')
-            ->assertOk()
-            ->assertSee('Ámbitos organizacionales y permisos funcionales')
-            ->assertSee('Programas académicos')
-            ->assertSee('Dependencias administrativas')
-            ->assertSee('Bienes y movimientos')
-            ->assertSee('Préstamos')
-            ->assertSee('Incidencias y correcciones')
-            ->assertSee('Confirmar y guardar')
-            ->assertSee('aria-live="polite"', false);
+        $this->get('/modulo/alcances-bienes')->assertRedirect(route('usuario.index'));
     }
 
     private function guardar(array $dependencias)
