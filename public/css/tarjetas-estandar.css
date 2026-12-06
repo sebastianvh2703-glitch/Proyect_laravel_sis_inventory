@@ -1,9 +1,24 @@
 /* ---------- Estándar de listados en tarjetas ----------
    Guía: docs/ESTANDAR_MODULO_GESTION.md. Solo tokens del tema. */
-.organizacion-card-list__controls { padding: .75rem .85rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: color-mix(in oklab, var(--muted) 55%, transparent); }
-.organizacion-card-list__controls .form-label { margin-bottom: .2rem; font-size: .75rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--muted-foreground); }
-.organizacion-card-list__controls .form-control, .organizacion-card-list__controls .form-select { min-height: 2.5rem; border-radius: .6rem; }
-.organizacion-card-list__footer { margin-top: 1rem; font-size: .85rem; color: var(--muted-foreground); }
+/* Barra "Mostrar … registros" + búsqueda: misma que la de las tablas. */
+.tarjetas-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .9rem; }
+.tarjetas-barra__cantidad { display: inline-flex; align-items: center; gap: .4rem; margin: 0; white-space: nowrap; }
+.tarjetas-barra__cantidad .form-select { width: auto; min-height: 2.5rem; border-radius: .6rem; }
+.tarjetas-barra__buscar { position: relative; width: 19rem; max-width: 100%; margin-left: auto; }
+.tarjetas-barra__buscar > i { position: absolute; top: 50%; left: .8rem; transform: translateY(-50%); font-size: .85rem; color: var(--muted-foreground); pointer-events: none; }
+.tarjetas-barra__buscar .form-control { min-height: 2.5rem; padding-left: 2.25rem; border-radius: .6rem; }
+.organizacion-card-list .tabla-filtros .btn-link[hidden] { display: none; }
+.organizacion-card-list__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1rem; font-size: .85rem; color: var(--muted-foreground); }
+/* Paginación con el aspecto de DataTables. */
+.organizacion-card-list__pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0; }
+.organizacion-card-list__pagination .btn, .organizacion-card-list__pages > button { min-width: 2.4rem; min-height: 2.4rem; padding: .35rem .75rem; border: 1px solid var(--border); border-radius: 0; background: var(--card); color: var(--foreground); font-size: .85rem; margin-left: -1px; }
+.organizacion-card-list__pagination > .btn:first-child { border-radius: .6rem 0 0 .6rem; margin-left: 0; }
+.organizacion-card-list__pagination > .btn:last-child { border-radius: 0 .6rem .6rem 0; }
+.organizacion-card-list__pagination .btn:hover:not(:disabled), .organizacion-card-list__pages > button:hover { background: var(--accent); color: var(--primary); }
+.organizacion-card-list__pagination .btn:disabled { opacity: .5; }
+.organizacion-card-list__pages { display: inline-flex; }
+.organizacion-card-list__pages > button[aria-current="page"], .organizacion-card-list__pages > .active, .organizacion-card-list__pages > button.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground, #fff); }
+@media (max-width: 575.98px) { .tarjetas-barra__buscar { width: 100%; margin-left: 0; } }
 .organizacion-card { box-shadow: none; }
 .organizacion-card__eyebrow { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .organizacion-card__title { font-weight: 700; }

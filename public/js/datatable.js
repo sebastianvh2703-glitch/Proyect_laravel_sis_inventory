@@ -259,6 +259,8 @@ function crearListadoTarjetas(selector, opciones = {}) {
     const paginas = raiz.querySelector('[data-card-pages]');
     const anterior = raiz.querySelector('[data-card-previous]');
     const siguiente = raiz.querySelector('[data-card-next]');
+    const primero = raiz.querySelector('[data-card-first]');
+    const ultimo = raiz.querySelector('[data-card-last]');
     const estado = raiz.querySelector('[data-card-status]');
     const mensajeEstado = raiz.querySelector('[data-card-status-message]');
     const spinner = raiz.querySelector('[data-card-spinner]');
@@ -333,6 +335,13 @@ function crearListadoTarjetas(selector, opciones = {}) {
         informacion.textContent = `Mostrando ${desde}–${hasta} de ${total} registros`;
         anterior.disabled = pagina <= 1 || total === 0;
         siguiente.disabled = pagina >= maximo || total === 0;
+        if (primero) primero.disabled = pagina <= 1 || total === 0;
+        if (ultimo) ultimo.disabled = pagina >= maximo || total === 0;
+        // El botón Limpiar solo aparece cuando hay algo que limpiar, igual que en las tablas.
+        if (limpiarFiltros) {
+            const filtroRuta = raiz.querySelector('[data-card-active-filter]');
+            limpiarFiltros.hidden = !(consulta || filtros.some(filtro => filtro.value) || (filtroRuta && !filtroRuta.hidden));
+        }
         paginas.replaceChildren();
 
         const crearBotonPagina = (numero, etiqueta = String(numero), activo = false, deshabilitado = false) => {
@@ -424,6 +433,8 @@ function crearListadoTarjetas(selector, opciones = {}) {
     filtros.forEach(filtro => filtro.addEventListener('change', () => { pagina = 1; dibujar(); }));
     anterior.addEventListener('click', () => { if (pagina > 1) { pagina--; dibujar(); } });
     siguiente.addEventListener('click', () => { pagina++; dibujar(); });
+    primero?.addEventListener('click', () => { pagina = 1; dibujar(); });
+    ultimo?.addEventListener('click', () => { pagina = Number.MAX_SAFE_INTEGER; dibujar(); });
     reintentar.addEventListener('click', recargar);
     limpiarFiltros?.addEventListener('click', () => {
         const filtroRuta = raiz.querySelector('[data-card-active-filter]');

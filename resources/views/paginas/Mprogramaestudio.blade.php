@@ -4,6 +4,12 @@
 @section('titulo_modulo', 'Programas de estudio')
 @section('seccion', 'Organización')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/tabla-estandar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/tarjetas-estandar.css') }}">
+@endpush
+
 @section('content')
     <div class="surface-card p-3 p-md-4">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">

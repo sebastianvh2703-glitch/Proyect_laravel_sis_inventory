@@ -5,6 +5,9 @@
 @section('seccion', 'Organización')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/tabla-estandar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/tarjetas-estandar.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
 @endpush
 
