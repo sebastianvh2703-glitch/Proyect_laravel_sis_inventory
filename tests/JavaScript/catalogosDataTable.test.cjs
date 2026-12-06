@@ -63,7 +63,7 @@ for (const modulo of modulos) {
             assert.ok(Number(coincidencia[1]) < columnas, `${modulo.nombre} ordena una columna inexistente`);
         }
         assert.match(javascript, /\{ data: '[^']+', orderable: false/);
-        assert.match(javascript, /scrollX: true/);
+        assert.match(javascript, /TablaEstandar\.plegable\(/);
         assert.match(javascript, /language: \{ emptyTable: '' \}/);
         assert.doesNotMatch(javascript, /buttons:|exportacion:|configurarDataTable\(/);
         assert.match(blade, new RegExp(`id="${selector.slice(1)}"[^>]*style="width: 100%"`));

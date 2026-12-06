@@ -1,10 +1,13 @@
 <div class="modal fade" id="agregarEstado" tabindex="-1" aria-labelledby="agregarEstadoLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content modal-panel">
-            <div class="modal-header border-0 pb-2">
-                <div>
-                    <p class="modal-kicker">Catálogo</p>
-                    <h5 class="modal-title" id="agregarEstadoLabel">Estado</h5>
+            <div class="modal-header">
+                <div class="modulo-titulo">
+                    <span class="modulo-icono"><i class="bi bi-activity" aria-hidden="true"></i></span>
+                    <div>
+                        <h2 id="agregarEstadoLabel">Estado</h2>
+                        <p>Complete los datos y guarde.</p>
+                    </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -21,9 +24,9 @@
                     </div>
                 </div>
 
-                <div class="modal-footer border-0 pt-2">
+                <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" id="btnGuardarEstado">Guardar</button>
+                    <button type="submit" class="btn btn-primary" id="btnGuardarEstado"><i class="bi bi-save me-1" aria-hidden="true"></i>Guardar</button>
                 </div>
             </form>
         </div>

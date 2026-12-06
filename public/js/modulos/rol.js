@@ -44,35 +44,51 @@ $(document).ready(function () {
         }
     }
 
+    const estaActivo = valor => valor === true || valor === 1 || valor === '1';
+    const esc = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const controladorCargaRoles = crearControladorCargaDataTable(actualizarEstadoListaRoles);
     const table = crearDataTable('#dtRol', {
         order: [[3, 'asc'], [0, 'desc']],
-        scrollX: true,
+        autoWidth: false,
+        initComplete: function () { document.querySelector('#rolDataTableShell .dt-search input')?.setAttribute('placeholder', 'Buscar rol'); },
         language: { emptyTable: '' },
         columns: [
-            { data: 'idRol' },
-            { data: 'nombreRol' },
+            { data: 'idRol', className: 'col-centro col-id', render: function (data, type) {
+                return type === 'display' ? '<span class="tabla-id">#' + esc(data) + '</span>' : data;
+            } },
+            { data: 'nombreRol', className: 'col-principal', render: function (data, type) {
+                return type === 'display' ? '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="tabla-texto">' + esc(data) + '</span></span>' : esc(data);
+            } },
             { data: 'descripcion', render: function (data) {
                 return data || 'Sin descripción';
             } },
-            { data: 'st_registro', render: function (data, type) {
+            { data: 'st_registro', className: 'col-centro col-estado', render: function (data, type) {
                 const activo = data === true || data === 1 || data === '1';
                 if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
                 return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idRol', orderable: false, render: function (id) {
-                if (!puedeEditar) {
-                    return '<span class="text-muted small">Solo lectura</span>';
-                }
-
-                return `
-                    <div class="d-flex justify-content-center gap-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}"><i class="bi bi-pencil"></i></button>
-                        <button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}"><i class="bi bi-trash"></i></button>
-                    </div>`;
+            { data: 'idRol', orderable: false, className: 'col-centro col-acciones', render: function (id, type, row) {
+                if (!puedeEditar) return '<span class="texto-suave">Solo lectura</span>';
+                const activo = estaActivo(row.st_registro);
+                return TablaEstandar.grupo([
+                    TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: 'Editar', variante: 'editar', motivo: activo ? '' : 'Active el registro para editarlo' }),
+                    TablaEstandar.boton({ id, clase: 'btnEliminar', icono: activo ? 'x-circle' : 'check-circle', texto: activo ? 'Desactivar' : 'Activar', variante: activo ? 'desactivar' : 'activar' })
+                ]);
             } }
         ]
     });
+
+    TablaEstandar.plegable(table, document.getElementById('rolDataTableShell'), [[2, 720, 'Descripción'], [0, 560, 'ID'], [3, 440, 'Estado']]);
+
+    const filtroEstado = document.getElementById('filtroEstadoRol');
+    const limpiarFiltros = document.getElementById('limpiarFiltrosRol');
+    function aplicarFiltros() {
+        table.column(3).search(crearFiltroExactoDataTable(filtroEstado.value, fila => estaActivo(fila.st_registro) ? 'activo' : 'inactivo'));
+        table.draw();
+        limpiarFiltros.hidden = !filtroEstado.value;
+    }
+    filtroEstado.addEventListener('change', aplicarFiltros);
+    limpiarFiltros.addEventListener('click', () => { filtroEstado.value = ''; table.search(''); aplicarFiltros(); });
 
     function listarRoles() {
         const tieneFilasAnteriores = table.rows().count() > 0;

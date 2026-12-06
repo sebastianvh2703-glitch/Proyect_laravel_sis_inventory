@@ -98,3 +98,5 @@ html.dark .tabla-estandar table.tabla-estandar__tabla > thead > tr > th { backgr
 @media (max-width: 479.98px) {
     .tabla-filtros .form-select { flex-basis: 100%; }
 }
+.tabla-estandar__tabla td.col-principal { min-width: 6.5rem; }
+.tabla-estandar__tabla td.col-principal .tabla-texto { overflow-wrap: break-word; }
