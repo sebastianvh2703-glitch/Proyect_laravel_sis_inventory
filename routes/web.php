@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Route;
 Route::controller(UsuarioController::class)->group(function () {
     Route::get('/', 'mostrarVistaAcceso')->name('acceso.index');
     Route::post('login-usuario', 'iniciarSesion')->middleware('throttle:5,1')->name('login.usuario');
+    Route::post('olvide-contrasena', 'olvideContrasena')->middleware('throttle:3,1')->name('password.olvido');
 });
 
 Route::middleware(NoStorePrivateResponse::class)->group(function () {
@@ -107,6 +108,8 @@ Route::middleware('sesion')->group(function () {
         Route::post('usuario/agregar', 'guardarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.agregar');
         Route::get('usuario/accesos', 'obtenerAccesos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.accesos');
         Route::post('usuario/accesos', 'guardarAccesos')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.accesos.guardar');
+        Route::get('usuario/ambitos-propios', 'ambitosPropios')->middleware('rol:COORDINADOR DE AREA')->name('usuario.ambitos-propios');
+        Route::post('usuario/restablecer', 'restablecerContrasena')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.restablecer');
         Route::get('usuario/obtener', 'obtenerUsuarioPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('obtener.usuario');
         Route::post('usuario/editar', 'actualizarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.editar');
         Route::post('usuario/eliminar', 'eliminarUsuario')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('usuario.eliminar');

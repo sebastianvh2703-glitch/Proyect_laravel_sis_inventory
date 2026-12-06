@@ -22,7 +22,7 @@ class ExampleTest extends TestCase
         $rules = (new \App\Http\Requests\Usuario\StoreUsuarioRequest())->rules();
 
         $this->assertArrayHasKey('programas', $rules);
-        $this->assertContains('required', $rules['programas']);
+        $this->assertContains('required_without:dependencias', $rules['programas']);
         $this->assertContains('array', $rules['programas']);
         $this->assertContains('min:1', $rules['programas']);
     }

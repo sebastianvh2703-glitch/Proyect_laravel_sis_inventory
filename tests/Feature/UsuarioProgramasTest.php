@@ -495,7 +495,7 @@ class UsuarioProgramasTest extends TestCase
         ]);
     }
 
-    public function test_coordinador_no_puede_activar_ni_desactivar_cuentas(): void
+    public function test_coordinador_solo_desactiva_asistentes_y_consulta_de_su_ambito(): void
     {
         $institucion = Institucion::create([
             'ruc' => '12345678994',
@@ -537,14 +537,14 @@ class UsuarioProgramasTest extends TestCase
 
         foreach ([$asistente, $consulta] as $usuarioPermitido) {
             $sesion->postJson('/usuario/eliminar', ['id_usuario' => $usuarioPermitido->idUsuario])
-                ->assertForbidden();
+                ->assertOk();
             $this->assertDatabaseHas('usuarios', [
                 'idUsuario' => $usuarioPermitido->idUsuario,
-                'st_registro' => true,
+                'st_registro' => false,
             ]);
         }
 
-        foreach ([$administrador, $otroCoordinador] as $usuarioPrivilegiado) {
+        foreach ([$coordinador, $administrador, $otroCoordinador] as $usuarioPrivilegiado) {
             $sesion->postJson('/usuario/eliminar', ['id_usuario' => $usuarioPrivilegiado->idUsuario])
                 ->assertForbidden();
             $this->assertDatabaseHas('usuarios', [

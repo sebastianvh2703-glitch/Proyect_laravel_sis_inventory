@@ -91,7 +91,7 @@
             pastilla.textContent = pastilla.dataset.cuenta.split(',').reduce((total, grupo) => total + marcados(grupo).length, 0);
         });
         $id('permisosUsuarioContador').textContent = actual
-            ? `Programas: ${marcados('programa').length}` + (actual.avanzado ? ` · Dependencias: ${marcados('dependencia').length}` : '')
+            ? `Programas: ${marcados('programa').length} · Dependencias: ${marcados('dependencia').length}`
             : '';
     }
 
@@ -109,6 +109,8 @@
         $id('btnGuardarPermisos').disabled = true;
         $id('permisosUsuarioAviso').hidden = true;
         $id('permisosUsuarioHistoricas').hidden = true;
+        $id('bloqueLimiteAltas').hidden = true;
+        $id('limiteAltas').value = '';
         window.bootstrap.Tab.getOrCreateInstance($id('pestanaAmbitos')).show();
         contar();
         modal.show();
@@ -117,33 +119,50 @@
             const datos = await pedir(`${nodo.dataset.obtener}?idUsuario=${encodeURIComponent(idUsuario)}`);
             const esAdmin = rol === 'ADMINISTRADOR';
             const avanzado = Boolean(datos.puedeAvanzado);
+            const lectura = Boolean(datos.soloLectura) || esAdmin;
+            const delegables = datos.operacionesDelegables || [];
             const sinOperaciones = esAdmin || rol === 'CONSULTA';
-            actual = { idUsuario, rol, avanzado };
+            const verOperaciones = avanzado || (rol !== 'CONSULTA' && (datos.soloLectura || delegables.length > 0));
+            actual = { idUsuario, rol, avanzado, delegables, conLimite: Boolean(datos.limite) };
             nodo.querySelectorAll('[data-avanzado]').forEach(elemento => { elemento.hidden = !avanzado; });
+            nodo.querySelectorAll('[data-operaciones]').forEach(elemento => { elemento.hidden = !verOperaciones; });
+            nodo.querySelectorAll('[data-edicion]').forEach(elemento => { if (lectura) elemento.hidden = true; });
 
             pintar('permisosUsuarioProgramas', datos.programas.map(p => opcion('programa', p.idProgramaEstudio, p.nombre, '',
-                esAdmin || datos.programasAsignados.includes(Number(p.idProgramaEstudio)), esAdmin)), 'No hay programas disponibles.');
+                esAdmin || datos.programasAsignados.includes(Number(p.idProgramaEstudio)), lectura)), 'No hay programas disponibles.');
             pintar('permisosUsuarioDependencias', datos.dependenciasDisponibles.map(d => opcion('dependencia', d.idDependencia, d.nombre, '',
-                esAdmin || datos.dependencias.includes(Number(d.idDependencia)), esAdmin)), 'No hay dependencias registradas.');
+                esAdmin || datos.dependencias.includes(Number(d.idDependencia)), lectura)), 'No hay dependencias disponibles.');
             pintar('permisosUsuarioCatalogos', Object.entries(CATALOGOS).map(([clave, [titulo, detalle]]) => {
                 const bloqueado = rol !== 'COORDINADOR' || clave === 'rol';
                 return opcion('catalogo', clave, titulo, detalle, esAdmin || (!bloqueado && datos.catalogos.includes(clave)), bloqueado);
             }), '');
-            pintar('permisosUsuarioAcciones', Object.entries(ACCIONES).map(([clave, [titulo, detalle]]) =>
-                opcion('accion', clave, titulo, detalle, esAdmin || (!sinOperaciones && datos.acciones.includes(clave)), sinOperaciones)), '');
+            pintar('permisosUsuarioAcciones', Object.entries(ACCIONES).map(([clave, [titulo, detalle]]) => {
+                const ajena = !avanzado && !delegables.includes(clave);
+                return opcion('accion', clave, titulo, ajena && !datos.soloLectura ? 'Usted no la tiene: no puede cambiarla' : detalle,
+                    esAdmin || (!sinOperaciones && datos.acciones.includes(clave)), sinOperaciones || lectura || ajena);
+            }), '');
+
+            if (datos.limite) {
+                $id('bloqueLimiteAltas').hidden = false;
+                $id('limiteAltas').value = datos.limite.limite;
+                $id('ayudaLimiteAltas').textContent = `Este mes lleva ${datos.limite.usadas}.`;
+            }
 
             const historicas = datos.dependenciasHistoricas || [];
             $id('permisosUsuarioHistoricas').textContent = `Sin acceso por estar inactivas: ${historicas.map(d => d.nombre).join(', ')}.`;
             $id('permisosUsuarioHistoricas').hidden = !historicas.length;
             $id('permisosUsuarioAviso').hidden = datos.cuentaHabilitada !== false;
             $id('ayudaCatalogos').textContent = AYUDA_CATALOGOS[rol] || '';
-            $id('permisosUsuarioAyuda').textContent = avanzado
-                ? (AYUDAS[rol] || 'Revise los accesos de esta cuenta.')
-                : 'Puede asignar los programas de su ámbito. Dependencias, catálogos y operaciones los define el Administrador.';
+            let ayuda = AYUDAS[rol] || 'Revise los accesos de esta cuenta.';
+            if (datos.soloLectura) ayuda = 'Estos son sus accesos. Solo el Administrador puede cambiarlos.';
+            else if (datos.compartida) ayuda = 'Esta cuenta también trabaja fuera de su ámbito. Puede darle o quitarle solo lo suyo; las operaciones las define el Administrador.';
+            else if (!avanzado) ayuda = 'Puede asignar sus programas y dependencias, y las operaciones que usted mismo tiene.';
+            $id('permisosUsuarioAyuda').textContent = ayuda;
             $id('btnPermisosSugeridos').hidden = !SUGERIDOS[rol];
             $id('btnPermisosLimpiar').hidden = sinOperaciones;
-            $id('btnGuardarPermisos').hidden = esAdmin;
-            $id('btnGuardarPermisos').disabled = esAdmin;
+            $id('btnPermisosLimpiar').textContent = avanzado ? 'Quitar catálogos y operaciones' : 'Quitar operaciones';
+            $id('btnGuardarPermisos').hidden = lectura;
+            $id('btnGuardarPermisos').disabled = lectura;
             contar();
         } catch (error) {
             $id('permisosUsuarioAyuda').textContent = error.message;
@@ -170,13 +189,16 @@
         const boton = $id('btnGuardarPermisos');
         boton.disabled = true;
         try {
-            const datos = { idUsuario: actual.idUsuario, programas: marcados('programa').map(Number) };
+            const datos = {
+                idUsuario: actual.idUsuario,
+                programas: marcados('programa').map(Number),
+                dependencias: marcados('dependencia').map(Number)
+            };
             if (actual.avanzado) {
-                Object.assign(datos, {
-                    dependencias: marcados('dependencia').map(Number),
-                    catalogos: marcados('catalogo'),
-                    acciones: marcados('accion')
-                });
+                Object.assign(datos, { catalogos: marcados('catalogo'), acciones: marcados('accion') });
+                if (actual.conLimite) datos.limiteAltas = $id('limiteAltas').value === '' ? null : Number($id('limiteAltas').value);
+            } else if (actual.delegables.length) {
+                datos.acciones = marcados('accion').filter(accion => actual.delegables.includes(accion));
             }
             const respuesta = await pedir(nodo.dataset.guardar, datos);
             window.mostrarNotyf('success', respuesta.men);

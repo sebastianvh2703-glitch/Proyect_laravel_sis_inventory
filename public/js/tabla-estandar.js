@@ -1,4 +1,4 @@
-// Estándar de tabla de gestión de Inventra. Guía: docs/ESTANDAR_TABLA_GESTION.md
+// Estándar de tabla de gestión de Inventra. Guía: docs/ESTANDAR_MODULO_GESTION.md
 window.TablaEstandar = (() => {
     // Botón de acción de fila. Si hay "motivo", se muestra atenuado y explica por qué.
     function boton({ id, clase, icono, texto, variante, motivo = '' }) {

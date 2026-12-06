@@ -69,13 +69,7 @@ class Permisos
             return false;
         }
 
-        $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuarioActual->idUsuario);
-
-        return $idsProgramas !== []
-            && $usuarioDestino->usuarioProgramaEstudios()
-                ->where('acceso', true)
-                ->whereIn('idProgramaEstudio', $idsProgramas)
-                ->exists();
+        return app(\App\Services\GestionUsuarios::class)->alcanza($usuarioActual, $usuarioDestino);
     }
 
     public static function puedeEditar(): bool

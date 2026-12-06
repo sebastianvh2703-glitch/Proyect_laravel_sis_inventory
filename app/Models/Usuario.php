@@ -30,6 +30,7 @@ class Usuario extends Authenticatable
         'idRol',
         'st_registro',
         'debe_cambiar_password',
+        'limite_altas_mensual',
         'idUsuarioCrea',
         'fechaCrea',
         'pcTerminalCrea',

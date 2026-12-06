@@ -21,22 +21,33 @@
                     <p>Cuentas, roles y permisos en un solo lugar.</p>
                 </div>
             </div>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarUsuario">
-                <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Nuevo usuario
-            </button>
+            <div class="modulo-acciones">
+                @unless ($puedeAsignarRolesPrivilegiados)
+                    <span id="cupoAltas" class="cupo-altas" role="status" hidden></span>
+                @endunless
+                <button type="button" class="btn btn-primary" id="btnNuevoUsuario" data-bs-toggle="modal" data-bs-target="#agregarUsuario">
+                    <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Nuevo usuario
+                </button>
+            </div>
+        </div>
+
+        <div id="avisoPedidosClave" class="ayuda-breve ayuda-breve--alerta ayuda-breve--accion mb-2" role="status" hidden>
+            <i class="bi bi-key" aria-hidden="true"></i>
+            <span id="textoPedidosClave"></span>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btnAtenderPedido">Atender</button>
         </div>
 
         <div class="ayuda-breve mb-2">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>Acciones por fila: <i class="bi bi-pencil mx-1" aria-hidden="true"></i>datos de la cuenta, <i class="bi bi-gear mx-1" aria-hidden="true"></i>accesos y permisos{!! $puedeAsignarRolesPrivilegiados ? ' y <i class="bi bi-person-dash mx-1" aria-hidden="true"></i>activar o desactivar' : '' !!}.</span>
+            <span>Acciones por fila: <i class="bi bi-pencil mx-1" aria-hidden="true"></i>datos de la cuenta, <i class="bi bi-gear mx-1" aria-hidden="true"></i>accesos y permisos, <i class="bi bi-person-dash mx-1" aria-hidden="true"></i>activar o desactivar. Un botón atenuado explica el motivo al pasar el cursor.</span>
         </div>
         <details class="mb-3">
             <summary class="small texto-suave">¿Qué puede hacer cada rol?</summary>
             <div class="roles-guia">
-                <div><strong><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Administrador</strong>Acceso institucional completo.</div>
-                <div><strong><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Coordinador</strong>Gestiona solo sus programas y ámbitos autorizados.</div>
-                <div><strong><i class="bi bi-person-gear me-1" aria-hidden="true"></i>Asistente</strong>Ejecuta únicamente las operaciones concedidas.</div>
-                <div><strong><i class="bi bi-eye me-1" aria-hidden="true"></i>Consulta</strong>Solo lectura dentro de sus ámbitos.</div>
+                <div><strong><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Administrador</strong>Crea y gestiona todas las cuentas, sin límite. No puede desactivarse a sí mismo.</div>
+                <div><strong><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Coordinador</strong>Crea y gestiona Asistentes y Consulta de sus ámbitos, con un límite de altas al mes.</div>
+                <div><strong><i class="bi bi-person-gear me-1" aria-hidden="true"></i>Asistente</strong>Ejecuta las operaciones concedidas. No gestiona cuentas.</div>
+                <div><strong><i class="bi bi-eye me-1" aria-hidden="true"></i>Consulta</strong>Solo lectura dentro de sus ámbitos. No gestiona cuentas.</div>
             </div>
         </details>
 
@@ -79,6 +90,7 @@
 @section('modales')
     @include('modales.modalUsuario')
     @include('modales.modalPermisosUsuario')
+    @include('modales.modalRestablecer')
 @endsection
 
 @push('scripts')
@@ -90,7 +102,10 @@
         window.urlEliminar = "{{ route('usuario.eliminar') }}";
         window.urlListarPersonales = "{{ route('personal.lista') }}";
         window.urlListarRoles = "{{ route('rol.lista') }}";
-        window.urlListarProgramas = "{{ route('programaestudio.lista') }}";
+        window.urlRestablecer = "{{ route('usuario.restablecer') }}";
+@unless ($puedeAsignarRolesPrivilegiados)
+        window.urlAmbitosPropios = "{{ route('usuario.ambitos-propios') }}";
+@endunless
         window.usuarioPuedeAsignarRolesPrivilegiados = @json($puedeAsignarRolesPrivilegiados);
     </script>
     <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>

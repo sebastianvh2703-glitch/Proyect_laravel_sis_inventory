@@ -5106,3 +5106,5 @@ html.dark .btn-outline-primary.active {
     color: #fff;
     background: #1d64d8;
 }
+.notification-item__icon.notification-icon--clave { background: #b45309; }
+html.dark .notification-item__icon.notification-icon--clave { background: #92400e; }

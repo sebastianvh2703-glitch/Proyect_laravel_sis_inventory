@@ -4,7 +4,7 @@
 Sistema de inventario institucional. Laravel 12, PHP 8.2+, MariaDB/MySQL (XAMPP), Bootstrap 5, DataTables, JavaScript nativo y jQuery solo donde ya se usa.
 
 ## Estándares aprobados
-- Tablas de gestión: seguir `docs/ESTANDAR_TABLA_GESTION.md` (referencia: módulo Usuarios).
+- Módulos de gestión: seguir `docs/ESTANDAR_MODULO_GESTION.md` (referencia: módulo Usuarios). Frase de uso: "Aplica el estándar de módulo al módulo X".
 - Resto de UI/UX: `docs/ESTANDARES_UI_UX_INVENTRA.md`. Si se contradicen en una tabla de gestión, manda el primero.
 
 ## Reglas

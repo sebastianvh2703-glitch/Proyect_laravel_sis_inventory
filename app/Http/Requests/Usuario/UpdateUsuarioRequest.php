@@ -6,6 +6,7 @@ use App\Helpers\Permisos;
 use App\Models\Personal;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\GestionUsuarios;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -16,7 +17,8 @@ class UpdateUsuarioRequest extends FormRequest
         $usuarioActual = Usuario::with('rol')->find((int) session('idUsuario'));
         $usuarioDestino = Usuario::with('rol')->find((int) $this->input('id'));
 
-        return Permisos::puedeGestionarUsuario($usuarioActual, $usuarioDestino);
+        return Permisos::puedeGestionarUsuario($usuarioActual, $usuarioDestino)
+            && app(GestionUsuarios::class)->puedeEditar($usuarioActual, $usuarioDestino);
     }
 
     public function rules(): array

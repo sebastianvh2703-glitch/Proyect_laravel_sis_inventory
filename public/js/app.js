@@ -393,6 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const presentacionNotificacion = tipo => {
         const presentaciones = {
             inventario_cerrado: { icono: 'bi-clipboard-check', clase: 'notification-icon--inventory' },
+            clave_solicitada: { icono: 'bi-key', clase: 'notification-icon--clave' },
         };
 
         return Object.prototype.hasOwnProperty.call(presentaciones, tipo)

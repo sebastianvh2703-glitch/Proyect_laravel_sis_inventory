@@ -55,8 +55,8 @@ for (const [nombre, javascript, vista, selector, shell, retry, columnas] of [
 test('Usuarios conserva filtros y selectores de datos; Personal mantiene la consulta de identidad intacta', () => {
     assert.match(usuario, /window\.urlListarPersonales/);
     assert.match(usuario, /window\.urlListarRoles/);
-    assert.match(usuario, /window\.urlListarProgramas/);
-    assert.match(usuario, /llenarSelectPersonales\(\);[\s\S]*llenarSelectRoles\(\);[\s\S]*llenarProgramaInicial\(\);[\s\S]*listarUsuarios\(\);/);
+    assert.match(usuario, /window\.urlAmbitosPropios/);
+    assert.match(usuario, /llenarSelectPersonales\(\);[\s\S]*llenarSelectRoles\(\);[\s\S]*llenarAmbitoInicial\(\);[\s\S]*listarUsuarios\(\);/);
     assert.match(personal, /window\.urlConsultarIdentidad/);
     assert.match(personal, /window\.urlObtenerId/);
     assert.match(personal, /puede_editar/);

@@ -5,6 +5,12 @@ namespace App\Http\Controllers;
 use App\Helpers\Permisos;
 use App\Mail\CredencialesUsuario;
 use App\Models\Programa_Estudio;
+use App\Models\Dependencia;
+use App\Models\NotificacionEntrega;
+use App\Models\SolicitudBien;
+use App\Models\SolicitudClave;
+use App\Services\GestionUsuarios;
+use App\Services\NotificacionService;
 use App\Services\AlcanceOrganizacional;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -209,44 +215,46 @@ class UsuarioController extends Controller
                 'rol:idRol,nombreRol',
             ]);
 
-        if ($rolActual === 'COORDINADOR' && $usuarioActual->st_registro && $usuarioActual->rol?->st_registro) {
-            $idsProgramas = Usuario::idsProgramasPermitidosParaSesion((int) $usuarioActual->idUsuario);
-            $idsRolesAsignables = Rol::query()->where('st_registro', true)->get()
-                ->filter(fn (Rol $rol) => in_array(Permisos::normalizarRol($rol->nombreRol), ['ASISTENTE', 'CONSULTA'], true))
-                ->pluck('idRol')
-                ->map(fn ($id) => (int) $id)
-                ->all();
-
-            $query->whereIn('idRol', $idsRolesAsignables ?: [0])
-                ->whereHas('usuarioProgramaEstudios', function ($asignaciones) use ($idsProgramas) {
-                    $asignaciones->where('acceso', true)->whereIn('idProgramaEstudio', $idsProgramas ?: [0]);
-                });
-        } elseif ($rolActual !== 'ADMINISTRADOR' || !$usuarioActual?->st_registro || !$usuarioActual?->rol?->st_registro) {
-            abort(403, 'No tienes permisos para consultar usuarios.');
-        }
+        abort_unless(in_array($rolActual, ['ADMINISTRADOR', 'COORDINADOR'], true) && $usuarioActual->cuentaHabilitada(),
+            403, 'No tienes permisos para consultar usuarios.');
+        $gestion = app(GestionUsuarios::class);
 
         $usuarios = $query
+            ->with(['personal', 'rol'])
             ->orderByRaw('CASE WHEN st_registro = 1 THEN 0 ELSE 1 END')
             ->orderBy('nickname')
-            ->get();
+            ->get()
+            // El Coordinador ve su propia cuenta y a quienes alcanza.
+            ->filter(fn (Usuario $usuario) => $rolActual === 'ADMINISTRADOR'
+                || (int) $usuario->idUsuario === (int) $usuarioActual->idUsuario
+                || $gestion->alcanza($usuarioActual, $usuario))
+            ->values();
 
-        $ids = $usuarios->pluck('idUsuario');
-        $conAcceso = DB::table('usuario_programaestudios')->whereIn('idUsuario', $ids)->where('acceso', true)->pluck('idUsuario')
-            ->merge(DB::table('usuario_dependencias')->whereIn('idUsuario', $ids)->where('acceso', true)->pluck('idUsuario'))
-            ->map(fn ($id) => (int) $id)->flip();
+        $administradores = $usuarios->filter(fn (Usuario $u) => $gestion->rol($u) === 'ADMINISTRADOR' && $u->cuentaHabilitada());
+        $pendientes = SolicitudClave::query()->where('estado', 'PENDIENTE')
+            ->whereIn('idUsuario', $usuarios->pluck('idUsuario'))->pluck('idUsuario')->map(fn ($id) => (int) $id)->flip();
 
-        $usuarios = $usuarios
-            ->map(fn (Usuario $usuario) => [
+        $filas = $usuarios->map(function (Usuario $usuario) use ($gestion, $usuarioActual, $administradores, $pendientes) {
+            $ambito = $gestion->ambito((int) $usuario->idUsuario);
+            $permisos = $gestion->permisosDeFila($usuarioActual, $usuario,
+                $administradores->count() === 1 && $administradores->first()->idUsuario === $usuario->idUsuario);
+
+            return [
                 'idUsuario' => $usuario->idUsuario,
                 'nickname' => $usuario->nickname,
                 'personal' => $usuario->personal?->only(['apellido', 'nombre']),
                 'rol' => $usuario->rol?->only(['nombreRol']),
                 'st_registro' => $usuario->st_registro,
-                'sinAccesos' => Permisos::normalizarRol((string) $usuario->rol?->nombreRol) !== 'ADMINISTRADOR'
-                    && !$conAcceso->has((int) $usuario->idUsuario),
-            ]);
+                'sinAccesos' => $gestion->rol($usuario) !== 'ADMINISTRADOR'
+                    && $ambito['programas'] === [] && $ambito['dependencias'] === [],
+                // Activa en usuarios pero sin poder entrar porque su personal o rol no lo está.
+                'bloqueo' => $usuario->st_registro && !$usuario->cuentaHabilitada() ? 'Personal o rol inactivo' : '',
+                'pidioClave' => $permisos['motivoEditar'] === '' && $pendientes->has((int) $usuario->idUsuario),
+                'permisos' => $permisos,
+            ];
+        });
 
-        return response()->json(['listar' => $usuarios]);
+        return response()->json(['listar' => $filas, 'cupo' => $gestion->cupo($usuarioActual)]);
     }
 
     public function guardarUsuario(StoreUsuarioRequest $request)
@@ -258,6 +266,16 @@ class UsuarioController extends Controller
         $enviar = $request->boolean('enviarCredenciales');
 
         $usuario = DB::transaction(function () use ($request, $permisosCatalogos, $enviar) {
+            $gestion = app(GestionUsuarios::class);
+            // Bloquear al creador evita superar el cupo con dos envíos simultáneos.
+            $actor = Usuario::with('rol')->lockForUpdate()->find((int) session('idUsuario'));
+            $cupo = $actor ? $gestion->cupo($actor) : null;
+            if ($cupo && $cupo['restantes'] === 0) {
+                throw ValidationException::withMessages([
+                    'limite' => "Alcanzó su límite de {$cupo['limite']} cuentas este mes. Pida al Administrador que lo amplíe.",
+                ]);
+            }
+
             $usuario = Usuario::create([
                 'nickname' => trim($request->nickname),
                 'password' => Hash::make($request->password),
@@ -268,6 +286,10 @@ class UsuarioController extends Controller
             ]);
 
             $this->sincronizarProgramas($usuario, $request->input('programas', []));
+            if ($request->filled('dependencias')) {
+                app(AdministrarAlcanceBienesController::class)->aplicarAmbitos((int) $usuario->idUsuario,
+                    array_map('intval', $request->input('dependencias')), [], (int) session('idUsuario'), (string) $request->ip());
+            }
             $this->sincronizarPermisosCatalogos($usuario, $permisosCatalogos ?? $this->catalogosIniciales((int) $request->idRol));
 
             return $usuario;
@@ -318,57 +340,66 @@ class UsuarioController extends Controller
         return ['estado' => 'enviado', 'destino' => $correo];
     }
 
-    public function obtenerAccesos(Request $request, AlcanceOrganizacional $alcance)
+    public function obtenerAccesos(Request $request, AlcanceOrganizacional $alcance, GestionUsuarios $gestion)
     {
         $request->validate(['idUsuario' => ['required', 'integer', 'exists:usuarios,idUsuario']]);
-        [$actor, $destino, $esAdmin] = $this->autorizarAccesos((int) $request->idUsuario);
+        [$actor, $destino, $esAdmin, $esPropio] = $this->autorizarAccesos((int) $request->idUsuario);
 
-        $disponibles = Usuario::idsProgramasPermitidosParaSesion((int) $actor->idUsuario);
-        $programas = Programa_Estudio::query()
-            ->where('st_registro', true)
-            ->whereIn('idProgramaEstudio', $disponibles ?: [0])
-            ->orderBy('nombre')
-            ->get(['idProgramaEstudio', 'nombre']);
+        $propio = $gestion->ambito((int) $actor->idUsuario);
+        $suyo = $gestion->ambito((int) $destino->idUsuario);
+        $compartida = !$esPropio && $gestion->esCompartida($actor, $destino);
+
+        $programas = Programa_Estudio::query()->where('st_registro', true)
+            ->when(!$esAdmin, fn ($q) => $q->whereIn('idProgramaEstudio', $propio['programas'] ?: [0]))
+            ->orderBy('nombre')->get(['idProgramaEstudio', 'nombre']);
+        $dependencias = Dependencia::query()->where('st_registro', true)
+            ->when(!$esAdmin, fn ($q) => $q->whereIn('idDependencia', $propio['dependencias'] ?: [0]))
+            ->orderBy('nombre')->get(['idDependencia', 'nombre']);
         $catalogos = DB::table('usuario_catalogos')->where('idUsuario', $destino->idUsuario)->get(['catalogo', 'puede_editar']);
 
-        $respuesta = [
+        return response()->json([
             'rol' => $destino->rol?->nombreRol,
             'puedeAvanzado' => $esAdmin,
+            'soloLectura' => $esPropio && !$esAdmin,
+            'compartida' => $compartida,
+            // Qué operaciones puede marcar quien mira.
+            'operacionesDelegables' => $esAdmin
+                ? AdministrarAlcanceBienesController::ACCIONES
+                : ($compartida || $esPropio ? [] : $gestion->operaciones((int) $actor->idUsuario)),
             'cuentaHabilitada' => $destino->cuentaHabilitada(),
             'programas' => $programas,
-            'programasAsignados' => $destino->usuarioProgramaEstudios()->where('acceso', true)
-                ->whereIn('idProgramaEstudio', $programas->pluck('idProgramaEstudio')->all() ?: [0])
-                ->pluck('idProgramaEstudio')->map(fn ($id) => (int) $id)->values(),
+            'programasAsignados' => array_values(array_intersect($suyo['programas'], $programas->pluck('idProgramaEstudio')->all())),
+            'dependenciasDisponibles' => $dependencias,
+            'dependencias' => array_values(array_intersect($suyo['dependencias'], $dependencias->pluck('idDependencia')->all())),
+            'dependenciasHistoricas' => $esAdmin
+                ? app(AdministrarAlcanceBienesController::class)->obtener($request, $alcance)->getData(true)['dependenciasHistoricas']
+                : [],
+            'acciones' => $gestion->operaciones((int) $destino->idUsuario),
             // Sin configuración previa se conserva el acceso histórico a todos.
             'catalogos' => $catalogos->isEmpty()
                 ? Permisos::catalogosDisponibles()
                 : $catalogos->where('puede_editar', true)->pluck('catalogo')->values(),
-            'dependenciasDisponibles' => [],
-            'dependencias' => [],
-            'dependenciasHistoricas' => [],
-            'acciones' => [],
-        ];
-
-        if ($esAdmin) {
-            $ambitos = app(AdministrarAlcanceBienesController::class);
-            $actuales = $ambitos->obtener($request, $alcance)->getData(true);
-            $respuesta['dependenciasDisponibles'] = $ambitos->dependencias($alcance)->getData(true)['listar'];
-            foreach (['dependencias', 'dependenciasHistoricas', 'acciones'] as $clave) {
-                $respuesta[$clave] = $actuales[$clave];
-            }
-        }
-
-        return response()->json($respuesta);
+            'limite' => $esAdmin && $gestion->rol($destino) === 'COORDINADOR' ? $gestion->cupo($destino) : null,
+        ]);
     }
 
-    public function guardarAccesos(Request $request)
+    public function guardarAccesos(Request $request, GestionUsuarios $gestion)
     {
         $request->validate(['idUsuario' => ['required', 'integer', 'exists:usuarios,idUsuario']]);
-        [$actor, $destino, $esAdmin] = $this->autorizarAccesos((int) $request->idUsuario);
-        $rolDestino = Permisos::normalizarRol((string) $destino->rol?->nombreRol);
+        [$actor, $destino, $esAdmin, $esPropio] = $this->autorizarAccesos((int) $request->idUsuario);
+        $rolDestino = $gestion->rol($destino);
         abort_if($rolDestino === 'ADMINISTRADOR', 422, 'El Administrador ya tiene acceso completo.');
-        abort_if(!$esAdmin && ($request->has('dependencias') || $request->has('acciones') || $request->has('catalogos')), 403,
-            'Solo el Administrador puede asignar dependencias, catálogos y operaciones.');
+        abort_if($esPropio && !$esAdmin, 403, 'Sus propios accesos los define el Administrador.');
+        abort_if(!$esAdmin && ($request->has('catalogos') || $request->has('limiteAltas')), 403,
+            'Solo el Administrador puede asignar catálogos y límites.');
+
+        $propio = $gestion->ambito((int) $actor->idUsuario);
+        $suyo = $gestion->ambito((int) $destino->idUsuario);
+        $delegables = $esAdmin
+            ? AdministrarAlcanceBienesController::ACCIONES
+            : ($gestion->esCompartida($actor, $destino) ? [] : $gestion->operaciones((int) $actor->idUsuario));
+        abort_if(!$esAdmin && $delegables === [] && $request->has('acciones') && $request->input('acciones') !== [], 403,
+            'No puede cambiar las operaciones de esta cuenta.');
 
         $datos = $request->validate([
             'programas' => ['present', 'array'],
@@ -377,26 +408,52 @@ class UsuarioController extends Controller
             'catalogos' => ['sometimes', 'array'],
             'catalogos.*' => ['string', Rule::in(Permisos::catalogosDisponibles())],
             'dependencias' => ['sometimes', 'array'],
-            'dependencias.*' => ['integer', 'distinct', Rule::exists('dependencias', 'idDependencia')->where('st_registro', true)->whereNull('deleted_at')],
+            'dependencias.*' => array_merge(
+                ['integer', 'distinct', Rule::exists('dependencias', 'idDependencia')->where('st_registro', true)->whereNull('deleted_at')],
+                $esAdmin ? [] : [Rule::in($propio['dependencias'])]
+            ),
             'acciones' => ['sometimes', 'array'],
-            'acciones.*' => ['string', 'distinct', Rule::in(AdministrarAlcanceBienesController::ACCIONES)],
+            'acciones.*' => ['string', 'distinct', Rule::in($delegables)],
+            'limiteAltas' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100'],
         ], [
             'programas.*.in' => 'No tiene permiso para asignar uno de los programas seleccionados.',
+            'dependencias.*.in' => 'No tiene permiso para asignar una de las dependencias seleccionadas.',
+            'acciones.*.in' => 'No puede conceder una operación que usted no tiene.',
         ]);
 
-        $programas = $datos['programas'];
-        $dependencias = $datos['dependencias'] ?? [];
+        $programas = array_map('intval', $datos['programas']);
+        $dependencias = array_key_exists('dependencias', $datos)
+            ? array_map('intval', $datos['dependencias'])
+            : ($esAdmin ? [] : array_values(array_intersect($suyo['dependencias'], $propio['dependencias'])));
         if ($programas === [] && $dependencias === []) {
             throw ValidationException::withMessages([
-                'programas' => $esAdmin
-                    ? 'Asigne al menos un programa o una dependencia para que la cuenta pueda trabajar.'
-                    : 'Asigne al menos un programa.',
+                'programas' => 'Asigne al menos un programa o una dependencia para que la cuenta pueda trabajar.',
             ]);
         }
 
-        DB::transaction(function () use ($request, $destino, $esAdmin, $rolDestino, $programas, $datos, $dependencias) {
+        $acciones = $datos['acciones'] ?? null;
+        if (!$esAdmin) {
+            // Lo que está fuera del alcance del Coordinador se conserva tal cual.
+            $dependencias = array_merge($dependencias, Dependencia::query()->where('st_registro', true)
+                ->whereIn('idDependencia', array_diff($suyo['dependencias'], $propio['dependencias']) ?: [0])
+                ->pluck('idDependencia')->map(fn ($id) => (int) $id)->all());
+            $actuales = $gestion->operaciones((int) $destino->idUsuario);
+            $acciones = array_values(array_unique(array_merge(
+                array_diff($actuales, $delegables),
+                $acciones ?? array_intersect($actuales, $delegables)
+            )));
+        }
+
+        DB::transaction(function () use ($request, $destino, $esAdmin, $rolDestino, $programas, $datos, $dependencias, $acciones) {
             $usuario = Usuario::query()->lockForUpdate()->findOrFail($destino->idUsuario);
             $this->sincronizarProgramas($usuario, $programas);
+            app(AdministrarAlcanceBienesController::class)->aplicarAmbitos(
+                (int) $usuario->idUsuario,
+                array_values(array_unique($dependencias)),
+                $rolDestino === 'CONSULTA' ? [] : array_values($acciones ?? []),
+                (int) session('idUsuario'),
+                (string) $request->ip()
+            );
 
             if (!$esAdmin) return;
 
@@ -404,25 +461,111 @@ class UsuarioController extends Controller
             $this->sincronizarPermisosCatalogos($usuario, $rolDestino === 'COORDINADOR'
                 ? array_values(array_diff($datos['catalogos'] ?? [], ['rol']))
                 : []);
-            app(AdministrarAlcanceBienesController::class)->aplicarAmbitos(
-                (int) $usuario->idUsuario,
-                array_map('intval', $dependencias),
-                $rolDestino === 'CONSULTA' ? [] : ($datos['acciones'] ?? []),
-                (int) session('idUsuario'),
-                (string) $request->ip()
-            );
+            if ($rolDestino === 'COORDINADOR' && array_key_exists('limiteAltas', $datos)) {
+                $usuario->update(['limite_altas_mensual' => $datos['limiteAltas']]);
+            }
         });
 
         return response()->json(['men' => 'Accesos actualizados con éxito.']);
+    }
+
+    /** Ámbitos que un Coordinador puede dar a una cuenta nueva, y su cupo. */
+    public function ambitosPropios(GestionUsuarios $gestion)
+    {
+        $actor = Usuario::with('rol')->findOrFail((int) session('idUsuario'));
+        $propio = $gestion->ambito((int) $actor->idUsuario);
+
+        return response()->json([
+            'programas' => Programa_Estudio::query()->where('st_registro', true)
+                ->whereIn('idProgramaEstudio', $propio['programas'] ?: [0])->orderBy('nombre')->get(['idProgramaEstudio', 'nombre']),
+            'dependencias' => Dependencia::query()->where('st_registro', true)
+                ->whereIn('idDependencia', $propio['dependencias'] ?: [0])->orderBy('nombre')->get(['idDependencia', 'nombre']),
+            'cupo' => $gestion->cupo($actor),
+        ]);
+    }
+
+    /** Pedido público desde la pantalla de acceso. La respuesta nunca revela si la cuenta existe. */
+    public function olvideContrasena(Request $request, GestionUsuarios $gestion, NotificacionService $notificaciones)
+    {
+        $datos = $request->validate(['nickname' => ['required', 'string', 'max:20']], [
+            'nickname.required' => 'Escriba su usuario.',
+        ]);
+        $usuario = Usuario::with(['rol', 'personal'])->where('nickname', trim($datos['nickname']))->first();
+
+        if ($usuario && $usuario->cuentaHabilitada()) {
+            DB::transaction(function () use ($request, $usuario, $gestion, $notificaciones) {
+                Usuario::query()->lockForUpdate()->find($usuario->idUsuario);
+                if (SolicitudClave::where('idUsuario', $usuario->idUsuario)->where('estado', 'PENDIENTE')->exists()) return;
+
+                $solicitud = SolicitudClave::create(['idUsuario' => $usuario->idUsuario, 'estado' => 'PENDIENTE', 'ip' => $request->ip()]);
+                $notificaciones->publicar([
+                    'tipo' => 'clave_solicitada',
+                    'claveUnica' => 'clave.solicitada:' . $solicitud->idSolicitudClave . ':' . now()->format('YmdHis'),
+                    'titulo' => 'Piden restablecer una contraseña',
+                    'descripcion' => trim($usuario->personal->nombre . ' ' . $usuario->personal->apellido) . " ({$usuario->nickname}) no puede ingresar. Confirme su identidad antes de restablecerla.",
+                    'tipoObjetivo' => 'usuario',
+                    'idObjetivo' => (int) $usuario->idUsuario,
+                ], $gestion->responsablesDe($usuario));
+            });
+        }
+
+        return response()->json([
+            'men' => 'Si el usuario existe y está activo, avisamos a su responsable. Él le entregará una contraseña temporal.',
+        ]);
+    }
+
+    public function restablecerContrasena(Request $request, GestionUsuarios $gestion)
+    {
+        $datos = $request->validate([
+            'idUsuario' => ['required', 'integer', 'exists:usuarios,idUsuario'],
+            'descartar' => ['sometimes', 'boolean'],
+            'password' => ['required_unless:descartar,1', 'nullable', 'string', 'min:8', 'max:255'],
+            'enviarCredenciales' => ['sometimes', 'boolean'],
+        ], ['password.min' => 'La contraseña temporal debe tener al menos 8 caracteres.']);
+        $actor = Usuario::with('rol')->find((int) session('idUsuario'));
+        $destino = Usuario::with(['rol', 'personal'])->findOrFail($datos['idUsuario']);
+        abort_unless((int) $actor->idUsuario !== (int) $destino->idUsuario && $gestion->puedeEditar($actor, $destino), 403,
+            'No puede restablecer la contraseña de esta cuenta.');
+        abort_unless(SolicitudClave::where('idUsuario', $destino->idUsuario)->where('estado', 'PENDIENTE')->exists(), 409,
+            'Este pedido ya fue atendido.');
+
+        if ($request->boolean('descartar')) {
+            $this->cerrarSolicitudesClave((int) $destino->idUsuario, 'DESCARTADA');
+
+            return response()->json(['men' => 'Pedido descartado.', 'correo' => null]);
+        }
+
+        DB::transaction(function () use ($destino, $datos) {
+            // Siempre es temporal: se exige cambiarla al ingresar.
+            $destino->update(['password' => Hash::make($datos['password']), 'debe_cambiar_password' => true]);
+            $this->cerrarSolicitudesClave((int) $destino->idUsuario, 'ATENDIDA');
+        });
+
+        return response()->json([
+            'men' => 'Contraseña restablecida.',
+            'correo' => $request->boolean('enviarCredenciales') ? $this->enviarCredenciales($destino, $datos['password']) : null,
+        ]);
+    }
+
+    private function cerrarSolicitudesClave(int $idUsuario, string $estado): void
+    {
+        SolicitudClave::where('idUsuario', $idUsuario)->where('estado', 'PENDIENTE')
+            ->update(['estado' => $estado, 'idAtendio' => session('idUsuario'), 'fechaAtencion' => now()]);
+        // Los demás responsables dejan de verlo como pendiente.
+        NotificacionEntrega::query()->whereNull('leidaEn')
+            ->whereHas('evento', fn ($q) => $q->where('tipo', 'clave_solicitada')->where('idObjetivo', $idUsuario))
+            ->update(['leidaEn' => now()]);
     }
 
     private function autorizarAccesos(int $idDestino): array
     {
         $actor = Usuario::with('rol')->find((int) session('idUsuario'));
         $destino = Usuario::with(['rol', 'personal'])->findOrFail($idDestino);
-        abort_unless(Permisos::puedeGestionarUsuario($actor, $destino), 403, 'No tienes permisos para gestionar este usuario.');
+        $esPropio = $actor && (int) $actor->idUsuario === (int) $destino->idUsuario;
+        // A sí mismo solo puede consultarse; guardar se rechaza aparte.
+        abort_unless($esPropio || Permisos::puedeGestionarUsuario($actor, $destino), 403, 'No tienes permisos para gestionar este usuario.');
 
-        return [$actor, $destino, Permisos::normalizarRol((string) $actor->rol->nombreRol) === 'ADMINISTRADOR'];
+        return [$actor, $destino, Permisos::normalizarRol((string) $actor->rol->nombreRol) === 'ADMINISTRADOR', $esPropio];
     }
 
     public function obtenerUsuarioPorId(Request $request)
@@ -485,6 +628,10 @@ class UsuarioController extends Controller
                 return false;
             }
 
+            if ((int) $usuario->idUsuario === (int) session('idUsuario') && (int) $usuario->idRol !== (int) $request->idRol) {
+                throw ValidationException::withMessages(['idRol' => 'No puede cambiar su propio rol. Pídalo a otro Administrador.']);
+            }
+
             $data = [
                 'nickname' => trim($request->nickname),
                 'idPersonal' => $request->idPersonal,
@@ -498,6 +645,9 @@ class UsuarioController extends Controller
 
             $cambiaRol = (int) $usuario->idRol !== (int) $request->idRol;
             $usuario->update($data);
+            if (isset($data['password']) && (int) $usuario->idUsuario !== (int) session('idUsuario')) {
+                $this->cerrarSolicitudesClave((int) $usuario->idUsuario, 'ATENDIDA');
+            }
 
             // Editar datos no toca los accesos, salvo que se envíen o cambie el rol.
             if ($request->has('programas')) {
@@ -615,7 +765,9 @@ class UsuarioController extends Controller
 
             $rolActual = Permisos::normalizarRol($usuarioActual->rol->nombreRol);
             $rolObjetivo = Permisos::normalizarRol($usuario->rol?->nombreRol);
-            abort_unless($rolActual === 'ADMINISTRADOR', 403, 'Solo el Administrador puede activar o desactivar cuentas.');
+            $gestion = app(GestionUsuarios::class);
+            abort_unless($rolActual === 'ADMINISTRADOR' || $gestion->puedeCambiarEstado($usuarioActual, $usuario), 403,
+                'No puede activar ni desactivar esta cuenta.');
 
             $nuevoEstado = !$usuario->st_registro;
 
@@ -632,7 +784,18 @@ class UsuarioController extends Controller
                 }
             }
 
+            // Después de proteger al último administrador: nadie se desactiva a sí mismo.
+            abort_if((int) $usuario->idUsuario === (int) $usuarioActual->idUsuario, 403, 'No puede desactivar su propia cuenta.');
+
             $usuario->update(['st_registro' => $nuevoEstado]);
+
+            if (!$nuevoEstado) {
+                // Sus pedidos pendientes ya no deben llegar a nadie.
+                SolicitudBien::query()->where('idSolicitante', $usuario->idUsuario)->where('estado', 'PENDIENTE')
+                    ->update(['estado' => 'CANCELADA', 'idResolutor' => $usuarioActual->idUsuario,
+                        'respuesta' => 'Cuenta desactivada.', 'fechaResolucion' => now()]);
+                $this->cerrarSolicitudesClave((int) $usuario->idUsuario, 'DESCARTADA');
+            }
 
             return [
                 'puede_cambiar' => true,

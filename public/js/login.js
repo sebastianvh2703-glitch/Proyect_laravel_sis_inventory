@@ -47,8 +47,39 @@ $(document).ready(function () {
     // =========================================================================
     $('#lnkOlvidoPass').on('click', e => {
         e.preventDefault();
-        Mvalidar('Próximamente', 'La recuperación de contraseña todavía no está disponible. Contacta a un administrador.', 'info');
+        pedirNuevaClave();
     });
+
+    // Avisa al responsable de la cuenta; la contraseña la restablece él.
+    async function pedirNuevaClave() {
+        const resultado = await Swal.fire({
+            icon: 'question',
+            title: '¿Olvidaste tu contraseña?',
+            text: 'Escribe tu usuario. Avisaremos a tu coordinador o administrador para que te entregue una contraseña temporal.',
+            input: 'text',
+            inputLabel: 'Usuario',
+            inputValue: $txtUsuario.val().trim(),
+            inputAttributes: { maxlength: 20, autocomplete: 'username', autocapitalize: 'off' },
+            showCancelButton: true,
+            confirmButtonText: 'Enviar aviso',
+            cancelButtonText: 'Cancelar',
+            showLoaderOnConfirm: true,
+            inputValidator: valor => String(valor || '').trim() ? undefined : 'Escriba su usuario.',
+            preConfirm: async valor => {
+                try {
+                    return await $.ajax({ type: 'POST', url: window.urlOlvido, dataType: 'json', data: { nickname: valor.trim() } });
+                } catch (xhr) {
+                    Swal.showValidationMessage(xhr.status === 429
+                        ? 'Demasiados intentos. Espere un minuto.'
+                        : 'No se pudo enviar el aviso. Inténtelo nuevamente.');
+                    return false;
+                }
+            }
+        });
+        if (resultado.isConfirmed && resultado.value) {
+            Swal.fire({ icon: 'success', title: 'Aviso enviado', text: resultado.value.men });
+        }
+    }
 
     $('#frmLogin').on('submit', function (e) {
         e.preventDefault();

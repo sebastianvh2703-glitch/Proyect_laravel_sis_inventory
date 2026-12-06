@@ -5,6 +5,7 @@ namespace App\Http\Requests\Usuario;
 use App\Models\Personal;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Services\GestionUsuarios;
 use App\Helpers\Permisos;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -33,10 +34,19 @@ class StoreUsuarioRequest extends FormRequest
             'idRol' => ['required', 'integer', 'exists:roles,idRol', Rule::in($this->idsRolesAsignables())],
             // El Coordinador debe dar un programa inicial para no perder de vista la cuenta;
             // el Administrador puede asignar los accesos después, desde la tuerca.
-            'programas' => $this->esAdministrador() ? ['sometimes', 'array'] : ['required', 'array', 'min:1'],
+            'programas' => $this->esAdministrador() ? ['sometimes', 'array'] : ['required_without:dependencias', 'array', 'min:1'],
+            'dependencias' => $this->esAdministrador() ? ['prohibited'] : ['sometimes', 'array', 'min:1'],
+            'dependencias.*' => ['integer', Rule::in($this->idsDependenciasPropias())],
             'enviarCredenciales' => ['sometimes', 'boolean'],
             'programas.*' => ['integer', 'exists:programa_estudios,idProgramaEstudio,st_registro,1', Rule::in($this->idsProgramasAsignables())],
         ];
+    }
+
+    private function idsDependenciasPropias(): array
+    {
+        if (!session('idUsuario')) return [];
+
+        return app(GestionUsuarios::class)->ambito((int) session('idUsuario'))['dependencias'];
     }
 
     private function esAdministrador(): bool
@@ -112,6 +122,8 @@ class StoreUsuarioRequest extends FormRequest
             'idRol.integer' => 'El rol seleccionado es inválido.',
             'idRol.exists' => 'El rol seleccionado no existe.',
             'programas.required' => 'Debe seleccionar al menos un programa de estudio.',
+            'programas.required_without' => 'Indique el ámbito inicial de la cuenta.',
+            'dependencias.*.in' => 'No tienes permiso para asignar esa dependencia.',
             'programas.array' => 'La selección de programas es inválida.',
             'programas.min' => 'Debe seleccionar al menos un programa de estudio.',
             'programas.*.integer' => 'Uno de los programas seleccionados es inválido.',

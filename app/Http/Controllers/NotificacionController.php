@@ -36,6 +36,9 @@ class NotificacionController extends Controller
             if ($evento->tipoObjetivo === 'solicitud_bien') {
                 $targetUrl = route('movimientos.index', ['seccion' => 'solicitudes']);
             }
+            if ($evento->tipoObjetivo === 'usuario') {
+                $targetUrl = route('usuario.index', ['clave' => $evento->idObjetivo]);
+            }
 
             return [
                 'id' => (int) $entrega->idNotificacionEntrega,
@@ -83,6 +86,10 @@ class NotificacionController extends Controller
 
         if ($entrega->evento?->tipoObjetivo === 'solicitud_bien') {
             $url = route('movimientos.index', ['seccion' => 'solicitudes']);
+        }
+
+        if ($entrega->evento?->tipoObjetivo === 'usuario') {
+            $url = route('usuario.index', ['clave' => $entrega->evento->idObjetivo]);
         }
 
         return response()->json([

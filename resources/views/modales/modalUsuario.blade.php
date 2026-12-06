@@ -33,6 +33,7 @@
                                 </select>
                             </div>
                             <div id="ayudaRolUsuario" class="form-text"></div>
+                            <div id="avisoRolPropio" class="form-text" hidden><i class="bi bi-lock me-1" aria-hidden="true"></i>No puede cambiar su propio rol.</div>
                         </div>
                         <div class="col-md-6">
                             <label for="personalUsuario" class="form-label">Personal <span class="text-danger">*</span></label>
@@ -53,15 +54,15 @@
                             </div>
                         </div>
                         @unless ($puedeAsignarRolesPrivilegiados)
-                            <div class="col-12" id="bloqueProgramaInicial">
-                                <label for="programaInicialUsuario" class="form-label">Programa inicial <span class="text-danger">*</span></label>
+                            <div class="col-12" id="bloqueAmbitoInicial">
+                                <label for="ambitoInicialUsuario" class="form-label">Ámbito inicial <span class="text-danger">*</span></label>
                                 <div class="input-group campo-icono">
-                                    <span class="input-group-text"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
-                                    <select id="programaInicialUsuario" class="form-select">
-                                        <option value="">Seleccione un programa</option>
+                                    <span class="input-group-text"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+                                    <select id="ambitoInicialUsuario" class="form-select">
+                                        <option value="">Seleccione un ámbito</option>
                                     </select>
                                 </div>
-                                <div class="form-text">La cuenta quedará dentro de su ámbito. Puede añadir más desde la tuerca.</div>
+                                <div class="form-text">Un programa o dependencia a su cargo. Puede añadir más desde la tuerca.</div>
                             </div>
                         @endunless
                         <div class="col-12">

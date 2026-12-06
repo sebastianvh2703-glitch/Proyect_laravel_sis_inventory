@@ -1,5 +1,5 @@
 /* ---------- Estándar de tabla de gestión ----------
-   Guía: docs/ESTANDAR_TABLA_GESTION.md */
+   Guía: docs/ESTANDAR_MODULO_GESTION.md */
 .tabla-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .9rem; }
 .tabla-filtros__titulo { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; font-weight: 700; color: var(--muted-foreground); }
 .tabla-filtros .form-select { width: auto; min-width: 12rem; min-height: 2.5rem; border-radius: .6rem; }
@@ -48,6 +48,7 @@
 .accion-fila--permisos { --tono: var(--violet); }
 .accion-fila--desactivar { --tono: var(--danger); }
 .accion-fila--activar { --tono: var(--success); }
+.accion-fila--clave { --tono: var(--warning); }
 .accion-fila:hover, .accion-fila:focus-visible { background: color-mix(in oklab, var(--tono) 22%, transparent); border-color: var(--tono); color: var(--tono); }
 .accion-fila:disabled { --tono: var(--muted-foreground); opacity: .4; pointer-events: auto; cursor: not-allowed; }
 html.dark .accion-fila--permisos { --tono: oklch(.76 .13 293); }

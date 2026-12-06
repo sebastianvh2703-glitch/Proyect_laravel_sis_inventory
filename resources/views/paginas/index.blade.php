@@ -79,6 +79,7 @@
     <script>
         window.urlAcceder = "{{ route('login.usuario') }}";
         window.urlHome = "{{ route('home.index') }}";
+        window.urlOlvido = "{{ route('password.olvido') }}";
     </script>
     <script src="{{ asset('js/login.js') }}"></script>
 @endpush

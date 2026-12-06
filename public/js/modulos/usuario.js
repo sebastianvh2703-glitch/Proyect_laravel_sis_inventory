@@ -47,32 +47,27 @@ $(document).ready(function () {
     const controladorCargaUsuarios = crearControladorCargaDataTable(actualizarEstadoListaUsuarios);
     const estaActivo = valor => valor === true || valor === 1 || valor === '1';
 
-    // Siempre en el mismo orden: Editar, Permisos y Estado.
+    // Siempre en el mismo orden: Editar, Permisos, Estado y (si la pidieron) Contraseña.
+    // Qué se puede hacer con cada fila lo decide el servidor (row.permisos).
     function accionesUsuario(id, row) {
-        const puedeAsignar = window.usuarioPuedeAsignarRolesPrivilegiados;
-        const puedeGestionarUsuario = puedeAsignar || rolAsignablePorCoordinador(row.rol?.nombreRol);
+        const permisos = row.permisos || {};
         const activo = estaActivo(row.st_registro);
-        const motivo = activo ? '' : 'Active la cuenta para usar esta opción';
-        const botones = [];
-
-        if (puedeGestionarUsuario) {
-            botones.push(TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: 'Editar datos', variante: 'editar', motivo }));
-            botones.push(TablaEstandar.boton({ id, clase: 'btnPermisos', icono: 'gear', texto: 'Accesos y permisos', variante: 'permisos', motivo }));
-        }
-
-        if (puedeAsignar && puedeGestionarUsuario) {
-            if (activo) {
-                const esUltimoAdministradorActivo = esAdministrador(row.rol?.nombreRol)
-                    && !window.hayMasDeUnAdministradorActivo;
-                botones.push(TablaEstandar.boton({ id, clase: 'btnEliminar', icono: 'person-dash', texto: 'Desactivar usuario', variante: 'desactivar',
-                    motivo: esUltimoAdministradorActivo ? 'Debe quedar al menos un administrador activo' : '' }));
-            } else {
-                botones.push(TablaEstandar.boton({ id, clase: 'btnEliminar', icono: 'person-check', texto: 'Activar usuario', variante: 'activar' }));
-            }
+        const inactiva = activo ? '' : 'Active la cuenta para usar esta opción';
+        // El Coordinador puede consultar sus accesos y ajustar los de cuentas compartidas.
+        const botones = [
+            TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: 'Editar datos', variante: 'editar', motivo: permisos.motivoEditar || inactiva }),
+            TablaEstandar.boton({ id, clase: 'btnPermisos', icono: 'gear', texto: permisos.esPropio ? 'Ver accesos' : 'Accesos y permisos', variante: 'permisos', motivo: inactiva }),
+            TablaEstandar.boton({ id, clase: 'btnEliminar', icono: activo ? 'person-dash' : 'person-check', texto: activo ? 'Desactivar usuario' : 'Activar usuario',
+                variante: activo ? 'desactivar' : 'activar', motivo: permisos.motivoEstado })
+        ];
+        if (row.pidioClave) {
+            botones.push(TablaEstandar.boton({ id, clase: 'btnClave', icono: 'key', texto: 'Atender pedido de contraseña', variante: 'clave' }));
         }
 
         return TablaEstandar.grupo(botones);
     }
+
+    const marca = (clase, icono, texto, titulo) => '<span class="' + clase + '" title="' + titulo + '"><i class="bi bi-' + icono + '" aria-hidden="true"></i>' + texto + '</span>';
 
     const table = crearDataTable('#dtUsuario', {
         order: [[4, 'asc'], [0, 'desc']],
@@ -87,9 +82,11 @@ $(document).ready(function () {
             { data: 'idUsuario', className: 'col-centro col-id', render: function (data, type) {
                 return type === 'display' ? '<span class="tabla-id">#' + escaparHtml(data) + '</span>' : data;
             } },
-            { data: 'nickname', className: 'col-usuario', render: function (data, type) {
+            { data: 'nickname', className: 'col-usuario', render: function (data, type, row) {
                 if (type !== 'display') return escaparHtml(data);
-                return '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="usuario-avatar" aria-hidden="true">' + escaparHtml(String(data || '?').charAt(0)) + '</span><span class="tabla-texto">' + escaparHtml(data) + '</span></span>';
+                return '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="usuario-avatar" aria-hidden="true">' + escaparHtml(String(data || '?').charAt(0)) + '</span><span class="tabla-texto">' + escaparHtml(data) + '</span>'
+                    + (row.permisos?.esPropio ? '<span class="marca-propia">Tú</span>' : '')
+                    + (row.pidioClave ? marca('marca-clave', 'key', 'Pide clave', 'Olvidó su contraseña') : '') + '</span>';
             } },
             { data: 'personal', className: 'col-personal', render: function (data) {
                 if (!data) return '—';
@@ -101,7 +98,8 @@ $(document).ready(function () {
                 const iconos = { ADMINISTRADOR: 'shield-lock', COORDINADOR: 'diagram-3', ASISTENTE: 'person-gear', CONSULTA: 'eye' };
                 const icono = iconos[normalizarRol(data.nombreRol).split(' ')[0]] || 'person';
                 return '<span class="rol-pill"><i class="bi bi-' + icono + '" aria-hidden="true"></i>' + escaparHtml(data.nombreRol) + '</span>'
-                    + (row.sinAccesos ? '<span class="marca-sin-acceso" title="Asígnele programas o dependencias desde la tuerca"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Sin accesos</span>' : '');
+                    + (row.sinAccesos ? marca('marca-sin-acceso', 'exclamation-triangle', 'Sin accesos', 'Asígnele programas o dependencias desde la tuerca') : '')
+                    + (row.bloqueo ? marca('marca-sin-acceso', 'slash-circle', 'No puede ingresar', escaparHtml(row.bloqueo)) : '');
             } },
             { data: 'st_registro', className: 'col-centro col-estado', render: function (data, type) {
                 const activo = estaActivo(data);
@@ -187,15 +185,11 @@ $(document).ready(function () {
                 }
 
                 const usuarios = response.listar;
-                const administradoresActivos = usuarios.filter(function (usuario) {
-                    return esAdministrador(usuario.rol?.nombreRol)
-                        && (usuario.st_registro === true || usuario.st_registro === 1 || usuario.st_registro === '1');
-                });
-
-                window.hayMasDeUnAdministradorActivo = administradoresActivos.length > 1;
                 if (!controladorCargaUsuarios.completar(idSolicitud, usuarios.length > 0)) return;
                 table.clear().rows.add(usuarios).draw(false);
                 llenarFiltroRol(usuarios);
+                mostrarCupo(response.cupo);
+                mostrarPedidos(usuarios);
                 window.requestAnimationFrame(function () {
                     table.columns.adjust().draw(false);
                 });
@@ -207,6 +201,88 @@ $(document).ready(function () {
     }
 
     $reintentarListaUsuarios.on('click', listarUsuarios);
+
+    function mostrarCupo(cupo) {
+        const chip = document.getElementById('cupoAltas');
+        if (!chip) return;
+        chip.hidden = !cupo;
+        if (!cupo) return;
+        chip.textContent = `Altas disponibles este mes: ${cupo.restantes} de ${cupo.limite}`;
+        chip.classList.toggle('cupo-altas--agotado', cupo.restantes === 0);
+        const nuevo = document.getElementById('btnNuevoUsuario');
+        nuevo.disabled = cupo.restantes === 0;
+        nuevo.title = cupo.restantes === 0 ? 'Alcanzó su límite mensual. Pida al Administrador que lo amplíe.' : '';
+    }
+
+    // ----- Pedidos de "olvidé mi contraseña" -----
+    const nodoClave = document.getElementById('modalRestablecer');
+    const modalClave = bootstrap.Modal.getOrCreateInstance(nodoClave);
+    let pedidoActual = null;
+    let pedidoEnUrl = new URLSearchParams(window.location.search).get('clave');
+
+    function abrirRestablecer(fila) {
+        pedidoActual = fila;
+        $('#restablecerSubtitulo').text(fila.nickname + (fila.personal ? ` · ${fila.personal.nombre} ${fila.personal.apellido}` : ''));
+        $('#claveTemporal').val(generarClave());
+        $('#enviarClaveTemporal').prop('checked', true);
+        modalClave.show();
+    }
+
+    function mostrarPedidos(usuarios) {
+        const pendientes = usuarios.filter(u => u.pidioClave);
+        $('#avisoPedidosClave').prop('hidden', !pendientes.length);
+        $('#textoPedidosClave').text(pendientes.length === 1
+            ? `${pendientes[0].nickname} olvidó su contraseña y espera una nueva.`
+            : `${pendientes.length} cuentas olvidaron su contraseña y esperan una nueva.`);
+        $('#btnAtenderPedido').off('click').on('click', () => abrirRestablecer(pendientes[0]));
+
+        // Llegada desde la campana de notificaciones: /modulo/usuarios?clave=ID
+        if (!pedidoEnUrl) return;
+        const fila = pendientes.find(u => String(u.idUsuario) === pedidoEnUrl);
+        pedidoEnUrl = null;
+        window.history.replaceState({}, '', window.location.pathname);
+        if (fila) abrirRestablecer(fila);
+        else mostrarNotyf('success', 'Ese pedido de contraseña ya fue atendido.');
+    }
+
+    function resolverPedido(descartar) {
+        if (!pedidoActual) return;
+        const password = $('#claveTemporal').val().trim();
+        if (!descartar && password.length < 8) return mostrarNotyf('warning', 'La contraseña temporal debe tener al menos 8 caracteres.');
+        const botones = $('#btnRestablecer, #btnDescartarPedido').prop('disabled', true);
+        const nickname = pedidoActual.nickname;
+
+        $.ajax({
+            type: 'POST',
+            url: window.urlRestablecer,
+            data: descartar
+                ? { idUsuario: pedidoActual.idUsuario, descartar: 1 }
+                : { idUsuario: pedidoActual.idUsuario, password, enviarCredenciales: $('#enviarClaveTemporal').prop('checked') ? 1 : 0 },
+            success: function (response) {
+                modalClave.hide();
+                if (descartar || response.correo?.estado === 'enviado') {
+                    mostrarNotyf('success', [response.men, textoCorreo(response.correo)].filter(Boolean).join(' '));
+                } else {
+                    window.Swal.fire({ icon: response.correo ? 'warning' : 'success', title: response.men,
+                        text: [textoCorreo(response.correo), `Entregue a ${nickname} esta contraseña temporal: ${password}`].filter(Boolean).join(' ') });
+                }
+                listarUsuarios();
+            },
+            error: function (xhr) {
+                mostrarNotyf('error', xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : (xhr.responseJSON?.message || 'No se pudo completar la operación.'));
+            },
+            complete: function () { botones.prop('disabled', false); }
+        });
+    }
+
+    $('#btnRestablecer').on('click', () => resolverPedido(false));
+    $('#btnDescartarPedido').on('click', () => resolverPedido(true));
+    $('#btnOtraClave').on('click', () => $('#claveTemporal').val(generarClave()));
+    nodoClave.addEventListener('hidden.bs.modal', () => { pedidoActual = null; $('#claveTemporal').val(''); });
+    $('#dtUsuario tbody').on('click', '.btnClave', function () {
+        const fila = table.row($(this).closest('tr')).data();
+        if (fila) abrirRestablecer(fila);
+    });
 
     let rolAlEditar = '';
     const $enviar = $('#enviarCredenciales');
@@ -264,8 +340,10 @@ $(document).ready(function () {
         $('#subtituloUsuario').text(esNuevo ? 'Primero la cuenta; después sus accesos.' : 'Datos de la cuenta. Los accesos se cambian desde la tuerca.');
         $('#passwordUsuario').prop('required', esNuevo).attr('placeholder', esNuevo ? 'Mínimo 6 caracteres' : 'Dejar vacío para no cambiarla');
         $('#textoGuardarUsuario').text(esNuevo ? 'Crear usuario' : 'Guardar cambios');
-        // Solo el Coordinador elige un programa inicial, para no perder de vista la cuenta.
-        $('#bloqueProgramaInicial').prop('hidden', !esNuevo);
+        // Solo el Coordinador elige un ámbito inicial, para no perder de vista la cuenta.
+        $('#bloqueAmbitoInicial').prop('hidden', !esNuevo);
+        $('#rolUsuario').prop('disabled', false);
+        $('#avisoRolPropio').prop('hidden', true);
         $enviar.prop('disabled', true).prop('checked', false);
         mostrarClave(false);
         actualizarAyudas();
@@ -277,16 +355,22 @@ $(document).ready(function () {
         prepararFormulario(true);
     }
 
-    function llenarProgramaInicial() {
-        const select = $('#programaInicialUsuario');
+    function llenarAmbitoInicial() {
+        const select = $('#ambitoInicialUsuario');
         if (!select.length) return;
-        return $.get(window.urlListarProgramas, function (response) {
-            const programas = (response.listar || []).filter(p => p.st_registro !== false && p.st_registro !== 0);
-            select.empty().append($('<option>', { value: '', text: 'Seleccione un programa' }));
-            programas.forEach(p => select.append($('<option>', { value: p.idProgramaEstudio, text: p.nombre })));
-            if (programas.length === 1) select.val(programas[0].idProgramaEstudio);
+        return $.get(window.urlAmbitosPropios, function (response) {
+            select.empty().append($('<option>', { value: '', text: 'Seleccione un ámbito' }));
+            [['Programas de estudio', response.programas, 'programas', 'idProgramaEstudio'],
+                ['Dependencias', response.dependencias, 'dependencias', 'idDependencia']].forEach(([titulo, lista, campo, clave]) => {
+                if (!lista?.length) return;
+                const grupo = $('<optgroup>', { label: titulo });
+                lista.forEach(item => grupo.append($('<option>', { value: `${campo}:${item[clave]}`, text: item.nombre })));
+                select.append(grupo);
+            });
+            const opciones = select.find('optgroup option');
+            if (opciones.length === 1) select.val(opciones.val());
         }).fail(function () {
-            mostrarNotyf('error', 'No se pudieron cargar los programas de estudio.');
+            mostrarNotyf('error', 'No se pudieron cargar sus ámbitos.');
         });
     }
 
@@ -351,10 +435,11 @@ $(document).ready(function () {
         if (password) payload.password = password;
         if (id) payload.id = id;
 
-        const $programa = $('#programaInicialUsuario');
-        if (!id && $programa.length) {
-            if (!$programa.val()) return mostrarNotyf('warning', 'Seleccione el programa inicial.');
-            payload.programas = [Number($programa.val())];
+        const $ambito = $('#ambitoInicialUsuario');
+        if (!id && $ambito.length) {
+            const [campo, valor] = String($ambito.val() || '').split(':');
+            if (!valor) return mostrarNotyf('warning', 'Seleccione el ámbito inicial.');
+            payload[campo] = [Number(valor)];
         }
 
         const nombreRol = nombreRolElegido();
@@ -390,6 +475,7 @@ $(document).ready(function () {
 
     $('#dtUsuario tbody').on('click', '.btnEditar', function () {
         const id = $(this).data('id');
+        const esPropio = Boolean(table.row($(this).closest('tr')).data()?.permisos?.esPropio);
         $.get(window.urlObtenerId, { id_usuario: id }, function (response) {
             const usuario = response.usuario;
             $('#idUsuario').val(usuario.idUsuario);
@@ -399,6 +485,9 @@ $(document).ready(function () {
             $('#passwordUsuario').val('');
             rolAlEditar = String(usuario.idRol || '');
             prepararFormulario(false);
+            // Nadie cambia su propio rol.
+            $('#rolUsuario').prop('disabled', esPropio);
+            $('#avisoRolPropio').prop('hidden', !esPropio);
             modalUsuario.show();
         });
     });
@@ -407,7 +496,11 @@ $(document).ready(function () {
         const id = $(this).data('id');
         const fila = table.row($(this).closest('tr')).data();
         const activar = fila && !fila.st_registro;
-        Mconfirmar(activar ? 'Activar usuario' : 'Desactivar usuario', activar ? '¿Deseas volver a activar este usuario?' : '¿Deseas desactivar este usuario?', function () {
+        const quien = fila.nickname;
+        const aviso = esAdministrador(fila.rol?.nombreRol) ? ' Es una cuenta de Administrador.' : '';
+        Mconfirmar(activar ? 'Activar usuario' : 'Desactivar usuario', activar
+            ? `${quien} podrá volver a ingresar con los accesos que tenía.`
+            : `${quien} perderá el acceso de inmediato y sus pedidos pendientes se cancelarán. Su historial se conserva.${aviso}`, function () {
             $.ajax({
                 type: 'POST',
                 url: window.urlEliminar,
@@ -417,7 +510,7 @@ $(document).ready(function () {
                     listarUsuarios();
                 },
                 error: function (xhr) {
-                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
+                    mostrarNotyf('error', xhr.responseJSON?.men || xhr.responseJSON?.message || 'No se pudo cambiar el estado.');
                 }
             });
         });
@@ -426,6 +519,6 @@ $(document).ready(function () {
     $('#agregarUsuario').on('hidden.bs.modal', limpiarFormulario);
     llenarSelectPersonales();
     llenarSelectRoles();
-    llenarProgramaInicial();
+    llenarAmbitoInicial();
     listarUsuarios();
 });
