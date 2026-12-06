@@ -49,6 +49,7 @@
 .accion-fila--desactivar { --tono: var(--danger); }
 .accion-fila--activar { --tono: var(--success); }
 .accion-fila--clave { --tono: var(--warning); }
+.accion-fila--ver { --tono: var(--success); }
 .accion-fila:hover, .accion-fila:focus-visible { background: color-mix(in oklab, var(--tono) 22%, transparent); border-color: var(--tono); color: var(--tono); }
 .accion-fila:disabled { --tono: var(--muted-foreground); opacity: .4; pointer-events: auto; cursor: not-allowed; }
 html.dark .accion-fila--permisos { --tono: oklch(.76 .13 293); }

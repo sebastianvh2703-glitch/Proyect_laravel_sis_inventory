@@ -6,7 +6,7 @@
                     <span class="modulo-icono"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
                     <div>
                         <h2 id="agregarRolLabel">Rol</h2>
-                        <p>Complete los datos y guarde.</p>
+                        <p class="subtitulo-modal">Complete los datos y guarde.</p>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -19,11 +19,19 @@
                     <div class="row g-3">
                         <div class="col-12">
                             <label for="nombreRol" class="form-label">Nombre</label>
-                            <input type="text" id="nombreRol" name="nombreRol" class="form-control" maxlength="30" placeholder="Ej. Administrador, Docente" required>
+                            <div class="input-group campo-icono">
+                                <span class="input-group-text"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                                <input type="text" id="nombreRol" name="nombreRol" class="form-control" maxlength="30" placeholder="Ej. Administrador, Docente" required>
+                            </div>
+                            <div class="form-text">Se muestra al asignar el rol a un usuario.</div>
                         </div>
                         <div class="col-12">
                             <label for="descripcionRol" class="form-label">Descripción</label>
-                            <textarea id="descripcionRol" name="descripcion" class="form-control" rows="3" maxlength="100" placeholder="Opcional"></textarea>
+                            <div class="input-group campo-icono">
+                                <span class="input-group-text"><i class="bi bi-card-text" aria-hidden="true"></i></span>
+                                <textarea id="descripcionRol" name="descripcion" class="form-control" rows="3" maxlength="100" placeholder="Opcional"></textarea>
+                            </div>
+                            <div class="form-text">Opcional. Explica para qué sirve el rol.</div>
                         </div>
                     </div>
                 </div>

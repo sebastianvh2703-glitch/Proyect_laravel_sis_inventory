@@ -187,9 +187,7 @@ Route::middleware('sesion')->group(function () {
         Route::get('tipo/obtener', 'obtenerTipoPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.tipo');
         Route::post('tipo/editar', 'actualizarTipo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('tipo.editar');
         Route::post('tipo/eliminar', 'eliminarTipo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('tipo.eliminar');
-        Route::get('modulo/tipos', function () {
-            return view('paginas.Mtipo');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('tipo.index');
+        Route::get('modulo/tipos', fn () => redirect()->route('catalogo.index', ['tab' => 'tipo']))->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('tipo.index');
     });
 
     Route::controller(MarcaController::class)->group(function () {
@@ -198,9 +196,7 @@ Route::middleware('sesion')->group(function () {
         Route::get('marca/obtener', 'obtenerMarcaPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.marca');
         Route::post('marca/editar', 'actualizarMarca')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('marca.editar');
         Route::post('marca/eliminar', 'eliminarMarca')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('marca.eliminar');
-        Route::get('modulo/marcas', function () {
-            return view('paginas.Mmarca');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('marca.index');
+        Route::get('modulo/marcas', fn () => redirect()->route('catalogo.index', ['tab' => 'marca']))->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('marca.index');
     });
 
     Route::controller(EstadoController::class)->group(function () {
@@ -209,9 +205,7 @@ Route::middleware('sesion')->group(function () {
         Route::get('estado/obtener', 'obtenerEstadoPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.estado');
         Route::post('estado/editar', 'actualizarEstado')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('estado.editar');
         Route::post('estado/eliminar', 'eliminarEstado')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('estado.eliminar');
-        Route::get('modulo/estados', function () {
-            return view('paginas.Mestado');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('estado.index');
+        Route::get('modulo/estados', fn () => redirect()->route('catalogo.index', ['tab' => 'estado']))->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('estado.index');
     });
 
     Route::controller(RolController::class)->group(function () {
@@ -220,9 +214,7 @@ Route::middleware('sesion')->group(function () {
         Route::get('rol/obtener', 'obtenerRolPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.rol');
         Route::post('rol/editar', 'actualizarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.editar');
         Route::post('rol/eliminar', 'eliminarRol')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.eliminar');
-        Route::get('modulo/roles', function () {
-            return view('paginas.Mrol');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.index');
+        Route::get('modulo/roles', fn () => redirect()->route('catalogo.index', ['tab' => 'rol']))->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('rol.index');
     });
 
     Route::get('modulo/catalogos', function () {
@@ -266,9 +258,7 @@ Route::middleware('sesion')->group(function () {
         Route::get('modelo/obtener', 'obtenerModeloPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('obtener.modelo');
         Route::post('modelo/editar', 'actualizarModelo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.editar');
         Route::post('modelo/eliminar', 'eliminarModelo')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.eliminar');
-        Route::get('modulo/modelos', function () {
-            return view('paginas.Mmodelo');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.index');
+        Route::get('modulo/modelos', fn () => redirect()->route('catalogo.index', ['tab' => 'modelo']))->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA')->name('modelo.index');
     });
 
     Route::controller(SalaController::class)->group(function () {

@@ -71,3 +71,11 @@ Al pedir "Aplica el estándar de módulo al módulo X", se replica lo siguiente.
 | Asistente / Consulta | no entran al módulo | — | — | — |
 
 Olvidé mi contraseña: crea un pedido (`solicitudes_clave`), avisa por la campana al Coordinador que puede gestionar la cuenta o, si no hay, a los Administradores. Quien atiende genera una contraseña temporal. Si el único Administrador la olvida: `php artisan usuarios:restablecer <usuario>`.
+
+
+## Modales (obligatorio en todo módulo)
+- **Nuevo y editar**: `.modal-dialog-centered .modal-dialog-scrollable`, cabecera `.modulo-titulo` con `.modulo-icono`, `<h2>` y subtítulo (cambian entre nuevo y editar), campos con etiqueta, `.form-text` de ayuda, errores con `mostrarNotyf`, pie con Cancelar y botón principal con icono (`bi-save`).
+- **Detalle**: solo lectura, misma cabecera (icono `bi-eye`), rejilla `.organizacion-detail-grid`, insignias con colores del tema y pie con "Cerrar".
+- **Confirmar**: `Mconfirmar` indicando a quién afecta y las consecuencias.
+- Nada de colores fijos ni estilos `<style>` en la vista: solo tokens y las hojas compartidas.
+- Verificar siempre entrando desde el menú lateral, en claro, oscuro y 390 px.

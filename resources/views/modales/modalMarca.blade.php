@@ -6,7 +6,7 @@
                     <span class="modulo-icono"><i class="bi bi-bookmark-star" aria-hidden="true"></i></span>
                     <div>
                         <h2 id="agregarMarcaLabel">Marca</h2>
-                        <p>Complete los datos y guarde.</p>
+                        <p class="subtitulo-modal">Complete los datos y guarde.</p>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -19,7 +19,11 @@
                     <div class="row g-3">
                         <div class="col-12">
                             <label for="nombreMarca" class="form-label">Nombre</label>
-                            <input type="text" id="nombreMarca" name="nombre" class="form-control" maxlength="60" placeholder="Ej. Dell, HP, Lenovo" required>
+                            <div class="input-group campo-icono">
+                                <span class="input-group-text"><i class="bi bi-bookmark-star" aria-hidden="true"></i></span>
+                                <input type="text" id="nombreMarca" name="nombre" class="form-control" maxlength="60" placeholder="Ej. Dell, HP, Lenovo" required>
+                            </div>
+                            <div class="form-text">Nombre del fabricante.</div>
                         </div>
                     </div>
                 </div>

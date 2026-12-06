@@ -79,3 +79,14 @@
 .limite-altas[hidden] { display: none; }
 .limite-altas input { width: 5.5rem; }
 #modalPermisosUsuario [data-operaciones][hidden] { display: none !important; }
+
+/* Pestañas de catálogos y resumen de filtros */
+.catalogo-pestanas { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.catalogo-pestanas .catalog-tab { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .95rem; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--foreground); font-size: .88rem; font-weight: 600; transition: background .15s, border-color .15s; }
+.catalogo-pestanas .catalog-tab i { color: var(--primary); }
+.catalogo-pestanas .catalog-tab:hover { border-color: var(--primary); background: var(--accent); }
+.catalogo-pestanas .catalog-tab.active { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground, #fff); }
+.catalogo-pestanas .catalog-tab.active i { color: inherit; }
+.tabla-filtros__resumen { margin-left: auto; color: var(--muted-foreground); font-size: .85rem; }
+.tabla-filtros__resumen strong { color: var(--foreground); }
+@media (max-width: 575.98px) { .catalogo-pestanas .catalog-tab { flex: 1 1 calc(50% - .5rem); justify-content: center; } .tabla-filtros__resumen { margin-left: 0; width: 100%; } }

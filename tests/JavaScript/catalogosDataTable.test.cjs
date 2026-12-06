@@ -165,8 +165,11 @@ test('la pantalla unificada que abre el menú Catálogos inicializa su tabla rea
     assert.match(catalogosJavascript, /table\.search\(''\)\.order\(\[\[1, 'asc'\]\]\)\.page\('first'\)/);
     assert.match(catalogosJavascript, /retryCatalogTable/);
     assert.ok(catalogosView.includes("?v={{ filemtime(public_path('js/modulos/catalogos.js')) }}"));
-    assert.match(catalogosView, /\.catalog-datatable-shell \.dt-layout-row\.dt-layout-table > \.dt-layout-cell \{[^}]*overflow-x:\s*auto/s);
-    assert.match(catalogosView, /\.catalog-table\s*\{\s*min-width:\s*600px/s);
+    // El estándar usa hojas compartidas y columnas plegables, sin estilos incrustados ni scroll horizontal.
+    assert.match(catalogosView, /tabla-estandar\.css/);
+    assert.match(catalogosView, /class="[^"]*tabla-estandar/);
+    assert.doesNotMatch(catalogosView, /<style>/);
+    assert.match(catalogosJavascript, /TablaEstandar\.plegable\(/);
     assert.match(sharedDataTable, /topStart:\s*'pageLength'/);
     assert.match(sharedDataTable, /topEnd:\s*'search'/);
     assert.match(sharedDataTable, /bottomStart:\s*'info'/);
@@ -200,8 +203,8 @@ test('el catálogo unificado conserva cinco posiciones canónicas y asigna relac
     assert.match(catalogosJavascript, /const nombre = key === 'rol' \? item\.nombreRol : item\.nombre/);
     assert.match(catalogosJavascript, /id: item\[config\.idField\] \?\? ''/);
     assert.match(catalogosJavascript, /activo: item\.st_registro === true \|\| item\.st_registro === 1 \|\| item\.st_registro === '1'/);
-    assert.match(catalogosJavascript, /acciones: construirAccionesCatalogo\(key, item\[config\.idField\]\)/);
-    assert.match(catalogosJavascript, /function construirAccionesCatalogo\(kind, id\)/);
+    assert.match(catalogosJavascript, /acciones: construirAccionesCatalogo\(key, item\[config\.idField\], /);
+    assert.match(catalogosJavascript, /function construirAccionesCatalogo\(kind, id, activo = true\)/);
     assert.match(catalogosJavascript, /puedeEditarCatalogo\(kind\)/);
     assert.doesNotMatch(catalogosJavascript, /rowBuilder|document\.createElement\('template'\)/);
     assert.match(catalogosJavascript, /\{ data: 'id'/);
@@ -319,7 +322,7 @@ test('la acción compartida abre un detalle de solo lectura con el endpoint y el
 
     assert.match(catalogosJavascript, /btnVerDetalleCatalogo/);
     assert.match(catalogosJavascript, /title="Ver detalle" data-bs-toggle="tooltip" aria-label="Ver detalle"/);
-    assert.match(catalogosJavascript, /fa-solid fa-eye/);
+    assert.match(catalogosJavascript, /bi bi-eye/);
     assert.match(catalogosJavascript, /btnEditarCatalogo/);
     assert.match(catalogosJavascript, /btnEliminarCatalogo/);
     assert.match(catalogosJavascript, /puedeEditarCatalogo\(kind\)/);
@@ -332,11 +335,11 @@ test('la acción compartida abre un detalle de solo lectura con el endpoint y el
     assert.match(catalogosJavascript, /\.text\(nombre \?\? ''\)/);
     assert.match(catalogosJavascript, /\$\('#detalleCatalogoNombre'\)\.text/);
     assert.match(modalDetalleCatalogo, /data-bs-dismiss="modal"/);
-    assert.match(modalDetalleCatalogo, /modal-dialog-centered modal-lg/);
+    assert.match(modalDetalleCatalogo, /modal-dialog-centered modal-dialog-scrollable modal-lg/);
     assert.match(modalDetalleCatalogo, /class="organizacion-detail-grid"/);
     assert.equal((modalDetalleCatalogo.match(/class="organizacion-detail-item/g) || []).length, 6);
-    assert.match(modalDetalleCatalogo, /fa-solid fa-hashtag/);
-    assert.match(modalDetalleCatalogo, /fa-solid fa-circle-check/);
+    assert.match(modalDetalleCatalogo, /bi bi-hash/);
+    assert.match(modalDetalleCatalogo, /bi bi-check-circle/);
     assert.doesNotMatch(modalDetalleCatalogo, /class="border rounded p-3|class="form-label fw-semibold/);
     assert.match(modalDetalleCatalogo, /class="organizacion-table-status"/);
     assert.match(modalDetalleCatalogo, /data-detail-field="marca" hidden/);

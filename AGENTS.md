@@ -8,6 +8,7 @@ Sistema de inventario institucional. Laravel 12, PHP 8.2+, MariaDB/MySQL (XAMPP)
 - Resto de UI/UX: `docs/ESTANDARES_UI_UX_INVENTRA.md`. Si se contradicen en una tabla de gestión, manda el primero.
 
 ## Reglas
+- Al estandarizar un módulo: hacerlo en la pantalla a la que se llega desde el menú lateral (no solo en páginas sueltas), con sus tres modales (nuevo, editar, detalle) en el estándar, y verificarlo entrando por el menú en claro, oscuro y celular. Si hay dos pantallas para lo mismo, dejar una y redirigir la otra.
 - Una tarea pequeña a la vez; no reescribir lo que ya funciona.
 - Librerías en `public/vendor`; no cargar nada desde CDN.
 - Respetar mayúsculas en nombres de archivo y clase.

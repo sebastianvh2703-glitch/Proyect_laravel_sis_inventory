@@ -1,8 +1,9 @@
 // Estándar de tabla de gestión de Inventra. Guía: docs/ESTANDAR_MODULO_GESTION.md
 window.TablaEstandar = (() => {
     // Botón de acción de fila. Si hay "motivo", se muestra atenuado y explica por qué.
-    function boton({ id, clase, icono, texto, variante, motivo = '' }) {
-        return '<button type="button" class="btn accion-fila accion-fila--' + variante + ' ' + clase + '" data-id="' + id + '" title="' + (motivo || texto) + '" aria-label="' + texto + '"' + (motivo ? ' disabled' : '') + '><i class="bi bi-' + icono + '" aria-hidden="true"></i></button>';
+    function boton({ id, clase, icono, texto, variante, motivo = '', datos = {} }) {
+        const extra = Object.entries(datos).map(([clave, valor]) => ' data-' + clave + '="' + valor + '"').join('');
+        return '<button type="button" class="btn accion-fila accion-fila--' + variante + ' ' + clase + '" data-id="' + id + '"' + extra + ' title="' + (motivo || texto) + '" aria-label="' + texto + '"' + (motivo ? ' disabled' : '') + '><i class="bi bi-' + icono + '" aria-hidden="true"></i></button>';
     }
 
     const grupo = botones => botones.length

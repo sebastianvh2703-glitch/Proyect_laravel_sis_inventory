@@ -333,7 +333,7 @@ class CatalogosDataTableListadoTest extends TestCase
             ->get('/modulo/catalogos')
             ->assertOk()
             ->assertSee('id="catalogTable"', false)
-            ->assertSee('<th>ID</th>', false)
+            ->assertSee('<th class="text-center">ID</th>', false)
             ->assertSee('id="catalogDataTableShell"', false)
             ->assertSee('id="catalogTableStatus"', false)
             ->assertSee('dataTables.bootstrap5.min.css', false);

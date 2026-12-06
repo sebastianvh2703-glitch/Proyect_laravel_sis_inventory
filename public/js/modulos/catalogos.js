@@ -59,17 +59,23 @@ $(document).ready(function () {
 
     const controladorCargaCatalogo = crearControladorCargaDataTable(actualizarEstadoTabla);
 
-    function construirAccionesCatalogo(kind, id) {
-        const ver = `<button type="button" class="btn btn-sm btn-outline-info btnVerDetalleCatalogo" data-kind="${kind}" data-id="${id}" title="Ver detalle" data-bs-toggle="tooltip" aria-label="Ver detalle"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>`;
+    function construirAccionesCatalogo(kind, id, activo = true) {
+        const ver = `<button type="button" class="btn accion-fila accion-fila--ver btnVerDetalleCatalogo" data-kind="${kind}" data-id="${id}" title="Ver detalle" data-bs-toggle="tooltip" aria-label="Ver detalle"><i class="bi bi-eye" aria-hidden="true"></i></button>`;
         const gestionar = puedeEditarCatalogo(kind)
-            ? `
-                <button type="button" class="btn btn-sm btn-outline-primary btnEditarCatalogo" data-kind="${kind}" data-id="${id}"><i class="bi bi-pencil"></i></button>
-                <button type="button" class="btn btn-sm btn-outline-danger btnEliminarCatalogo" data-kind="${kind}" data-id="${id}"><i class="bi bi-trash"></i></button>
-            `
+            ? TablaEstandar.boton({ id, clase: 'btnEditarCatalogo', icono: 'pencil', texto: 'Editar', variante: 'editar', datos: { kind }, motivo: activo ? '' : 'Active el registro para editarlo' })
+                + TablaEstandar.boton({ id, clase: 'btnEliminarCatalogo', icono: activo ? 'x-circle' : 'check-circle', texto: activo ? 'Desactivar' : 'Activar', variante: activo ? 'desactivar' : 'activar', datos: { kind } })
             : '';
 
-        return `<div class="catalog-actions">${ver}${gestionar}</div>`;
+        return '<div class="acciones-fila">' + ver + gestionar + '</div>';
     }
+
+    const TEXTOS_CATALOGO = {
+        'tipo': { nuevo: 'Nuevo tipo', ayuda: 'Los tipos agrupan los bienes (mobiliario, equipo, etc.).' },
+        'marca': { nuevo: 'Nueva marca', ayuda: 'Las marcas se usan al registrar bienes y modelos.' },
+        'modelo': { nuevo: 'Nuevo modelo', ayuda: 'Cada modelo pertenece a una marca.' },
+        'estado': { nuevo: 'Nuevo estado', ayuda: 'Los estados describen en qué condición está un bien (bueno, regular, malo…).' },
+        'rol': { nuevo: 'Nuevo rol', ayuda: 'Los roles base (Administrador, Coordinador, Asistente, Consulta) definen lo que cada persona puede hacer.' }
+    };
 
     const catalogDefinitions = {
         tipo: {
@@ -232,22 +238,37 @@ $(document).ready(function () {
 
     const table = crearDataTable('#catalogTable', {
         order: [[1, 'asc']],
+        autoWidth: false,
         language: { emptyTable: '' },
+        initComplete: function () { document.querySelector('#catalogDataTableShell .dt-search input')?.setAttribute('placeholder', 'Buscar en el catálogo'); },
         columnDefs: [{ targets: 2, visible: false }],
         columns: [
-            { data: 'id', render: function (data, type) { return type === 'display' ? escaparHtml(data) : data; } },
-            { data: 'nombre', render: function (data, type) { return type === 'display' ? escaparHtml(data) : data; } },
+            { data: 'id', className: 'col-centro col-id', render: function (data, type) { return type === 'display' ? '<span class="tabla-id">#' + escaparHtml(data) + '</span>' : data; } },
+            { data: 'nombre', className: 'col-principal', render: function (data, type) {
+                return type === 'display' ? '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="tabla-texto">' + escaparHtml(data) + '</span></span>' : data;
+            } },
             { data: 'relacion', render: function (data, type) { return type === 'display' ? escaparHtml(data) : data; } },
-            { data: 'activo', render: function (activo, type) {
+            { data: 'activo', className: 'col-centro col-estado', render: function (activo, type) {
                 const etiqueta = activo ? 'Activo' : 'Inactivo';
                 if (type !== 'display') return etiqueta;
                 return activo
                     ? '<span class="status-pill status-pill--success">Activo</span>'
                     : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'acciones', orderable: false, searchable: false, render: function (data, type) { return type === 'display' ? data : ''; } }
+            { data: 'acciones', orderable: false, searchable: false, className: 'col-centro col-acciones', render: function (data, type) { return type === 'display' ? data : ''; } }
         ]
     });
+    TablaEstandar.plegable(table, document.getElementById('catalogDataTableShell'), [[0, 520, 'ID'], [3, 440, 'Estado']]);
+
+    const filtroEstado = document.getElementById('filtroEstadoCatalogo');
+    const limpiarFiltros = document.getElementById('limpiarFiltrosCatalogo');
+    function aplicarFiltros() {
+        table.column(3).search(crearFiltroExactoDataTable(filtroEstado.value, fila => fila.activo ? 'activo' : 'inactivo'));
+        table.draw();
+        limpiarFiltros.hidden = !filtroEstado.value;
+    }
+    filtroEstado.addEventListener('change', aplicarFiltros);
+    limpiarFiltros.addEventListener('click', () => { filtroEstado.value = ''; table.search(''); aplicarFiltros(); });
     const tablaCatalogos = document.getElementById('catalogTable');
     if (tablaCatalogos && window.bootstrap?.Tooltip) {
         new window.bootstrap.Tooltip(tablaCatalogos, { selector: '[data-bs-toggle="tooltip"]' });
@@ -278,7 +299,7 @@ $(document).ready(function () {
             relacion,
             relacionDetalle: relacionDetalle === null || relacionDetalle === undefined || relacionDetalle === '' ? null : String(relacionDetalle),
             activo: item.st_registro === true || item.st_registro === 1 || item.st_registro === '1',
-            acciones: construirAccionesCatalogo(key, item[config.idField])
+            acciones: construirAccionesCatalogo(key, item[config.idField], item.st_registro === true || item.st_registro === 1 || item.st_registro === '1')
         };
     }
 
@@ -297,7 +318,16 @@ $(document).ready(function () {
 
         const config = catalogDefinitions[key];
         $('#catalogTitle').text(config.title);
-        $('#catalogAddBtn').text('+ Añadir');
+        $('#catalogAddTexto').text(TEXTOS_CATALOGO[key].nuevo);
+        $('#catalogAyuda').text(TEXTOS_CATALOGO[key].ayuda);
+        $('.catalog-tab').attr('aria-selected', 'false');
+        $('.catalog-tab[data-catalog="' + key + '"]').attr('aria-selected', 'true');
+        if (cambioCatalogo) {
+            const filtro = document.getElementById('filtroEstadoCatalogo');
+            filtro.value = '';
+            document.getElementById('limpiarFiltrosCatalogo').hidden = true;
+            table.column(3).search('');
+        }
         $('#catalogAddBtn').toggle(puedeEditarCatalogo(activeCatalog));
         actualizarEncabezados(config);
         table.search('').order([[1, 'asc']]).page('first');
@@ -342,8 +372,18 @@ $(document).ready(function () {
             });
     }
 
+    const NOMBRE_SINGULAR = { tipo: 'tipo de bien', marca: 'marca', modelo: 'modelo', estado: 'estado', rol: 'rol' };
+
+    // Mismo patrón que Usuarios: el título y el subtítulo dicen si se crea o se edita.
+    function rotularModal(key, esNuevo) {
+        const modal = $(catalogDefinitions[key].addModalId);
+        modal.find('.modal-header h2').text((esNuevo ? 'Nuevo ' : 'Editar ') + NOMBRE_SINGULAR[key]);
+        modal.find('.subtitulo-modal').text(esNuevo ? 'Complete los datos y guarde.' : 'Cambie lo necesario y guarde.');
+    }
+
     function abrirModalCatalogo(key) {
         const config = catalogDefinitions[key];
+        rotularModal(key, true);
         if (typeof config.beforeOpen === 'function') {
             config.beforeOpen();
         }
@@ -355,6 +395,7 @@ $(document).ready(function () {
         $.get(config.getUrl, { [config.idParam]: id }, function (response) {
             const item = response[key] || response.tipo || response.marca || response.modelo || response.estado || response.rol;
             config.fillForm(item);
+            rotularModal(key, false);
             $(config.addModalId).modal('show');
         });
     }
@@ -659,5 +700,6 @@ $(document).ready(function () {
     });
 
     aplicarAccesoCatalogo();
-    setActiveCatalog('tipo');
+    const pestanaInicial = new URLSearchParams(window.location.search).get('tab');
+    setActiveCatalog(Object.prototype.hasOwnProperty.call(catalogDefinitions, pestanaInicial) ? pestanaInicial : 'tipo');
 });
