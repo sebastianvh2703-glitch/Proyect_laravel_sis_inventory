@@ -1,0 +1,22 @@
+/* ---------- Estándar de listados en tarjetas ----------
+   Guía: docs/ESTANDAR_MODULO_GESTION.md. Solo tokens del tema. */
+.organizacion-card-list__controls { padding: .75rem .85rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: color-mix(in oklab, var(--muted) 55%, transparent); }
+.organizacion-card-list__controls .form-label { margin-bottom: .2rem; font-size: .75rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--muted-foreground); }
+.organizacion-card-list__controls .form-control, .organizacion-card-list__controls .form-select { min-height: 2.5rem; border-radius: .6rem; }
+.organizacion-card-list__footer { margin-top: 1rem; font-size: .85rem; color: var(--muted-foreground); }
+.organizacion-card { box-shadow: none; }
+.organizacion-card__eyebrow { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.organizacion-card__title { font-weight: 700; }
+.organizacion-card__heading .badge.text-bg-success, .organizacion-card__heading .badge.text-bg-secondary, .organizacion-card__heading .badge.text-bg-danger {
+    padding: .3rem .7rem; border-radius: 999px; font-size: .75rem; font-weight: 700; border: 1px solid transparent; }
+.organizacion-card__heading .badge.text-bg-success { background: color-mix(in oklab, var(--success) 16%, transparent) !important; color: var(--foreground) !important; border-color: color-mix(in oklab, var(--success) 45%, transparent); }
+.organizacion-card__heading .badge.text-bg-secondary, .organizacion-card__heading .badge.text-bg-danger { background: color-mix(in oklab, var(--danger) 14%, transparent) !important; color: var(--foreground) !important; border-color: color-mix(in oklab, var(--danger) 45%, transparent); }
+/* Los botones heredados de cada tarjeta toman el aspecto de las acciones de tabla. */
+.organizacion-card__actions .btn:not(.accion-fila) { width: 2.15rem; height: 2.15rem; min-width: 0; min-height: 0; padding: 0; border-radius: .6rem; border: 1px solid color-mix(in oklab, var(--tono, var(--primary)) 45%, transparent); background: color-mix(in oklab, var(--tono, var(--primary)) 10%, transparent); color: var(--tono, var(--primary)); }
+.organizacion-card__actions .btn-outline-info { --tono: var(--success); }
+.organizacion-card__actions .btn-outline-primary { --tono: var(--primary); }
+.organizacion-card__actions .btn-outline-danger { --tono: var(--danger); }
+.organizacion-card__actions .btn-outline-success { --tono: var(--success); }
+.organizacion-card__actions .btn-outline-secondary, .organizacion-card__actions .btn-outline-warning { --tono: var(--warning); }
+.organizacion-card__actions .btn:not(.accion-fila):hover { background: color-mix(in oklab, var(--tono, var(--primary)) 22%, transparent); }
+.organizacion-card__actions .accion-fila { min-width: 0; min-height: 0; }

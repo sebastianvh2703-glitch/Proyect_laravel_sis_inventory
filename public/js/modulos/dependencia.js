@@ -27,12 +27,15 @@ $(function () {
             const activa = !!dependencia.st_registro;
             const totalSalas = Number(dependencia.salas_count || 0);
             const totalBienes = Number(dependencia.bienes_count || 0);
-            const ver = `<button type="button" class="btn btn-outline-info btn-ver-dependencia" data-id="${id}" title="Ver detalle de ${escaparHtml(dependencia.nombre)}" data-bs-toggle="tooltip" aria-label="Ver detalle de ${escaparHtml(dependencia.nombre)}"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>`;
-            const acciones = !administrar ? ver : `${ver}<button type="button" class="btn btn-outline-primary btn-editar-dependencia" data-id="${id}" title="Editar dependencia" data-bs-toggle="tooltip" aria-label="Editar dependencia"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button><button type="button" class="btn ${activa ? 'btn-outline-danger' : 'btn-outline-success'} btn-estado-dependencia" data-id="${id}" data-activa="${activa ? 1 : 0}" title="${activa ? 'Desactivar' : 'Reactivar'} dependencia" data-bs-toggle="tooltip" aria-label="${activa ? 'Desactivar' : 'Reactivar'} dependencia"><i class="fa-solid ${activa ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i></button>`;
+            const nombre = escaparHtml(dependencia.nombre);
+            const ver = TablaEstandar.boton({ id, clase: 'btn-ver-dependencia', icono: 'eye', texto: 'Ver detalle de ' + nombre, variante: 'ver' });
+            const acciones = !administrar ? ver : ver
+                + TablaEstandar.boton({ id, clase: 'btn-editar-dependencia', icono: 'pencil', texto: 'Editar dependencia', variante: 'editar' })
+                + TablaEstandar.boton({ id, clase: 'btn-estado-dependencia', icono: activa ? 'x-circle' : 'check-circle', texto: activa ? 'Desactivar dependencia' : 'Reactivar dependencia', variante: activa ? 'desactivar' : 'activar', datos: { activa: activa ? 1 : 0 } });
             return `<article class="organizacion-card" role="listitem">
-                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Dependencia · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(dependencia.nombre || 'Sin nombre')}</h5></div><span class="badge ${activa ? 'text-bg-success' : 'text-bg-secondary'}">${activa ? 'Activa' : 'Inactiva'}</span></div>
+                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Dependencia · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(dependencia.nombre || 'Sin nombre')}</h5></div><span class="status-pill ${activa ? 'status-pill--success' : 'status-pill--danger'}">${activa ? 'Activa' : 'Inactiva'}</span></div>
                 <p class="organizacion-card__description">${escaparHtml(dependencia.descripcion || 'Sin descripción registrada')}</p>
-                <div class="organizacion-card__footer"><div class="organizacion-card__counts"><span class="organizacion-card__count"><i class="fa-solid fa-door-open" aria-hidden="true"></i>${totalSalas} ${totalSalas === 1 ? 'sala' : 'salas'}</span><span class="organizacion-card__count"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span></div><div class="organizacion-card__actions" aria-label="Acciones de dependencia">${acciones}</div></div>
+                <div class="organizacion-card__footer"><div class="organizacion-card__counts"><span class="organizacion-card__count"><i class="bi bi-door-open" aria-hidden="true"></i>${totalSalas} ${totalSalas === 1 ? 'sala' : 'salas'}</span><span class="organizacion-card__count"><i class="bi bi-boxes" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span></div><div class="organizacion-card__actions" aria-label="Acciones de dependencia">${acciones}</div></div>
             </article>`;
         }
     });
@@ -44,12 +47,20 @@ $(function () {
         lista.recargar();
     }
 
+    // Mismo patrón que Usuarios: el título dice si se crea o se edita.
+    function rotular(esNuevo) {
+        $('#tituloModalDependencia').text(esNuevo ? 'Nueva dependencia' : 'Editar dependencia');
+        $('#subtituloDependencia').text(esNuevo ? 'Una unidad administrativa de la institución.' : 'Cambie lo necesario y guarde.');
+        $('#iconoModalDependencia').attr('class', 'bi ' + (esNuevo ? 'bi-building-add' : 'bi-pencil-square'));
+        $('#textoGuardarDependencia').text(esNuevo ? 'Guardar' : 'Guardar cambios');
+    }
+
     function limpiar() {
         $('#idDependencia').val('');
         $('#nombreDependencia').val('');
         $('#descripcionDependencia').val('');
-        $('#tituloModalDependencia').text('Nueva dependencia');
-        $('#guardarDependencia').text('Guardar').prop('disabled', false);
+        rotular(true);
+        $('#guardarDependencia').prop('disabled', false);
     }
 
     if (administrar) {
@@ -78,8 +89,7 @@ $(function () {
                 $('#idDependencia').val(respuesta.dependencia.idDependencia);
                 $('#nombreDependencia').val(respuesta.dependencia.nombre);
                 $('#descripcionDependencia').val(respuesta.dependencia.descripcion || '');
-                $('#tituloModalDependencia').text('Editar dependencia');
-                $('#guardarDependencia').text('Actualizar');
+                rotular(false);
                 bootstrap.Modal.getOrCreateInstance('#modalDependencia').show();
             }).fail(() => mostrarNotyf('error', 'No se pudo cargar la dependencia.'));
         });
@@ -106,7 +116,8 @@ $(function () {
             const dependencia = respuesta.dependencia || {};
             $('#detalleDependenciaNombre').text(dependencia.nombre || 'Sin nombre');
             $('#detalleDependenciaDescripcion').text(dependencia.descripcion || 'Sin descripción');
-            $('#detalleDependenciaEstado').text(dependencia.st_registro ? 'Activa' : 'Inactiva');
+            $('#detalleDependenciaEstado').text(dependencia.st_registro ? 'Activa' : 'Inactiva')
+                .removeClass('status-pill--success status-pill--danger').addClass(dependencia.st_registro ? 'status-pill--success' : 'status-pill--danger');
             $('#detalleDependenciaSalas').text(Number(dependencia.salas_count || 0));
             $('#detalleDependenciaBienes').text(Number(dependencia.bienes_count || 0));
             $('#detalleDependenciaVerSalas').attr('href', `${window.dependenciaUrls.salas}?id_dependencia=${encodeURIComponent(id)}`);

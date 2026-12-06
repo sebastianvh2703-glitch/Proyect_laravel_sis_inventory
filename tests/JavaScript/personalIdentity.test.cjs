@@ -125,8 +125,8 @@ test('la interfaz protege identidad y separa consulta de alta y sincronizacion',
     assert.match(js, /idPersonal: \$\('#idPersonal'\)\.val\(\)/);
     assert.match(js, /btnSincronizarIdentidad/);
     assert.match(js, /window\.confirm\('Se desbloquear/);
-    assert.match(blade, /legend[^>]*>Identidad</);
-    assert.match(blade, /legend[^>]*>Contacto</);
+    assert.match(blade, /legend[^>]*>(?:<i[^>]*><\/i>)?Identidad</);
+    assert.match(blade, /legend[^>]*>(?:<i[^>]*><\/i>)?Contacto</);
     assert.match(blade, /Datos consultados/);
     assert.match(blade, /id="btnSincronizarIdentidad"/);
     assert.match(blade, /type="button"[^>]*id="btnAplicarSugerenciaIdentidad"/);

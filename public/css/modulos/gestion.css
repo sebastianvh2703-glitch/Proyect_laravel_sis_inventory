@@ -90,3 +90,9 @@
 .tabla-filtros__resumen { margin-left: auto; color: var(--muted-foreground); font-size: .85rem; }
 .tabla-filtros__resumen strong { color: var(--foreground); }
 @media (max-width: 575.98px) { .catalogo-pestanas .catalog-tab { flex: 1 1 calc(50% - .5rem); justify-content: center; } .tabla-filtros__resumen { margin-left: 0; width: 100%; } }
+
+/* Secciones de formulario y rejilla de detalle (modales) */
+.seccion-formulario { padding: .85rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--muted) 55%, transparent); }
+.seccion-formulario > legend { float: none; width: auto; margin: 0 0 .6rem; padding: 0 .4rem; font-size: .85rem; font-weight: 700; color: var(--foreground); }
+.seccion-formulario > legend i { margin-right: .4rem; color: var(--primary); }
+.badge-suave-azul { background: color-mix(in oklab, var(--primary) 16%, transparent); color: var(--foreground); border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent); }

@@ -177,52 +177,76 @@ $(document).ready(function () {
         }
     }
 
+    const estaActivo = valor => valor === true || valor === 1 || valor === '1';
     const controladorCargaPersonal = crearControladorCargaDataTable(actualizarEstadoListaPersonal);
     const table = crearDataTable('#dtPersonal', {
         order: [[4, 'asc'], [0, 'desc']],
-        scrollX: true,
+        autoWidth: false,
+        initComplete: function () { document.querySelector('#personalDataTableShell .dt-search input')?.setAttribute('placeholder', 'Buscar por nombre, documento o correo'); },
         language: { emptyTable: '' },
         exportacion: {
             formatos: ['copyHtml5', 'excelHtml5', 'pdfHtml5'],
             columnas: [0, 1, 2, 3, 4]
         },
         columns: [
-            { data: 'idPersonal' },
-            { data: 'apellido', render: function (data, type, row) {
-                const nombreCompleto = `${row.apellido || ''} ${row.nombre || ''}`.trim();
-                return escaparHtml(nombreCompleto || 'Sin nombre');
+            { data: 'idPersonal', className: 'col-centro col-id', render: function (data, type) {
+                return type === 'display' ? '<span class="tabla-id">#' + escaparHtml(data) + '</span>' : data;
             } },
-            { data: 'documento', render: function (data) {
-                if (!data) return 'Sin documento';
+            { data: 'apellido', className: 'col-principal', render: function (data, type, row) {
+                const nombreCompleto = `${row.apellido || ''} ${row.nombre || ''}`.trim() || 'Sin nombre';
+                if (type !== 'display') return escaparHtml(nombreCompleto);
+                return '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="usuario-avatar" aria-hidden="true">' + escaparHtml(nombreCompleto.charAt(0)) + '</span><span class="tabla-texto">' + escaparHtml(nombreCompleto) + '</span></span>';
+            } },
+            { data: 'documento', className: 'col-documento', render: function (data) {
+                if (!data) return '<span class="texto-suave">Sin documento</span>';
                 return escaparHtml(`${data.nombre || data.codigo}: ${data.numero || ''}`);
             } },
-            { data: 'email', render: function (data) { return escaparHtml(data || 'Sin correo'); } },
-            { data: 'st_registro', render: function (data, type) {
-                const activo = data === true || data === 1 || data === '1';
+            { data: 'email', className: 'col-email', render: function (data) { return data ? escaparHtml(data) : '<span class="texto-suave">Sin correo</span>'; } },
+            { data: 'st_registro', className: 'col-centro col-estado', render: function (data, type) {
+                const activo = estaActivo(data);
                 if (type !== 'display' && type !== 'filter') return activo ? 0 : 1;
                 return activo ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idPersonal', orderable: false, render: function (id, type, row) {
-                const botonDetalle = '<button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="' + id + '" title="Ver detalles"><i class="bi bi-list-ul"></i></button>';
-                if (!puedeEditar) {
-                    return '<div class="d-flex justify-content-center gap-2">' + botonDetalle + '<span class="text-muted small">Solo lectura</span></div>';
-                }
+            { data: 'idPersonal', orderable: false, className: 'col-centro col-acciones', render: function (id, type, row) {
+                const activo = estaActivo(row.st_registro);
+                const botones = [TablaEstandar.boton({ id, clase: 'btnDetalle', icono: 'eye', texto: 'Ver detalle', variante: 'ver' })];
+                if (!puedeEditar) return TablaEstandar.grupo(botones);
 
-                const puedeEditarRegistro = row.puede_editar === true;
-                const puedeCambiarEstado = row.puede_desactivar === true;
-                const botonEditar = row.st_registro && puedeEditarRegistro
-                    ? '<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="' + id + '" title="Editar"><i class="bi bi-pencil"></i></button>'
-                    : '';
-                const botonEstado = !puedeCambiarEstado
-                    ? '<span class="text-muted small">Solo consulta</span>'
-                    : row.st_registro
-                    ? '<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="' + id + '" title="Desactivar"><i class="bi bi-trash"></i></button>'
-                    : '<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="' + id + '" title="Activar"><i class="bi bi-check-lg"></i></button>';
+                botones.push(TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: 'Editar', variante: 'editar',
+                    motivo: row.puede_editar !== true ? 'No tiene permiso para editar a esta persona' : (activo ? '' : 'Active el registro para editarlo') }));
+                botones.push(TablaEstandar.boton({ id, clase: 'btnEliminar', icono: activo ? 'x-circle' : 'check-circle', texto: activo ? 'Desactivar' : 'Activar',
+                    variante: activo ? 'desactivar' : 'activar', motivo: row.puede_desactivar !== true ? 'No tiene permiso para cambiar su estado' : '' }));
 
-                return '<div class="d-flex justify-content-center gap-2">' + botonDetalle + botonEditar + botonEstado + '</div>';
+                return TablaEstandar.grupo(botones);
             } }
         ]
     });
+    TablaEstandar.plegable(table, document.getElementById('personalDataTableShell'),
+        [[3, 900, 'Email'], [2, 760, 'Documento'], [0, 640, 'ID'], [4, 480, 'Estado']]);
+
+    const filtroDocumento = document.getElementById('filtroDocumentoPersonal');
+    const filtroEstado = document.getElementById('filtroEstadoPersonal');
+    const limpiarFiltros = document.getElementById('limpiarFiltrosPersonal');
+    const tipoDeDocumento = fila => fila.documento ? (fila.documento.nombre || fila.documento.codigo) : 'Sin documento';
+
+    function aplicarFiltros() {
+        table.column(2).search(crearFiltroExactoDataTable(filtroDocumento.value, tipoDeDocumento));
+        table.column(4).search(crearFiltroExactoDataTable(filtroEstado.value, fila => estaActivo(fila.st_registro) ? 'activo' : 'inactivo'));
+        table.draw();
+        limpiarFiltros.hidden = !filtroDocumento.value && !filtroEstado.value;
+    }
+
+    function llenarFiltroDocumento(personal) {
+        const elegido = filtroDocumento.value;
+        const tipos = [...new Set(personal.map(tipoDeDocumento))].sort();
+        filtroDocumento.replaceChildren(new Option('Todos los documentos', ''), ...tipos.map(nombre => new Option(nombre, nombre)));
+        filtroDocumento.value = tipos.includes(elegido) ? elegido : '';
+        aplicarFiltros();
+    }
+
+    filtroDocumento.addEventListener('change', aplicarFiltros);
+    filtroEstado.addEventListener('change', aplicarFiltros);
+    limpiarFiltros.addEventListener('click', () => { filtroDocumento.value = ''; filtroEstado.value = ''; table.search(''); aplicarFiltros(); });
 
     function listarPersonales() {
         const tieneFilasAnteriores = table.rows().count() > 0;
@@ -238,6 +262,7 @@ $(document).ready(function () {
                 const filas = response.listar;
                 if (!controladorCargaPersonal.completar(idSolicitud, filas.length > 0)) return;
                 table.clear().rows.add(filas).draw(false);
+                llenarFiltroDocumento(filas);
                 window.requestAnimationFrame(function () {
                     table.columns.adjust().draw(false);
                 });
@@ -250,6 +275,14 @@ $(document).ready(function () {
 
     $reintentarListaPersonal.on('click', listarPersonales);
 
+    // Mismo patrón que Usuarios: el título dice si se crea o se edita.
+    function rotularPersonal(esNuevo) {
+        $('#agregarPersonalLabel').text(esNuevo ? 'Nuevo personal' : 'Editar personal');
+        $('#subtituloPersonal').text(esNuevo ? 'Identidad y contacto de la persona.' : 'Cambie lo necesario y guarde.');
+        $('#iconoModalPersonal').attr('class', 'bi ' + (esNuevo ? 'bi-person-plus' : 'bi-pencil-square'));
+        $('#textoGuardarPersonal').text(esNuevo ? 'Guardar' : 'Guardar cambios');
+    }
+
     function limpiarFormulario() {
         flujoConsultaIdentidad?.cerrar();
         $('#idPersonal').val('');
@@ -260,7 +293,7 @@ $(document).ready(function () {
         $('#telefonoPersonal').val('');
         $('#emailPersonal').val('');
         $('#direccionPersonal').val('');
-        $('#btnGuardarPersonal').text('Guardar');
+        rotularPersonal(true);
         sugerenciaPendiente = null;
         $sugerenciaIdentidad.prop('hidden', true);
         $estadoConsultaIdentidad.text('');
@@ -428,7 +461,8 @@ $(document).ready(function () {
             $('#detallePersonalEmail').text(personal.email || 'Sin correo');
             $('#detallePersonalTelefono').text(personal.telefono || 'Sin teléfono');
             $('#detallePersonalDireccion').text(personal.direccion || 'Sin dirección');
-            $('#detallePersonalEstado').text(personal.st_registro ? 'Activo' : 'Inactivo');
+            $('#detallePersonalEstado').text(personal.st_registro ? 'Activo' : 'Inactivo')
+                .removeClass('status-pill--success status-pill--danger').addClass(personal.st_registro ? 'status-pill--success' : 'status-pill--danger');
             new bootstrap.Modal(document.getElementById('detallePersonal')).show();
         }).fail(function () {
             mostrarNotyf('error', 'No se pudieron cargar los detalles del personal.');
@@ -452,7 +486,7 @@ $(document).ready(function () {
             $('#telefonoPersonal').val(personal.telefono || '');
             $('#emailPersonal').val(personal.email || '');
             $('#direccionPersonal').val(personal.direccion || '');
-            $('#btnGuardarPersonal').text('Actualizar');
+            rotularPersonal(false);
             establecerIdentidadBloqueada(true);
             actualizarBotonesConsultaIdentidad();
             modalPersonal.show();
@@ -484,6 +518,7 @@ $(document).ready(function () {
         });
     });
 
+    $('#agregarPersonal').on('show.bs.modal', function () { rotularPersonal(!$('#idPersonal').val()); });
     $('#agregarPersonal').on('hidden.bs.modal', limpiarFormulario);
     listarPersonales();
     actualizarBotonesConsultaIdentidad();

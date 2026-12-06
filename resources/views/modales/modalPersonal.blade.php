@@ -1,10 +1,13 @@
 <div class="modal fade" id="agregarPersonal" tabindex="-1" aria-labelledby="agregarPersonalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
         <div class="modal-content modal-panel">
-            <div class="modal-header border-0 pb-2">
-                <div>
-                    <p class="modal-kicker">Catálogo</p>
-                    <h5 class="modal-title" id="agregarPersonalLabel">Personal</h5>
+            <div class="modal-header">
+                <div class="modulo-titulo">
+                    <span class="modulo-icono"><i id="iconoModalPersonal" class="bi bi-person-plus" aria-hidden="true"></i></span>
+                    <div>
+                        <h2 id="agregarPersonalLabel">Personal</h2>
+                        <p id="subtituloPersonal">Identidad y contacto de la persona.</p>
+                    </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -14,21 +17,21 @@
 
                 <div class="modal-body">
                     <div class="row g-3">
-                        <fieldset class="col-12 border rounded p-3">
-                            <legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">Identidad</legend>
+                        <fieldset class="col-12 seccion-formulario">
+                            <legend><i class="bi bi-person-vcard" aria-hidden="true"></i>Identidad</legend>
                             <div class="row g-3">
                                 <div class="col-md-4">
                                     <label for="tipoDocumentoPersonal" class="form-label">Tipo de documento</label>
-                                    <select id="tipoDocumentoPersonal" name="idTipoDocumento" class="form-select">
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-card-heading" aria-hidden="true"></i></span><select id="tipoDocumentoPersonal" name="idTipoDocumento" class="form-select">
                                         <option value="">Sin documento</option>
                                         @foreach ($tiposDocumento as $tipoDocumento)
                                             <option value="{{ $tipoDocumento->idTipoDocumento }}" data-codigo="{{ $tipoDocumento->codigo }}">{{ $tipoDocumento->nombre }}</option>
                                         @endforeach
-                                    </select>
+                                    </select></div>
                                 </div>
                                 <div class="col-md-4">
                                     <label for="numeroDocumentoPersonal" class="form-label">Número de documento</label>
-                                    <input type="text" id="numeroDocumentoPersonal" name="numeroDocumento" class="form-control" maxlength="30" autocomplete="off">
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-hash" aria-hidden="true"></i></span><input type="text" id="numeroDocumentoPersonal" name="numeroDocumento" class="form-control" maxlength="30" autocomplete="off"></div><div class="form-text">DNI: 8 dígitos.</div>
                                 </div>
                                 <div class="col-md-4 d-flex align-items-end gap-2 flex-wrap">
                                     @if ($consultaIdentidadDisponible)
@@ -46,18 +49,18 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label for="apellidoPersonal" class="form-label">Apellidos</label>
-                                    <input type="text" id="apellidoPersonal" name="apellido" class="form-control" maxlength="60" required>
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span><input type="text" id="apellidoPersonal" name="apellido" class="form-control" maxlength="60" required></div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="nombrePersonal" class="form-label">Nombres</label>
-                                    <input type="text" id="nombrePersonal" name="nombre" class="form-control" maxlength="60" required>
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span><input type="text" id="nombrePersonal" name="nombre" class="form-control" maxlength="60" required></div>
                                 </div>
                                 <div class="col-12 d-flex align-items-center gap-2 flex-wrap">
-                                    <span id="badgeDatosConsultados" class="badge text-bg-info" hidden>Datos consultados</span>
+                                    <span id="badgeDatosConsultados" class="badge rounded-pill badge-suave-azul" hidden>Datos consultados</span>
                                     @if ($puedeCrearPersonal || $puedeEditarIdentidad)
                                         <button type="button" class="btn btn-sm btn-outline-secondary" id="btnEditarIdentidad" hidden>Editar identidad</button>
                                     @endif
-                                    <span id="estadoProteccionIdentidad" class="small text-muted" role="status" aria-live="polite"></span>
+                                    <span id="estadoProteccionIdentidad" class="small texto-suave" role="status" aria-live="polite"></span>
                                 </div>
                                 @if ($consultaIdentidadDisponible)
                                     <div class="col-12" id="consultaIdentidadPanel">
@@ -70,11 +73,11 @@
                                                 @endforeach
                                             </select>
                                         @endif
-                                        <p class="small text-muted mb-1" id="estadoConsultaIdentidad" role="status" aria-live="polite"></p>
-                                        <div class="alert alert-warning py-2" id="avisoSimulacionIdentidad" role="note" hidden>
+                                        <p class="small texto-suave mb-1" id="estadoConsultaIdentidad" role="status" aria-live="polite"></p>
+                                        <div class="ayuda-breve ayuda-breve--alerta" id="avisoSimulacionIdentidad" role="note" hidden>
                                             Simulación local: las sugerencias son ficticias y no verifican identidades.
                                         </div>
-                                        <div class="border rounded p-2" id="sugerenciaIdentidad" hidden>
+                                        <div class="ayuda-breve" id="sugerenciaIdentidad" hidden>
                                             <p class="mb-2"><span id="etiquetaSugerenciaIdentidad"></span><strong id="textoSugerenciaIdentidad"></strong></p>
                                             <button type="button" class="btn btn-sm btn-primary" id="btnAplicarSugerenciaIdentidad">Aplicar nombres</button>
                                             <button type="button" class="btn btn-sm btn-outline-secondary" id="btnDescartarSugerenciaIdentidad">Descartar</button>
@@ -84,29 +87,29 @@
                             </div>
                         </fieldset>
 
-                        <fieldset class="col-12 border rounded p-3">
-                            <legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">Contacto</legend>
+                        <fieldset class="col-12 seccion-formulario">
+                            <legend><i class="bi bi-telephone" aria-hidden="true"></i>Contacto</legend>
                             <div class="row g-3">
                                 <div class="col-md-4">
                                     <label for="emailPersonal" class="form-label">Correo electrónico</label>
-                                    <input type="email" id="emailPersonal" name="email" class="form-control" maxlength="100">
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-envelope" aria-hidden="true"></i></span><input type="email" id="emailPersonal" name="email" class="form-control" maxlength="100"></div><div class="form-text">Se usa para enviar credenciales de acceso.</div>
                                 </div>
                                 <div class="col-md-4">
                                     <label for="telefonoPersonal" class="form-label">Teléfono</label>
-                                    <input type="text" id="telefonoPersonal" name="telefono" class="form-control" maxlength="20">
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-telephone" aria-hidden="true"></i></span><input type="text" id="telefonoPersonal" name="telefono" class="form-control" maxlength="20"></div>
                                 </div>
                                 <div class="col-md-4">
                                     <label for="direccionPersonal" class="form-label">Dirección</label>
-                                    <input type="text" id="direccionPersonal" name="direccion" class="form-control" maxlength="100">
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-geo-alt" aria-hidden="true"></i></span><input type="text" id="direccionPersonal" name="direccion" class="form-control" maxlength="100"></div>
                                 </div>
                             </div>
                         </fieldset>
                     </div>
                 </div>
 
-                <div class="modal-footer border-0 pt-2">
+                <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" id="btnGuardarPersonal">Guardar</button>
+                    <button type="submit" class="btn btn-primary" id="btnGuardarPersonal"><i class="bi bi-save me-1" aria-hidden="true"></i><span id="textoGuardarPersonal">Guardar</span></button>
                 </div>
             </form>
         </div>

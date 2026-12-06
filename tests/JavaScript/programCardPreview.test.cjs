@@ -38,7 +38,7 @@ test('las cuatro tarjetas usan el mismo pie horizontal con badges reales a la iz
     assert.doesNotMatch(view, /urlBienesPrograma/);
     assert.doesNotMatch(detalleDependencia, /Ver bienes de esta dependencia|detalleDependenciaVerBienes/);
     for (const modulo of [source, dependencia, sala, grupo]) {
-        assert.match(modulo, /btn btn-outline-info btn(?:VerPrograma|VerSala|Ver|\-ver-dependencia)/);
+        assert.match(modulo, /btn btn-outline-info btn(?:VerPrograma|VerSala|Ver)|btn-ver-dependencia/);
         assert.doesNotMatch(modulo, /class="btn btn-primary btn(?:VerPrograma|VerSala|Ver|\-ver-dependencia)/);
     }
     assert.match(css, /\.organizacion-card__footer\s*\{[^}]*justify-content:\s*space-between;[^}]*border-top:\s*1px solid var\(--border\);/s);

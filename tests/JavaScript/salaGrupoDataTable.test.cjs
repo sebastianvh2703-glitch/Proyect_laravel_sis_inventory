@@ -25,7 +25,7 @@ for (const [nombre, javascript, vista, lista, mensaje] of [
         assert.match(javascript, /renderizar:/);
         assert.match(javascript, /\.recargar\(\)/);
         assert.ok(javascript.includes(mensaje));
-        assert.match(javascript, /fa-solid fa-eye/);
+        assert.match(javascript, /fa-solid fa-eye|variante: 'ver'/);
         assert.doesNotMatch(vista, /<table[^>]+id="dt(Sala|Grupo|Dependencia)"/);
         assert.doesNotMatch(javascript, /crearDataTable\('#dt(Sala|Grupo|Dependencia)'/);
     });

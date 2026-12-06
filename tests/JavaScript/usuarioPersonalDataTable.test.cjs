@@ -17,8 +17,8 @@ for (const [nombre, javascript, vista, selector, shell, retry, columnas] of [
         assert.equal((javascript.match(/\{ data:/g) || []).length, columnas);
         assert.match(javascript, /order: \[\[4, 'asc'\], \[0, 'desc'\]\]/);
         // Usuarios pliega columnas (sin scroll horizontal); Personal conserva el scroll.
-        if (nombre === 'Usuarios') assert.match(javascript, /TablaEstandar\.plegable\(/);
-        else assert.match(javascript, /scrollX: true/);
+        assert.match(javascript, /TablaEstandar\.plegable\(/);
+        //else assert.match(javascript, /TablaEstandar\.plegable\(/);
         assert.match(javascript, /language: \{ emptyTable: '' \}/);
         assert.match(javascript, /\.on\('click', '\.btnEditar'/);
         assert.match(javascript, /\.on\('click', '\.btnEliminar'/);

@@ -5,19 +5,47 @@
 @section('seccion', 'Administración')
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
     <link rel="stylesheet" href="{{ asset('vendor/datatables/buttons.bootstrap5.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/tabla-estandar.css') }}">
 @endpush
 
 @section('content')
-    <div class="surface-card p-3 p-md-4">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h4 class="mb-0">Catálogo de personal</h4>
-            @if($puedeCrearPersonal)
-                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarPersonal">
-                    <i class="bi bi-plus-lg"></i> Nuevo personal
-                </button>
-            @endif
+    <div class="surface-card p-3 p-md-4 tabla-estandar">
+        <div class="modulo-cabecera">
+            <div class="modulo-titulo">
+                <span class="modulo-icono"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
+                <div>
+                    <h4>Personal</h4>
+                    <p>Personas de la institución: base para cuentas de usuario y responsables de bienes.</p>
+                </div>
+            </div>
+            <div class="modulo-acciones">
+                @if($puedeCrearPersonal)
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarPersonal">
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo personal
+                    </button>
+                @endif
+            </div>
+        </div>
+
+        <div class="ayuda-breve mb-3">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span>Acciones por fila: <i class="bi bi-eye mx-1" aria-hidden="true"></i>ver detalle, <i class="bi bi-pencil mx-1" aria-hidden="true"></i>editar, <i class="bi bi-x-circle mx-1" aria-hidden="true"></i>desactivar o activar. Desactivar a una persona también desactiva su usuario. Un botón atenuado explica el motivo al pasar el cursor.</span>
+        </div>
+
+        <div class="tabla-filtros" role="group" aria-label="Filtros de personal">
+            <span class="tabla-filtros__titulo"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</span>
+            <select id="filtroDocumentoPersonal" class="form-select" aria-label="Filtrar por documento">
+                <option value="">Todos los documentos</option>
+            </select>
+            <select id="filtroEstadoPersonal" class="form-select" aria-label="Filtrar por estado">
+                <option value="">Todos los estados</option>
+                <option value="activo">Activos</option>
+                <option value="inactivo">Inactivos</option>
+            </select>
+            <button type="button" id="limpiarFiltrosPersonal" class="btn btn-sm btn-link" hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar</button>
         </div>
 
         <div id="personalDataTableShell" class="catalogo-datatable-shell" aria-busy="false">
@@ -26,10 +54,10 @@
                 <span id="mensajeTablaPersonal"></span>
                 <button id="reintentarTablaPersonal" type="button" class="btn btn-sm btn-outline-primary" hidden>Reintentar</button>
             </div>
-            <table id="dtPersonal" class="table table-striped table-hover align-middle" style="width: 100%">
+            <table id="dtPersonal" class="table table-hover align-middle tabla-estandar__tabla" style="width: 100%">
                 <thead>
                     <tr>
-                        <th>ID</th>
+                        <th class="text-center">ID</th>
                         <th>Apellidos y nombres</th>
                         <th>Documento</th>
                         <th>Email</th>
@@ -46,21 +74,30 @@
 @section('modales')
     @include('modales.modalPersonal')
     <div class="modal fade" id="detallePersonal" tabindex="-1" aria-labelledby="detallePersonalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
             <div class="modal-content modal-panel">
-                <div class="modal-header border-0">
-                    <h5 class="modal-title" id="detallePersonalLabel">Detalle del personal</h5>
+                <div class="modal-header">
+                    <div class="modulo-titulo">
+                        <span class="modulo-icono"><i class="bi bi-eye" aria-hidden="true"></i></span>
+                        <div>
+                            <h2 id="detallePersonalLabel">Detalle del personal</h2>
+                            <p>Solo consulta. Para cambiar datos use Editar.</p>
+                        </div>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-4">Apellidos y nombres</dt><dd class="col-sm-8" id="detallePersonalNombre">—</dd>
-                        <dt class="col-sm-4">Documento</dt><dd class="col-sm-8" id="detallePersonalDocumento">—</dd>
-                        <dt class="col-sm-4">Correo</dt><dd class="col-sm-8" id="detallePersonalEmail">—</dd>
-                        <dt class="col-sm-4">Teléfono</dt><dd class="col-sm-8" id="detallePersonalTelefono">—</dd>
-                        <dt class="col-sm-4">Dirección</dt><dd class="col-sm-8" id="detallePersonalDireccion">—</dd>
-                        <dt class="col-sm-4">Estado</dt><dd class="col-sm-8" id="detallePersonalEstado">—</dd>
-                    </dl>
+                    <div class="organizacion-detail-grid">
+                        <article class="organizacion-detail-item"><span><i class="bi bi-person" aria-hidden="true"></i>Apellidos y nombres</span><strong id="detallePersonalNombre">—</strong></article>
+                        <article class="organizacion-detail-item"><span><i class="bi bi-card-heading" aria-hidden="true"></i>Documento</span><strong id="detallePersonalDocumento">—</strong></article>
+                        <article class="organizacion-detail-item"><span><i class="bi bi-envelope" aria-hidden="true"></i>Correo</span><strong id="detallePersonalEmail">—</strong></article>
+                        <article class="organizacion-detail-item"><span><i class="bi bi-telephone" aria-hidden="true"></i>Teléfono</span><strong id="detallePersonalTelefono">—</strong></article>
+                        <article class="organizacion-detail-item"><span><i class="bi bi-geo-alt" aria-hidden="true"></i>Dirección</span><strong id="detallePersonalDireccion">—</strong></article>
+                        <article class="organizacion-detail-item"><span><i class="bi bi-check-circle" aria-hidden="true"></i>Estado</span><div><span id="detallePersonalEstado" class="status-pill">—</span></div></article>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
@@ -87,5 +124,6 @@
     </script>
     <script src="{{ asset('js/modulos/consultaIdentidadPersonal.js') }}"></script>
     <script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
+    <script src="{{ asset('js/tabla-estandar.js') }}"></script>
     <script src="{{ asset('js/modulos/personal.js') }}"></script>
 @endpush
