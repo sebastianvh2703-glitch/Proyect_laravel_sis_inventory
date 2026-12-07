@@ -243,6 +243,20 @@ class BienSecurityIntegrityTest extends TestCase
         $this->assertDatabaseCount('movimientos_bien', 1);
     }
 
+    public function test_editar_no_cambia_la_sala_y_orienta_hacia_trasladar(): void
+    {
+        $bien = $this->crearBien(['cbi' => 'BIEN-SIN-CAMBIO-SALA']);
+        $this->autenticar('Administrador');
+
+        $this->postJson('/bien/editar', $this->datosBien([
+            'id' => $bien->idBien,
+            'idSala' => $this->otraSala->idSala,
+            'cbi' => 'BIEN-SIN-CAMBIO-SALA',
+        ]))->assertStatus(409)->assertJsonFragment(['message' => 'La sala de un bien no se cambia al editar. Si el bien se movió, recargue el registro; para cambiarlo de sala use Trasladar en Movimientos.']);
+
+        $this->assertSame((int) $this->sala->idSala, (int) $bien->fresh()->idSala);
+    }
+
     public function test_migraciones_conservan_asociaciones_legacy_de_bienes_y_snapshots(): void
     {
         $bien = $this->crearBien(['cbi' => 'LEGACY-GRUPO-MIGRACION']);

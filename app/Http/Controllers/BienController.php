@@ -328,7 +328,7 @@ class BienController extends Controller
             $usuario = $this->usuarioAutorizado();
             $this->asegurarAccesoSala($bien->idSala === null ? null : (int) $bien->idSala, false, true);
             if (($bien->idSala === null ? null : (int) $bien->idSala) !== $idSalaPreliminar || $idSala !== $idSalaPreliminar) {
-                abort(409, 'El bien cambió de ubicación durante la edición. Recargue el registro antes de guardar.');
+                abort(409, 'La sala de un bien no se cambia al editar. Si el bien se movió, recargue el registro; para cambiarlo de sala use Trasladar en Movimientos.');
             }
 
             $idSalaActual = $bien->idSala === null ? null : (int) $bien->idSala;

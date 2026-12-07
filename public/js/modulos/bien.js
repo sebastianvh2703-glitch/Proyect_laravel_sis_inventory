@@ -667,8 +667,19 @@ $(document).ready(function () {
         // Si falla la carga del catálogo, se conserva la tabla y su filtro por ruta.
     });
 
+    /** La sala solo se elige al crear. Después, mover un bien es un traslado (con historial). */
+    function ubicarSalaSegunModo(idBien) {
+        const esEdicion = Boolean(idBien);
+        $('#idSalaBien').prop('disabled', esEdicion).attr('title', esEdicion ? 'Para cambiar la sala use Trasladar' : null);
+        $('#bienSalaTraslado').prop('hidden', !esEdicion);
+        if (esEdicion) {
+            $('#enlaceTrasladarBien').attr('href', `${window.urlMovimientosBien}?bien=${encodeURIComponent(idBien)}&operacion=traslado`);
+        }
+    }
+
     function limpiarFormulario() {
         $('#idBien').val('');
+        ubicarSalaSegunModo(null);
         $('#bienAmbitoRegistroInfo').prop('hidden', false);
         $('#idSalaBien').val('');
         $('#idGruposBien').val([]);
@@ -924,7 +935,9 @@ $(document).ready(function () {
                     llenarSelectGrupos(bien.idSala, bien.grupos || [], formulario),
                     llenarSelectModelos(bien.idMarca, bien.modelo, bien.idModelo, bien.idMarca, formulario)
                 ).then(function () {
-                    if (formulario === solicitudFormularioActual) modalBien.show();
+                    if (formulario !== solicitudFormularioActual) return;
+                    ubicarSalaSegunModo(bien.idBien);
+                    modalBien.show();
                 });
             });
         });

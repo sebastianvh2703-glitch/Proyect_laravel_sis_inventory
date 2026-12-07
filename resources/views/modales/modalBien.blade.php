@@ -23,6 +23,12 @@
                                 <option value="">Seleccione una sala</option>
                             </select></div>
                         </div>
+                        <div class="col-12" id="bienSalaTraslado" hidden>
+                            <div class="ayuda-breve ayuda-breve--accion" role="note">
+                                <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                                <span><strong>La sala no se cambia desde aquí.</strong> Para mover este bien use <a id="enlaceTrasladarBien" href="#" class="fw-semibold">Trasladar</a>: así queda el historial, el responsable y los grupos de la sala de destino.</span>
+                            </div>
+                        </div>
                         <div class="col-12">
                             <div id="bienAmbitoRegistroInfo" class="bien-ambito-info" data-es-administrador="@json(\App\Helpers\Permisos::esAdmin())" role="note" aria-live="polite">
                                 <i class="bi bi-info-circle" aria-hidden="true"></i>

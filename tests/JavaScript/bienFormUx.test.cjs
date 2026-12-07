@@ -78,3 +78,13 @@ test('los campos editables de los modales Nuevo/Editar tienen orientación cuand
 
     assert.deepEqual(sinPlaceholder, []);
 });
+
+test('al editar un bien la sala queda bloqueada y se orienta hacia Trasladar', () => {
+    const modal = fs.readFileSync('resources/views/modales/modalBien.blade.php', 'utf8');
+    assert.match(modal, /id="bienSalaTraslado"[^>]*hidden/);
+    assert.match(modal, /id="enlaceTrasladarBien"/);
+    assert.match(bienJs, /function ubicarSalaSegunModo\(idBien\)/);
+    assert.match(bienJs, /\$\('#idSalaBien'\)\.prop\('disabled', esEdicion\)/);
+    assert.match(bienJs, /operacion=traslado/);
+    assert.match(bienJs, /ubicarSalaSegunModo\(bien\.idBien\);\s*modalBien\.show\(\)/);
+});
