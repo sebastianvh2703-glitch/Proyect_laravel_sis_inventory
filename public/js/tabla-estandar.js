@@ -41,6 +41,7 @@ window.TablaEstandar = (() => {
         const adaptarAlDibujar = opciones.adaptarAlDibujar === true;
         const usarLayoutAuto = opciones.usarLayoutAuto === true;
         const limitarPorAnchoReal = opciones.limitarPorAnchoReal === true;
+        const ajustarAnchoAlContenido = opciones.ajustarAnchoAlContenido === true;
         const detalle = fila => '<dl class="fila-datos">' + plegables
             .filter(([indice]) => !table.column(indice).visible())
             .sort((a, b) => a[0] - b[0])
@@ -75,7 +76,10 @@ window.TablaEstandar = (() => {
             const nodoTabla = table.table?.().node?.();
             if (nodoTabla && anchosMinimos && usarLayoutAuto) {
                 nodoTabla.style.setProperty('table-layout', 'auto', 'important');
-                nodoTabla.style.width = '100%';
+                nodoTabla.classList?.toggle('tabla-estandar__tabla--contenido', ajustarAnchoAlContenido);
+                nodoTabla.style.width = ajustarAnchoAlContenido ? 'auto' : '100%';
+                const marcoTabla = nodoTabla.closest?.('.dt-layout-table')?.firstElementChild;
+                marcoTabla?.classList?.toggle('tabla-estandar__marco--contenido', ajustarAnchoAlContenido);
             }
 
             if (anchosMinimos) {

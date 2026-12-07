@@ -6,6 +6,8 @@ const bienJs = fs.readFileSync('public/js/modulos/bien.js', 'utf8');
 const modalBien = fs.readFileSync('resources/views/modales/modalBien.blade.php', 'utf8');
 const catalogosJs = fs.readFileSync('public/js/modulos/catalogos.js', 'utf8');
 const modalCatalogoDetalle = fs.readFileSync('resources/views/modales/modalCatalogoDetalle.blade.php', 'utf8');
+const estilosBienes = fs.readFileSync('public/css/estilo.css', 'utf8');
+const estilosTablas = fs.readFileSync('public/css/tabla-estandar.css', 'utf8');
 
 test('el cambio de sala solicita los grupos con el token vigente del formulario', () => {
     assert.match(bienJs, /function llenarSelectGrupos\(idSala, gruposActuales, formulario = solicitudFormularioActual\)/);
@@ -37,6 +39,16 @@ test('el ámbito informativo de Bienes usa las salas devueltas por el endpoint y
     assert.match(bienJs, /renderizarAmbitoRegistro\(response\.listar \|\| \[\]\)/);
     assert.match(bienJs, /Salas autorizadas:/);
     assert.match(bienJs, /const esEdicion = Boolean\(\$\('#idBien'\)\.val\(\)\);[\s\S]{0,150}\$\('#bienAmbitoRegistroInfo'\)\.prop\('hidden', esEdicion\)/);
+});
+
+test('la tabla de Bienes mantiene el ID prioritario y limita el ancho de Código patrimonial', () => {
+    assert.match(bienJs, /data: 'idBien', width: '4rem', className: 'col-centro col-id bien-col-id'/);
+    assert.match(bienJs, /data: 'codigoPatrimonial', width: '7\.5rem', className: 'bien-col-codigo columna-codigo-patrimonial'/);
+    assert.match(bienJs, /\[2, 90, 'Grupos'\][\s\S]*?\[0, 64, 'ID'\]/);
+    assert.match(bienJs, /anchosMinimos: \{ 0: 64, 1: 96, 2: 90, 3: 82, 4: 90, 5: 72, 6: 120/);
+    assert.match(estilosBienes, /#dtBien \.bien-col-codigo \{ width: 7\.5rem !important; max-width: 7\.5rem; \}/);
+    assert.match(estilosBienes, /th\.bien-col-codigo \.dt-column-title \{ max-width: 7\.5rem; \}/);
+    assert.match(estilosTablas, /th\.columna-codigo-patrimonial \.dt-column-title[\s\S]*max-width: 7rem/);
 });
 
 test('los detalles de Catálogos usan el badge semántico compartido', () => {

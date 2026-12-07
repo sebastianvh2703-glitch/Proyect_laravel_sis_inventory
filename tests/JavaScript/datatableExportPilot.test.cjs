@@ -89,7 +89,7 @@ test('la tabla usa el ancho disponible y recalcula columnas tras insertar filas'
     assert.match(javascriptBienes, /table\.clear\(\)\.rows\.add\(filas\)\.draw\(false\);[\s\S]*?window\.requestAnimationFrame\(function \(\) \{\s*table\.columns\.adjust\(\)\.draw\(false\);/);
     assert.doesNotMatch(css, /\.bien-datatable-shell[^}]*width:\s*\d+px/s);
     assert.match(javascriptBienes, /width: '6rem', className: 'col-centro col-acciones bien-col-acciones'/);
-    assert.match(javascriptBienes, /anchosMinimos: \{ 0: 70, 1: 110, 2: 100, 3: 90, 4: 100, 5: 80, 6: 150, 7: 80, 8: 128, 9: 130, 10: 90, 11: 96 \}/);
+    assert.match(javascriptBienes, /anchosMinimos: \{ 0: 64, 1: 96, 2: 90, 3: 82, 4: 90, 5: 72, 6: 120, 7: 70, 8: 128, 9: 120, 10: 80, 11: 96 \}/);
     assert.match(css, /\.bien-datatable-shell #dtBien\s*\{[^}]*table-layout:\s*fixed/s);
     assert.match(css, /\.bien-datatable-shell #dtBien \.bien-col-acciones \{ width: 6rem !important; \}/);
     assert.match(css, /\.bien-datatable-shell #dtBien \.acciones-fila\s*\{[^}]*flex-wrap:\s*wrap/s);
@@ -98,8 +98,8 @@ test('la tabla usa el ancho disponible y recalcula columnas tras insertar filas'
 test('el detalle desplegable conserva los campos secundarios y permite envolver la descripción', () => {
     const css = fs.readFileSync('public/css/tabla-estandar.css', 'utf8');
     assert.match(css, /\.tabla-estandar__tabla td\.col-principal \.tabla-texto\s*\{[^}]*overflow-wrap:\s*break-word/s);
-    assert.match(javascriptBienes, /\[0, 70, 'ID'\][\s\S]*\[10, 90, 'Estado'\]/);
-    assert.match(javascriptBienes, /anchosMinimos: \{ 0: 70,[\s\S]*8: 128, 9: 130, 10: 90, 11: 96 \}/);
+    assert.match(javascriptBienes, /\[2, 90, 'Grupos'\][\s\S]*\[6, 120, 'Código patrimonial'\][\s\S]*\[10, 80, 'Estado'\][\s\S]*\[0, 64, 'ID'\]/);
+    assert.match(javascriptBienes, /anchosMinimos: \{ 0: 64,[\s\S]*8: 128, 9: 120, 10: 80, 11: 96 \}/);
     assert.match(javascriptBienes, /TablaEstandar\.flecha\(\)/);
     assert.match(css, /\.fila-datos\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/s);
 });

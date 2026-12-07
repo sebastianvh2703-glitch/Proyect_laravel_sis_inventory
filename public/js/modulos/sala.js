@@ -37,20 +37,20 @@ $(document).ready(function () {
         order: [[2, 'asc']],
         columns: [
             { data: null, orderable: false, searchable: false, className: 'control-columna', render: (_valor, tipo) => tipo === 'display' ? TablaEstandar.flecha() : '' },
-            { data: 'idBien', className: 'sala-detail-id-cell', render: function (valor, tipo) { const id = String(valor ?? ''); return tipo === 'display' ? `<span class="tabla-id">#${escaparHtml(id)}</span>` : id; } },
+            { data: 'idBien', className: 'sala-detail-id-cell text-center', render: function (valor, tipo) { const id = String(valor ?? ''); return tipo === 'display' ? `<span class="tabla-id">#${escaparHtml(id)}</span>` : id; } },
             { data: 'descripcion', className: 'sala-detail-description-cell', render: valor => escaparHtml(valor || 'Sin descripción') },
-            { data: 'cbi', render: valor => escaparHtml(valor || 'S/N') },
-            { data: 'codigoPatrimonial', render: valor => escaparHtml(valor || 'S/N') },
-            { data: null, render: (_valor, _tipo, bien) => escaparHtml([bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || 'Sin marca o modelo') },
-            { data: 'estado.nombre', defaultContent: 'Sin estado', render: function (valor, tipo) {
+            { data: 'cbi', className: 'sala-detail-cbi-cell', render: valor => escaparHtml(valor || 'S/N') },
+            { data: 'codigoPatrimonial', className: 'columna-codigo-patrimonial', render: valor => escaparHtml(valor || 'S/N') },
+            { data: null, className: 'sala-detail-catalog-cell', render: (_valor, _tipo, bien) => escaparHtml([bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || 'Sin marca o modelo') },
+            { data: 'estado.nombre', className: 'text-center', defaultContent: 'Sin estado', render: function (valor, tipo) {
                 const texto = valor || 'Sin estado';
                 return tipo === 'display' ? TablaEstandar.badgeEstado(texto) : texto;
             } }
         ]
     });
     TablaEstandar.plegable(detalleSalas, document.querySelector('#dtSalaDetalleBienes_wrapper'), [
-        [5, 150, 'Marca / modelo'], [4, 128, 'Código patrimonial'], [3, 88, 'CBI'], [6, 100, 'Estado']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 60, 2: 136, 3: 88, 4: 128, 5: 150, 6: 100 } });
+        [5, 132, 'Marca / modelo'], [4, 108, 'Código patrimonial'], [3, 76, 'CBI'], [6, 92, 'Estado']
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 132, 6: 92 } });
     const detalleGruposSala = crearDataTable('#dtSalaDetalleGrupos', {
         pageLength: 5,
         lengthMenu: [[5, 10, 25], [5, 10, 25]],
@@ -71,8 +71,8 @@ $(document).ready(function () {
         ]
     });
     TablaEstandar.plegable(detalleGruposSala, document.querySelector('#dtSalaDetalleGrupos_wrapper'), [
-        [2, 96, 'Bienes activos'], [3, 100, 'Estado']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 190, 2: 96, 3: 100 } });
+        [2, 84, 'Bienes activos'], [3, 92, 'Estado']
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 176, 2: 84, 3: 92 } });
 
     const parametrosSala = new URLSearchParams(window.location.search);
     let salaQueryPrograma = parametrosSala.get('id_programa_estudio') || '';

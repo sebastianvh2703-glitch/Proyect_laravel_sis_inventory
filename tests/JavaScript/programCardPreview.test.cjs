@@ -77,5 +77,8 @@ test('el detalle de Sala conserva tabs, indicador activo y acciones separadas de
     assert.ok(sala.includes("$('#detalleSalaVerGrupos').on('click'"));
     assert.match(css, /\.sala-detail-views \.nav-link\.active\s*\{[^}]*background:\s*var\(--primary\)/s);
     assert.match(css, /\.sala-detail-views \.nav-link\s*\{[^}]*border-radius:\s*999px[^}]*background:\s*var\(--card\)/s);
+    assert.match(css, /\.sala-detail-views > \.nav-item\s*\{[^}]*box-shadow:\s*none;[^}]*transform:\s*none/s);
+    assert.match(css, /\.sala-detail-views > \.nav-item:hover,[\s\S]*?background:\s*transparent;[\s\S]*?box-shadow:\s*none;[\s\S]*?transform:\s*none/s);
+    assert.match(css, /\.sala-detail-views \.nav-link:not\(\.active\):hover\s*\{[^}]*box-shadow:\s*none;[^}]*transform:\s*none/s);
     assert.match(css, /\.sala-detail-table-action\s*\{[^}]*margin-top:\s*1rem/s);
 });

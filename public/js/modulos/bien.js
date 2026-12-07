@@ -85,7 +85,7 @@ $(document).ready(function () {
             { extend: 'pdfHtml5', text: 'PDF', exportOptions: exportOptionsBienes }
         ] : [],
         columns: [
-            { data: 'idBien', width: '4.375rem', className: 'col-centro col-id bien-col-id', render: function (data, type) {
+            { data: 'idBien', width: '4rem', className: 'col-centro col-id bien-col-id', render: function (data, type) {
                 return type === 'display' ? '<span class="tabla-id">#' + formatearTexto(data) + '</span>' : data;
             } },
             { data: 'sala', width: '6.875rem', className: 'bien-col-sala', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'No asignada'; } },
@@ -93,7 +93,7 @@ $(document).ready(function () {
             { data: 'tipo', width: '5.625rem', className: 'bien-col-tipo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin tipo'; } },
             { data: 'estado', width: '6.25rem', className: 'bien-col-estado-fisico', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin estado'; } },
             { data: 'cbi', width: '5rem', className: 'bien-col-cbi', render: function (data) { return formatearTexto(data, 'S/N'); } },
-            { data: 'codigoPatrimonial', width: '9.375rem', className: 'bien-col-codigo', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'codigoPatrimonial', width: '7.5rem', className: 'bien-col-codigo columna-codigo-patrimonial', render: function (data) { return formatearTexto(data, 'S/N'); } },
             { data: 'color', width: '5rem', className: 'bien-col-color', render: function (data) { return formatearTexto(data, 'S/N'); } },
             { data: 'descripcion', width: '8rem', className: 'col-principal bien-col-descripcion', render: function (data, type) {
                 if (type !== 'display') return data || '';
@@ -122,9 +122,10 @@ $(document).ready(function () {
         ]
     });
     TablaEstandar.plegable(table, $contenedorBienes[0], [
-        [0, 70, 'ID'], [1, 110, 'Sala'], [2, 100, 'Grupos'], [3, 90, 'Tipo'], [4, 100, 'Estado físico'],
-        [5, 80, 'CBI'], [6, 150, 'Código patrimonial'], [7, 80, 'Color'], [9, 130, 'Estado operativo'], [10, 90, 'Estado']
-    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 70, 1: 110, 2: 100, 3: 90, 4: 100, 5: 80, 6: 150, 7: 80, 8: 128, 9: 130, 10: 90, 11: 96 } });
+        [2, 90, 'Grupos'], [3, 82, 'Tipo'], [4, 90, 'Estado físico'], [7, 70, 'Color'],
+        [5, 72, 'CBI'], [6, 120, 'Código patrimonial'], [9, 120, 'Estado operativo'],
+        [1, 96, 'Sala'], [10, 80, 'Estado'], [0, 64, 'ID']
+    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 64, 1: 96, 2: 90, 3: 82, 4: 90, 5: 72, 6: 120, 7: 70, 8: 128, 9: 120, 10: 80, 11: 96 } });
     window.configurarDetalleAccesibleTabla?.(table, 'bienes');
     const parametrosBienes = new URLSearchParams(window.location.search);
     let bienQuerySala = parametrosBienes.get('idSala') || '';
@@ -839,8 +840,8 @@ $(document).ready(function () {
     });
     const contenedorReferencias = document.querySelector('#dtBienReferenciasHistoricas_wrapper');
     TablaEstandar.plegable(tablaReferenciasHistoricas, contenedorReferencias, [
-        [4, 88, 'Fila origen'], [3, 128, 'Hoja origen'], [2, 176, 'Valor original']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 76, 2: 176, 3: 128, 4: 88 } });
+        [4, 72, 'Fila origen'], [3, 96, 'Hoja origen'], [2, 140, 'Valor original']
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 64, 2: 140, 3: 96, 4: 72 } });
     $('#detalleBien').on('shown.bs.modal', function () {
         requestAnimationFrame(function () {
             tablaReferenciasHistoricas.columns.adjust();

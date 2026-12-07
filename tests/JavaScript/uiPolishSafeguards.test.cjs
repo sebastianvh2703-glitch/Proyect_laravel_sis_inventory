@@ -84,8 +84,8 @@ test('Inventarios prioriza unidad y acciones legibles antes de plegar columnas s
     assert.doesNotMatch(inventarioCss, /\.dt-scroll-head/);
     assert.match(inventarioCss, /\.inventario-col-acciones \.acciones-fila\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2/);
     assert.doesNotMatch(inventarioCss, /dt-scroll col:nth-child\(\d+\)/);
-    assert.match(inventario, /\[2, 112, 'Sala'\][\s\S]*\[0, 64, 'ID'\][\s\S]*\[8, 88, 'Estado'\]/);
-    assert.match(inventario, /anchosMinimos: \{ 0: 64,[\s\S]*1: 152,[\s\S]*10: 84 \}/);
+    assert.match(inventario, /\[2, 104, 'Sala'\][\s\S]*\[8, 84, 'Estado'\][\s\S]*\[0, 64, 'ID'\]/);
+    assert.match(inventario, /anchosMinimos: \{ 0: 64,[\s\S]*1: 132,[\s\S]*10: 96 \}/);
     assert.match(inventario, /adaptarAlDibujar: true/);
 });
 

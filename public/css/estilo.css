@@ -1421,6 +1421,35 @@ html.dark .table-hover>tbody>tr:hover>* {
     background: transparent;
 }
 
+.sala-detail-views > .nav-item {
+    display: block;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    transition: none;
+    position: static;
+    will-change: auto;
+    backface-visibility: visible;
+    white-space: normal;
+}
+
+.sala-detail-views > .nav-item::before,
+.sala-detail-views > .nav-item:hover,
+.sala-detail-views > .nav-item:focus-visible,
+.sala-detail-views > .nav-item:active {
+    content: none;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+}
+
 .sala-detail-views .nav-link {
     display: inline-flex;
     align-items: center;
@@ -1444,6 +1473,8 @@ html.dark .table-hover>tbody>tr:hover>* {
 .sala-detail-views .nav-link:not(.active):hover {
     border-color: var(--primary);
     background: var(--accent);
+    box-shadow: none;
+    transform: none;
 }
 
 .sala-detail-views .nav-link.active {
@@ -2824,13 +2855,13 @@ div.dataTables_wrapper div.dataTables_filter input {
     table-layout: fixed !important;
 }
 
-.bien-datatable-shell #dtBien .bien-col-id { width: 4.375rem !important; }
+.bien-datatable-shell #dtBien .bien-col-id { width: 4rem !important; }
 .bien-datatable-shell #dtBien .bien-col-sala { width: 6.875rem !important; }
 .bien-datatable-shell #dtBien .bien-col-grupos { width: 6.25rem !important; }
 .bien-datatable-shell #dtBien .bien-col-tipo { width: 5.625rem !important; }
 .bien-datatable-shell #dtBien .bien-col-estado-fisico { width: 6.25rem !important; }
 .bien-datatable-shell #dtBien .bien-col-cbi { width: 5rem !important; }
-.bien-datatable-shell #dtBien .bien-col-codigo { width: 9.375rem !important; }
+.bien-datatable-shell #dtBien .bien-col-codigo { width: 7.5rem !important; max-width: 7.5rem; }
 .bien-datatable-shell #dtBien .bien-col-color { width: 5rem !important; }
 .bien-datatable-shell #dtBien .bien-col-descripcion { width: 8rem !important; }
 .bien-datatable-shell #dtBien .bien-col-operativo { width: 8.125rem !important; }
@@ -2848,6 +2879,18 @@ div.dataTables_wrapper div.dataTables_filter input {
 .bien-datatable-shell #dtBien td {
     overflow-wrap: anywhere;
 }
+
+.bien-datatable-shell #dtBien th.bien-col-codigo .dt-column-title,
+.bien-datatable-shell #dtBien th.bien-col-operativo .dt-column-title {
+    display: inline-block;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    vertical-align: middle;
+}
+
+.bien-datatable-shell #dtBien th.bien-col-codigo .dt-column-title { max-width: 7.5rem; }
+.bien-datatable-shell #dtBien th.bien-col-operativo .dt-column-title { max-width: 8.125rem; }
 
 .bien-datatable-shell #dtBien .acciones-fila {
     flex-wrap: wrap;

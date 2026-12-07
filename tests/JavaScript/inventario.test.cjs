@@ -195,8 +195,9 @@ test('la tabla de inventarios pliega los campos secundarios en una fila de detal
     assert.match(vista, /js\/tabla-estandar\.js/);
     assert.match(inventario, /TablaEstandar\.plegable\(table, contenedorTablaInventario/);
     assert.match(inventario, /inventario-unidad-celda[\s\S]*?TablaEstandar\.flecha\(\)/);
-    assert.match(inventario, /\[7, 120, 'Fecha de anulación'\][\s\S]*?\[4, 208, 'Responsables'\][\s\S]*?\[2, 112, 'Sala'\][\s\S]*?\[8, 88, 'Estado'\]/);
-    assert.match(inventario, /anchosMinimos: \{ 0: 64, 1: 152, 2: 112, 3: 112, 4: 208, 5: 104, 6: 124, 7: 120, 8: 88, 9: 1, 10: 84 \}/);
+    assert.match(inventario, /\[7, 112, 'Fecha de anulación'\][\s\S]*?\[4, 176, 'Responsables'\][\s\S]*?\[2, 104, 'Sala'\][\s\S]*?\[8, 84, 'Estado'\][\s\S]*?\[0, 64, 'ID'\]/);
+    assert.match(inventario, /anchosMinimos: \{ 0: 64, 1: 132, 2: 104, 3: 96, 4: 176, 5: 100, 6: 112, 7: 112, 8: 84, 9: 1, 10: 96 \}/);
+    assert.match(estilos, /inventario-col-unidad \.dt-column-title[\s\S]*max-width: 8\.75rem/);
     assert.doesNotMatch(estilos, /dt-scroll-head|dt-scroll-body|\.dt-scroll\s*\{/);
     assert.match(estilos, /table#dtInventario > thead > tr > th[\s\S]*?white-space: normal[\s\S]*?overflow-wrap: anywhere/);
     assert.match(estilos, /inventario-col-acciones \.acciones-fila\s*\{[^}]*grid-template-columns: repeat\(2/s);
@@ -401,12 +402,15 @@ test('la tabla conserva todas las columnas de bienes y pliega datos con el helpe
     assert.match(bloqueTabla, /class="inventario-detail-expand-heading control-columna" aria-label="Detalle"/);
     const ordenEncabezados = [...bloqueTabla.matchAll(/<th\b[^>]*>([^<]*)<\/th>/g)].map(([, texto]) => texto.trim());
     assert.deepEqual(ordenEncabezados, ['', 'ID', 'Bien', 'CBI', 'Código patrimonial', 'Tipo', 'Marca / Modelo', 'Estado', 'N.º DRELM', 'Serie / Medida', 'Color', 'Unidad', 'Sala', 'Grupo(s)', 'Estado operativo', 'Custodio', 'Especificaciones']);
-    assert.match(bloqueTabla, /class="inventario-detail-id-cell">ID<\/th>/);
+    assert.match(bloqueTabla, /class="inventario-detail-id-cell text-center">ID<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">CBI<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Bien<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Marca \/ Modelo<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Estado<\/th>/);
-    assert.match(inventario, /data: 'idBien',[\s\S]*?className: 'inventario-detail-id-cell',[\s\S]*?class="tabla-id"/);
+    assert.match(inventario, /data: 'idBien',[\s\S]*?className: 'inventario-detail-id-cell text-center',[\s\S]*?class="tabla-id"/);
+    assert.match(inventario, /columnaDetalleBien\('codigoPatrimonial', 'No registrado', 'columna-codigo-patrimonial'\)/);
+    assert.match(inventario, /\[16, 140, 'Especificaciones'\][\s\S]*?\[4, 108, 'Código patrimonial'\][\s\S]*?\[3, 76, 'CBI'\]/);
+    assert.match(inventario, /anchosMinimos: \{ 0: 44, 1: 64, 2: 136, 3: 76, 4: 108/);
     for (const campo of ['codigoPatrimonial', 'nroDRELM', 'nombreTipo', 'serieMedida', 'color', 'nombreUnidadSnapshot', 'nombreSalaSnapshot', 'nombreEstadoOperativoSnapshot', 'nombreCustodioSnapshot', 'otrasEspecificaciones']) {
         assert.match(inventario, new RegExp(`columnaDetalleBien\\('${campo}'`));
     }
@@ -457,6 +461,8 @@ test('los estilos de la tabla eliminan el ancho forzado y conservan el detalle p
     assert.match(estilos, /#dtDetalleInventario tbody td\s*\{[^}]*color: var\(--color-texto-principal/);
     assert.match(estilosTabla, /\.tiene-ocultas \.fila-detalle \{\s*display: inline-grid/s);
     assert.match(modalDetalle, /class="table tabla-estandar__tabla/);
+    assert.match(estilos, /#dtDetalleInventario th\.columna-codigo-patrimonial \.dt-column-title[\s\S]*max-width: 6\.75rem/);
+    assert.match(estilos, /#dtDetalleInventario thead th\.inventario-detail-id-cell[\s\S]*text-align: center/);
 });
 
 test('el buscador del detalle comparte la barra de controles con el selector de página', () => {

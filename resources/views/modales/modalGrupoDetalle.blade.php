@@ -26,7 +26,7 @@
                     </div>
                     <div class="organizacion-detail-bienes tabla-estandar">
                         <table id="dtGrupoDetalleBienes" class="table tabla-estandar__tabla table-sm table-striped table-hover align-middle w-100">
-                            <thead><tr><th scope="col" class="control-columna" aria-label="Detalle"></th><th class="grupo-detail-id-cell">ID</th><th>Descripción</th><th>CBI</th><th>Código patrimonial</th><th>Marca / modelo</th><th>Estado</th></tr></thead>
+                            <thead><tr><th scope="col" class="control-columna" aria-label="Detalle"></th><th class="grupo-detail-id-cell text-center">ID</th><th>Descripción</th><th>CBI</th><th class="columna-codigo-patrimonial">Código patrimonial</th><th>Marca / modelo</th><th>Estado</th></tr></thead>
                             <tbody></tbody>
                         </table>
                     </div>

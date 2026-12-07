@@ -248,15 +248,15 @@ $(document).ready(function () {
 
     const contenedorTablaInventario = document.querySelector('.inventario-table-shell');
     TablaEstandar.plegable(table, contenedorTablaInventario, [
-        [7, 120, 'Fecha de anulación'],
-        [6, 124, 'Fecha de cierre'],
-        [5, 104, 'Fecha de entrega'],
-        [4, 208, 'Responsables'],
-        [3, 112, 'Correlativo'],
-        [2, 112, 'Sala'],
-        [0, 64, 'ID'],
-        [8, 88, 'Estado']
-    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 64, 1: 152, 2: 112, 3: 112, 4: 208, 5: 104, 6: 124, 7: 120, 8: 88, 9: 1, 10: 84 } });
+        [7, 112, 'Fecha de anulación'],
+        [6, 112, 'Fecha de cierre'],
+        [5, 100, 'Fecha de entrega'],
+        [4, 176, 'Responsables'],
+        [3, 96, 'Correlativo'],
+        [2, 104, 'Sala'],
+        [8, 84, 'Estado'],
+        [0, 64, 'ID']
+    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 64, 1: 132, 2: 104, 3: 96, 4: 176, 5: 100, 6: 112, 7: 112, 8: 84, 9: 1, 10: 96 } });
     window.configurarDetalleAccesibleTabla?.(table, 'inventarios');
     let cuadroAjusteColumnas = 0;
     let anchoContenedorTabla = contenedorTablaInventario?.getBoundingClientRect().width || 0;
@@ -683,7 +683,7 @@ $(document).ready(function () {
                 },
                 {
                     data: 'idBien',
-                    className: 'inventario-detail-id-cell',
+                    className: 'inventario-detail-id-cell text-center',
                     render: function (valor, tipo) {
                         const id = String(valor ?? '');
                         return tipo === 'display' ? `<span class="tabla-id">#${escaparHtml(id)}</span>` : id;
@@ -706,8 +706,8 @@ $(document).ready(function () {
                         return tipo === 'display' ? `<span class="inventario-detail-cbi">${escaparHtml(cbi)}</span>` : cbi;
                     }
                 },
-                columnaDetalleBien('codigoPatrimonial'),
-                columnaDetalleBien('nombreTipo'),
+                columnaDetalleBien('codigoPatrimonial', 'No registrado', 'columna-codigo-patrimonial'),
+                columnaDetalleBien('nombreTipo', 'No registrado', 'inventario-detail-type-cell'),
                 {
                     data: null,
                     className: 'inventario-detail-catalog-cell',
@@ -757,11 +757,11 @@ $(document).ready(function () {
         });
 
         TablaEstandar.plegable(tablaDetalleBienes, tablaDetalleBienes.table().container(), [
-            [16, 150, 'Especificaciones'], [15, 130, 'Custodio'], [13, 115, 'Grupo(s)'],
-            [14, 110, 'Estado operativo'], [12, 100, 'Sala'], [11, 120, 'Unidad'], [10, 70, 'Color'],
-            [9, 100, 'Serie / Medida'], [8, 96, 'N.º DRELM'], [7, 92, 'Estado'], [6, 120, 'Marca / Modelo'],
-            [5, 82, 'Tipo'], [4, 110, 'Código patrimonial'], [3, 80, 'CBI']
-        ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 60, 2: 138, 3: 80, 4: 110, 5: 82, 6: 120, 7: 92, 8: 96, 9: 100, 10: 70, 11: 120, 12: 100, 13: 115, 14: 110, 15: 130, 16: 150 } });
+            [16, 140, 'Especificaciones'], [15, 120, 'Custodio'], [13, 100, 'Grupo(s)'],
+            [14, 100, 'Estado operativo'], [12, 88, 'Sala'], [11, 110, 'Unidad'], [10, 68, 'Color'],
+            [9, 88, 'Serie / Medida'], [8, 88, 'N.º DRELM'], [7, 90, 'Estado'], [6, 114, 'Marca / Modelo'],
+            [5, 78, 'Tipo'], [4, 108, 'Código patrimonial'], [3, 76, 'CBI']
+        ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 78, 6: 114, 7: 90, 8: 88, 9: 88, 10: 68, 11: 110, 12: 88, 13: 100, 14: 100, 15: 120, 16: 140 } });
 
         return tablaDetalleBienes;
     }

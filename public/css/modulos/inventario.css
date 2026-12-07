@@ -570,8 +570,11 @@
 }
 
 #detalleInventario #dtDetalleInventario thead th.inventario-detail-id-cell {
+    width: 4rem;
+    min-width: 4rem;
     padding: 0.7rem 0.2rem;
     white-space: nowrap;
+    text-align: center;
 }
 
 #detalleInventario #dtDetalleInventario tbody td.inventario-detail-id-cell {
@@ -632,6 +635,16 @@
     font-variant-numeric: tabular-nums;
     font-weight: 650;
     overflow-wrap: anywhere;
+}
+
+#dtDetalleInventario th.columna-codigo-patrimonial .dt-column-title,
+#dtDetalleInventario th.inventario-detail-type-cell .dt-column-title {
+    display: inline-block;
+    max-width: 6.75rem;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    vertical-align: middle;
 }
 
 #dtDetalleInventario .inventario-detail-description {
@@ -806,6 +819,11 @@
 #dtInventario_wrapper table#dtInventario {
     margin-bottom: 0 !important;
     table-layout: fixed;
+}
+
+.inventario-page .inventario-table-shell #dtInventario .inventario-col-id {
+    width: 4rem;
+    min-width: 4rem;
 }
 
 .inventario-page .inventario-table-shell #dtInventario_wrapper table#dtInventario > thead > tr > th {
@@ -1302,6 +1320,21 @@
     }
 }
 
+/* Los encabezados largos pueden ocupar dos líneas sin ensanchar todo el inventario. */
+.inventario-page #dtInventario thead th.inventario-col-unidad .dt-column-title,
+.inventario-page #dtInventario thead th.inventario-col-correlativo .dt-column-title,
+.inventario-page #dtInventario thead th.inventario-col-fecha .dt-column-title {
+    display: inline-block;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    vertical-align: middle;
+}
+
+.inventario-page #dtInventario thead th.inventario-col-unidad .dt-column-title { max-width: 8.75rem; }
+.inventario-page #dtInventario thead th.inventario-col-correlativo .dt-column-title { max-width: 5.5rem; }
+.inventario-page #dtInventario thead th.inventario-col-fecha .dt-column-title { max-width: 5.5rem; }
+
 /* Los encabezados y filas toman el estándar global; aquí solo se ajustan datos propios. */
 .inventario-page .inventario-table-shell #dtInventario_wrapper table#dtInventario > tbody > tr > td {
     padding: 0.75rem 0.8rem;
@@ -1518,6 +1551,11 @@
 }
 
 @media (max-width: 767.98px) {
+    .inventario-page .inventario-table-shell #dtInventario .inventario-col-acciones {
+        width: 6rem;
+        min-width: 6rem;
+    }
+
     .inventario-page .inventario-table-shell .inventario-col-acciones .acciones-fila {
         display: grid;
         grid-template-columns: repeat(2, minmax(1.75rem, 1fr));
@@ -1528,6 +1566,14 @@
     .inventario-page .inventario-table-shell .inventario-col-acciones .accion-fila {
         width: 1.8rem;
         height: 1.8rem;
+    }
+}
+
+@media (max-width: 419.98px) {
+    .inventario-page .inventario-table-shell #dtInventario .inventario-col-unidad {
+        width: 8.25rem;
+        min-width: 8.25rem;
+        max-width: 8.25rem;
     }
 }
 

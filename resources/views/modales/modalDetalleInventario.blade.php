@@ -164,7 +164,7 @@
                                     <thead>
                                         <tr>
                                             <th scope="col" class="inventario-detail-expand-heading control-columna" aria-label="Detalle"></th>
-                                            <th scope="col" class="inventario-detail-id-cell">ID</th>
+                                            <th scope="col" class="inventario-detail-id-cell text-center">ID</th>
                                             <th scope="col">Bien</th>
                                             <th scope="col">CBI</th>
                                             <th scope="col">Código patrimonial</th>

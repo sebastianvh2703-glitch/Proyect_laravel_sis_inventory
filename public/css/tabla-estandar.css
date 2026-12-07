@@ -28,6 +28,8 @@
 .tabla-estandar div.dt-container > .dt-layout-table { margin: 0 !important; }
 .tabla-estandar div.dt-container > .dt-layout-table > div { width: 100%; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 .tabla-estandar table.tabla-estandar__tabla { min-width: 0; width: 100% !important; margin: 0 !important; border-collapse: collapse !important; }
+.tabla-estandar div.dt-container > .dt-layout-table > .tabla-estandar__marco--contenido { flex: 0 1 auto; width: max-content; max-width: 100%; }
+.tabla-estandar table.tabla-estandar__tabla.tabla-estandar__tabla--contenido { width: auto !important; max-width: 100%; }
 .tabla-estandar table.tabla-estandar__tabla > thead > tr > th { padding: .85rem .8rem; background: color-mix(in oklab, var(--primary) 9%, var(--card)); color: var(--foreground); font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-align: left; vertical-align: middle; white-space: nowrap; text-transform: uppercase; border-bottom: 2px solid color-mix(in oklab, var(--primary) 35%, var(--border)); }
 .tabla-estandar table.tabla-estandar__tabla > tbody > tr > td { padding: .75rem .8rem; font-size: .9rem; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); box-shadow: none; }
 .tabla-estandar table.tabla-estandar__tabla > tbody > tr:last-child > td { border-bottom: 0; }
@@ -38,6 +40,14 @@
 .tabla-estandar table.tabla-estandar__tabla > thead > tr > th.control-columna,
 .tabla-estandar table.tabla-estandar__tabla > tbody > tr > td.control-columna { width: 2.75rem; min-width: 2.75rem; padding-inline: .3rem !important; text-align: center; }
 .tabla-estandar table.tabla-estandar__tabla .col-id { width: 6rem; }
+.tabla-estandar table.tabla-estandar__tabla th.columna-codigo-patrimonial .dt-column-title {
+    display: inline-block;
+    max-width: 7rem;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    vertical-align: middle;
+}
 .tabla-estandar table.tabla-estandar__tabla .col-estado { width: 8rem; }
 .tabla-estandar table.tabla-estandar__tabla .col-acciones { width: 10rem; }
 

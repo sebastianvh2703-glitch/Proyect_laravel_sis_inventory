@@ -24,7 +24,19 @@ function prepararTabla(visibilidadInicial = [true, true, true, true], anchosRend
     };
     const columnas = () => ({ count: () => visibles.length });
     columnas.adjust = () => { ajustes++; };
+    const clasesTabla = new Set();
+    const clasesMarco = new Set();
+    const listaClases = clases => ({
+        toggle(nombre, activo) {
+            if (activo) clases.add(nombre);
+            else clases.delete(nombre);
+        }
+    });
+    const marcoTabla = { classList: listaClases(clasesMarco) };
     const nodoTabla = {
+        style: { setProperty() {} },
+        classList: listaClases(clasesTabla),
+        closest: () => ({ firstElementChild: marcoTabla }),
         getBoundingClientRect: () => ({ width: visibles.reduce((total, visible, indice) => total + (visible ? (anchosRenderizados[indice] || 0) : 0), 0) })
     };
     const tabla = {
@@ -61,6 +73,8 @@ function prepararTabla(visibilidadInicial = [true, true, true, true], anchosRend
         contenedor,
         visibles,
         clases,
+        clasesTabla,
+        clasesMarco,
         ajustes: () => ajustes,
         redimensionar: ancho => {
             contenedor.clientWidth = ancho;
@@ -97,6 +111,18 @@ test('el detalle solo aparece cuando el ancho real no alcanza para las columnas 
     assert.deepEqual(caso.visibles, [true, true, true, true]);
     assert.equal(caso.clases.has('tiene-ocultas'), false);
     assert.equal(caso.ajustes(), 2);
+});
+
+test('el helper habilita ajuste al contenido en las tablas de detalle configuradas', () => {
+    const caso = prepararTabla();
+    caso.api.plegable(caso.tabla, caso.contenedor, [[2, 100, 'Estado']], {
+        anchosMinimos: { 0: 120, 1: 160, 2: 100, 3: 120 },
+        usarLayoutAuto: true,
+        ajustarAnchoAlContenido: true
+    });
+
+    assert.equal(caso.clasesTabla.has('tabla-estandar__tabla--contenido'), true);
+    assert.equal(caso.clasesMarco.has('tabla-estandar__marco--contenido'), true);
 });
 
 test('la llamada por anchos fijos conserva el comportamiento usado por Catálogos', () => {
