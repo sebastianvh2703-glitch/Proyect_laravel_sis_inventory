@@ -70,6 +70,13 @@ test('los detalles de Sala y Grupo usan la tabla responsiva compartida; Dependen
     assert.match(sala, /TablaEstandar\.plegable\(detalleSalas/);
     assert.match(sala, /TablaEstandar\.plegable\(detalleGruposSala/);
     assert.match(grupo, /TablaEstandar\.plegable\(detalleGrupos/);
+    assert.match(sala, /data: 'idBien', className: 'sala-detail-id-cell', render: function \(valor, tipo\)[^\n]*tabla-id/);
+    assert.match(grupo, /data: 'idBien', className: 'grupo-detail-id-cell', render: function \(valor, tipo\)[^\n]*tabla-id/);
+    assert.doesNotMatch(sala, /\[1, 60, 'ID'\]/);
+    assert.doesNotMatch(grupo, /\[1, 60, 'ID'\]/);
+    assert.match(sala, /usarLayoutAuto: true, limitarPorAnchoReal: true/);
+    assert.match(grupo, /usarLayoutAuto: true, limitarPorAnchoReal: true/);
+    assert.match(css, /#dtSalaDetalleBienes td\.sala-detail-id-cell,[\s\S]*?#dtGrupoDetalleBienes td\.grupo-detail-id-cell/);
     assert.doesNotMatch(sala, /scrollX:\s*true|scrollY:\s*'30vh'/);
     assert.doesNotMatch(grupo, /scrollX:\s*true|scrollY:\s*'30vh'/);
     assert.match(modalSala, /tabla-estandar__tabla/);

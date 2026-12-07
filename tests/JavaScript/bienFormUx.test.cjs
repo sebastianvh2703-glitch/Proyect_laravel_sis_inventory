@@ -40,7 +40,7 @@ test('el ámbito informativo de Bienes usa las salas devueltas por el endpoint y
 });
 
 test('los detalles de Catálogos usan el badge semántico compartido', () => {
-    assert.match(catalogosJs, /\.html\(TablaEstandar\.badgeEstado\(activo \? 'Activo' : 'Inactivo'\)\)/);
+    assert.match(catalogosJs, /\.html\(TablaEstandar\.badgeEstado\(activo \? 'Activo' : 'Inactivo', \{ icono: false \}\)\)/);
     assert.match(modalCatalogoDetalle, /id="detalleCatalogoEstado" aria-live="polite"/);
     assert.doesNotMatch(modalCatalogoDetalle, /id="detalleCatalogoEstado"[^>]*badge-suave-verde/);
 });

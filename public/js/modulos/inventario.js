@@ -168,7 +168,7 @@ $(document).ready(function () {
         ],
         order: [[9, 'asc'], [0, 'desc']],
         columns: [
-            { data: 'idInventario', className: 'inventario-col-id col-id', render: function (id, type) { return type === 'display' ? `<span class="inventario-id">#${escaparHtml(id)}</span>` : id; } },
+            { data: 'idInventario', className: 'inventario-col-id col-id', render: function (id, type) { return type === 'display' ? `<span class="tabla-id">#${escaparHtml(id)}</span>` : id; } },
             { data: null, className: 'inventario-col-unidad col-principal', render: function (data, type, row) {
                 const nombre = row.nombreUnidadSnapshot || row.dependencia?.nombre || row.programa_estudio?.nombre || row.programaEstudio?.nombre || 'Pendiente de clasificación';
                 const tipoUnidad = row.tipoUnidadSnapshot === 'DEPENDENCIA'
@@ -682,11 +682,11 @@ $(document).ready(function () {
                     render: (_data, tipo) => tipo === 'display' ? TablaEstandar.flecha() : ''
                 },
                 {
-                    data: 'cbi',
-                    className: 'inventario-detail-cbi-cell',
+                    data: 'idBien',
+                    className: 'inventario-detail-id-cell',
                     render: function (valor, tipo) {
-                        const cbi = valorDetalleBien(valor, 'S/N');
-                        return tipo === 'display' ? `<span class="inventario-detail-cbi">${escaparHtml(cbi)}</span>` : cbi;
+                        const id = String(valor ?? '');
+                        return tipo === 'display' ? `<span class="tabla-id">#${escaparHtml(id)}</span>` : id;
                     }
                 },
                 {
@@ -698,6 +698,16 @@ $(document).ready(function () {
                         return tipo === 'display' ? `<span class="inventario-detail-description">${escaparHtml(descripcion)}</span>` : descripcion;
                     }
                 },
+                {
+                    data: 'cbi',
+                    className: 'inventario-detail-cbi-cell',
+                    render: function (valor, tipo) {
+                        const cbi = valorDetalleBien(valor, 'S/N');
+                        return tipo === 'display' ? `<span class="inventario-detail-cbi">${escaparHtml(cbi)}</span>` : cbi;
+                    }
+                },
+                columnaDetalleBien('codigoPatrimonial'),
+                columnaDetalleBien('nombreTipo'),
                 {
                     data: null,
                     className: 'inventario-detail-catalog-cell',
@@ -714,10 +724,7 @@ $(document).ready(function () {
                         return tipo === 'display' ? insigniaEstadoBien(estado) : valorDetalleBien(estado, 'No registrado');
                     }
                 },
-                columnaDetalleBien('idBien', 'No disponible', 'inventario-detail-id-cell'),
-                columnaDetalleBien('codigoPatrimonial'),
                 columnaDetalleBien('nroDRELM'),
-                columnaDetalleBien('nombreTipo'),
                 columnaDetalleBien('serieMedida', 'No registrada'),
                 columnaDetalleBien('color'),
                 columnaDetalleBien('nombreUnidadSnapshot', 'No asignada'),
@@ -750,11 +757,11 @@ $(document).ready(function () {
         });
 
         TablaEstandar.plegable(tablaDetalleBienes, tablaDetalleBienes.table().container(), [
-            [16, 170, 'Especificaciones'], [15, 150, 'Custodio'], [14, 120, 'Estado operativo'],
-            [13, 128, 'Grupo(s)'], [12, 112, 'Sala'], [11, 150, 'Unidad'], [10, 88, 'Color'],
-            [9, 120, 'Serie / Medida'], [8, 96, 'Tipo'], [7, 112, 'N.º DRELM'], [6, 136, 'Código patrimonial'],
-            [3, 138, 'Marca / Modelo'], [4, 92, 'Estado'], [5, 72, 'ID'], [1, 88, 'CBI']
-        ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 88, 2: 190, 3: 138, 4: 92, 5: 72, 6: 136, 7: 112, 8: 96, 9: 120, 10: 88, 11: 150, 12: 112, 13: 128, 14: 120, 15: 150, 16: 170 } });
+            [16, 150, 'Especificaciones'], [15, 130, 'Custodio'], [13, 115, 'Grupo(s)'],
+            [14, 110, 'Estado operativo'], [12, 100, 'Sala'], [11, 120, 'Unidad'], [10, 70, 'Color'],
+            [9, 100, 'Serie / Medida'], [8, 96, 'N.º DRELM'], [7, 92, 'Estado'], [6, 120, 'Marca / Modelo'],
+            [5, 82, 'Tipo'], [4, 110, 'Código patrimonial'], [3, 80, 'CBI']
+        ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 60, 2: 138, 3: 80, 4: 110, 5: 82, 6: 120, 7: 92, 8: 96, 9: 100, 10: 70, 11: 120, 12: 100, 13: 115, 14: 110, 15: 130, 16: 150 } });
 
         return tablaDetalleBienes;
     }

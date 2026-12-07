@@ -164,14 +164,14 @@
                                     <thead>
                                         <tr>
                                             <th scope="col" class="inventario-detail-expand-heading control-columna" aria-label="Detalle"></th>
-                                            <th scope="col">CBI</th>
+                                            <th scope="col" class="inventario-detail-id-cell">ID</th>
                                             <th scope="col">Bien</th>
+                                            <th scope="col">CBI</th>
+                                            <th scope="col">Código patrimonial</th>
+                                            <th scope="col">Tipo</th>
                                             <th scope="col">Marca / Modelo</th>
                                             <th scope="col">Estado</th>
-                                            <th scope="col">ID</th>
-                                            <th scope="col">Código patrimonial</th>
                                             <th scope="col">N.º DRELM</th>
-                                            <th scope="col">Tipo</th>
                                             <th scope="col">Serie / Medida</th>
                                             <th scope="col">Color</th>
                                             <th scope="col">Unidad</th>

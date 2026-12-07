@@ -75,6 +75,7 @@ test('el detalle de Sala conserva tabs, indicador activo y acciones separadas de
     assert.match(detalleSala, /id="detalleSalaVerGrupos" class="btn btn-primary"/);
     assert.ok(sala.includes("$('#detalleSalaVerBienes').on('click'"));
     assert.ok(sala.includes("$('#detalleSalaVerGrupos').on('click'"));
-    assert.match(css, /\.sala-detail-views \.nav-link\.active\s*\{[^}]*background:\s*var\(--inventra-primary-gradient\)/s);
+    assert.match(css, /\.sala-detail-views \.nav-link\.active\s*\{[^}]*background:\s*var\(--primary\)/s);
+    assert.match(css, /\.sala-detail-views \.nav-link\s*\{[^}]*border-radius:\s*999px[^}]*background:\s*var\(--card\)/s);
     assert.match(css, /\.sala-detail-table-action\s*\{[^}]*margin-top:\s*1rem/s);
 });

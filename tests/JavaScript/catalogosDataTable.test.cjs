@@ -347,7 +347,7 @@ test('la acción compartida abre un detalle de solo lectura con el endpoint y el
     assert.match(modalDetalleCatalogo, /id="detalleCatalogoConteo" class="fs-3">0<\/strong>/);
     assert.match(modalDetalleCatalogo, /id="detalleCatalogoConteoEtiqueta">Bienes asociados<\/span>/);
     assert.match(modalDetalleCatalogo, /id="detalleCatalogoEstado" aria-live="polite"/);
-    assert.match(catalogosJavascript, /\.html\(TablaEstandar\.badgeEstado\(activo \? 'Activo' : 'Inactivo'\)\)/);
+    assert.match(catalogosJavascript, /\.html\(TablaEstandar\.badgeEstado\(activo \? 'Activo' : 'Inactivo', \{ icono: false \}\)\)/);
     assert.match(catalogosJavascript, /const conteo = key === 'rol' \? item\.usuarios_count : item\.bienes_count/);
     assert.match(catalogosJavascript, /detalleCatalogoConteo'\)\.text\(Number\.isFinite\(Number\(conteo\)\)/);
     assert.match(catalogosJavascript, /key === 'rol' \? 'Usuarios con este rol' : 'Bienes asociados'/);

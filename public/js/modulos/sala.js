@@ -37,8 +37,8 @@ $(document).ready(function () {
         order: [[2, 'asc']],
         columns: [
             { data: null, orderable: false, searchable: false, className: 'control-columna', render: (_valor, tipo) => tipo === 'display' ? TablaEstandar.flecha() : '' },
-            { data: 'idBien' },
-            { data: 'descripcion', render: valor => escaparHtml(valor || 'Sin descripción') },
+            { data: 'idBien', className: 'sala-detail-id-cell', render: function (valor, tipo) { const id = String(valor ?? ''); return tipo === 'display' ? `<span class="tabla-id">#${escaparHtml(id)}</span>` : id; } },
+            { data: 'descripcion', className: 'sala-detail-description-cell', render: valor => escaparHtml(valor || 'Sin descripción') },
             { data: 'cbi', render: valor => escaparHtml(valor || 'S/N') },
             { data: 'codigoPatrimonial', render: valor => escaparHtml(valor || 'S/N') },
             { data: null, render: (_valor, _tipo, bien) => escaparHtml([bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || 'Sin marca o modelo') },
@@ -49,8 +49,8 @@ $(document).ready(function () {
         ]
     });
     TablaEstandar.plegable(detalleSalas, document.querySelector('#dtSalaDetalleBienes_wrapper'), [
-        [5, 150, 'Marca / modelo'], [4, 128, 'Código patrimonial'], [3, 88, 'CBI'], [1, 60, 'ID'], [6, 100, 'Estado']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 60, 2: 220, 3: 88, 4: 128, 5: 150, 6: 100 } });
+        [5, 150, 'Marca / modelo'], [4, 128, 'Código patrimonial'], [3, 88, 'CBI'], [6, 100, 'Estado']
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 60, 2: 136, 3: 88, 4: 128, 5: 150, 6: 100 } });
     const detalleGruposSala = crearDataTable('#dtSalaDetalleGrupos', {
         pageLength: 5,
         lengthMenu: [[5, 10, 25], [5, 10, 25]],
@@ -72,7 +72,7 @@ $(document).ready(function () {
     });
     TablaEstandar.plegable(detalleGruposSala, document.querySelector('#dtSalaDetalleGrupos_wrapper'), [
         [2, 96, 'Bienes activos'], [3, 100, 'Estado']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 190, 2: 96, 3: 100 } });
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 190, 2: 96, 3: 100 } });
 
     const parametrosSala = new URLSearchParams(window.location.search);
     let salaQueryPrograma = parametrosSala.get('id_programa_estudio') || '';

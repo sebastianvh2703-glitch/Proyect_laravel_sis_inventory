@@ -172,6 +172,10 @@ test('el badge de estado conserva semántica visual y escapa el texto', () => {
     assert.match(badge('Activo'), /status-pill--success/);
     assert.match(badge('Inactivo'), /status-pill--danger/);
     assert.match(badge('En revisión'), /status-pill--warning/);
+    const badgeCatalogo = badge('Activo', { icono: false });
+    assert.match(badgeCatalogo, /^<span class="status-pill status-pill--success">Activo<\/span>$/);
+    assert.doesNotMatch(badgeCatalogo, /<i\b/);
+    assert.match(badge('Activo'), /<i class="bi bi-check-circle/);
     assert.match(badge('<img src=x onerror=alert(1)>'), /&lt;img src=x onerror=alert\(1\)&gt;/);
     assert.doesNotMatch(badge('<img src=x>'), /<img/);
 });

@@ -10,7 +10,7 @@ window.TablaEstandar = (() => {
         ? '<div class="acciones-fila">' + botones.join('') + '</div>'
         : '<span class="texto-suave">—</span>';
 
-    function badgeEstado(valor) {
+    function badgeEstado(valor, opciones = {}) {
         const texto = String(valor ?? '').trim() || 'Sin estado';
         const estado = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
         const peligroso = /\b(inactivo|inactiva|desactivado|desactivada|anulado|anulada|baja|malo|mala|no disponible)\b/.test(estado);
@@ -19,7 +19,8 @@ window.TablaEstandar = (() => {
         const variante = peligroso ? 'danger' : advertencia ? 'warning' : favorable ? 'success' : 'neutral';
         const icono = variante === 'danger' ? 'x-circle' : variante === 'warning' ? 'exclamation-circle' : variante === 'success' ? 'check-circle' : 'info-circle';
         const seguro = texto.replace(/[&<>"']/g, caracter => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter]);
-        return '<span class="status-pill status-pill--' + variante + '"><i class="bi bi-' + icono + ' me-1" aria-hidden="true"></i>' + seguro + '</span>';
+        const iconoHtml = opciones.icono === false ? '' : '<i class="bi bi-' + icono + ' me-1" aria-hidden="true"></i>';
+        return '<span class="status-pill status-pill--' + variante + '">' + iconoHtml + seguro + '</span>';
     }
 
     // Flecha que va dentro de la celda principal (la que nunca se oculta).

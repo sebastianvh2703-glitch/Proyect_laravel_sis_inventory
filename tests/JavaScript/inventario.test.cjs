@@ -147,8 +147,8 @@ test('el texto de responsables se escapa antes de insertarse en el DOM', () => {
 });
 
 test('el ID usa un badge neutro equivalente al de Historial, sin badges para todos los datos', () => {
-    assert.match(inventario, /class="inventario-id">#\$\{escaparHtml\(id\)\}/);
-    assert.match(estilos, /\.inventario-id\s*\{[^}]*border: 1px solid var\(--border[^}]*background: var\(--muted[^}]*font-weight: 700/s);
+    assert.match(inventario, /class="tabla-id">#\$\{escaparHtml\(id\)\}/);
+    assert.doesNotMatch(estilos, /\.inventario-id\s*\{/);
     assert.match(inventario, /return estadoBadge\(estado, !!row\.st_registro\)/);
     assert.doesNotMatch(inventario, /inventario-cell-summary__primary[^\n]*badge/);
 });
@@ -399,11 +399,15 @@ test('la tabla conserva todas las columnas de bienes y pliega datos con el helpe
     const encabezados = [...bloqueTabla.matchAll(/<th\b/g)];
     assert.equal(encabezados.length, 17);
     assert.match(bloqueTabla, /class="inventario-detail-expand-heading control-columna" aria-label="Detalle"/);
+    const ordenEncabezados = [...bloqueTabla.matchAll(/<th\b[^>]*>([^<]*)<\/th>/g)].map(([, texto]) => texto.trim());
+    assert.deepEqual(ordenEncabezados, ['', 'ID', 'Bien', 'CBI', 'Código patrimonial', 'Tipo', 'Marca / Modelo', 'Estado', 'N.º DRELM', 'Serie / Medida', 'Color', 'Unidad', 'Sala', 'Grupo(s)', 'Estado operativo', 'Custodio', 'Especificaciones']);
+    assert.match(bloqueTabla, /class="inventario-detail-id-cell">ID<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">CBI<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Bien<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Marca \/ Modelo<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Estado<\/th>/);
-    for (const campo of ['idBien', 'codigoPatrimonial', 'nroDRELM', 'nombreTipo', 'serieMedida', 'color', 'nombreUnidadSnapshot', 'nombreSalaSnapshot', 'nombreEstadoOperativoSnapshot', 'nombreCustodioSnapshot', 'otrasEspecificaciones']) {
+    assert.match(inventario, /data: 'idBien',[\s\S]*?className: 'inventario-detail-id-cell',[\s\S]*?class="tabla-id"/);
+    for (const campo of ['codigoPatrimonial', 'nroDRELM', 'nombreTipo', 'serieMedida', 'color', 'nombreUnidadSnapshot', 'nombreSalaSnapshot', 'nombreEstadoOperativoSnapshot', 'nombreCustodioSnapshot', 'otrasEspecificaciones']) {
         assert.match(inventario, new RegExp(`columnaDetalleBien\\('${campo}'`));
     }
     assert.match(inventario, /TablaEstandar\.plegable\(tablaDetalleBienes, tablaDetalleBienes\.table\(\)\.container\(\)/);
@@ -459,8 +463,9 @@ test('el buscador del detalle comparte la barra de controles con el selector de 
     assert.match(inventario, /const barra = contenedor\.querySelector\(':scope > \.row:first-child'\)[\s\S]*?const toolbar = document\.querySelector\('#detalleInventarioTablaPanel \.detalle-inventario-table-toolbar'\)[\s\S]*?celdaFin\.append\(toolbar\)/);
     assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child\s*\{[^}]*flex-wrap: wrap;[^}]*align-items: center;[^}]*justify-content: space-between/s);
     assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child > \.dt-layout-start\s*\{[^}]*flex: 0 0 auto/s);
-    assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child > \.dt-layout-end\s*\{[^}]*flex: 1 1 13rem;[^}]*min-width: 13rem/s);
+    assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child > \.dt-layout-end\s*\{[^}]*flex: 0 1 23rem;[^}]*min-width: 0/s);
     assert.match(estilos, /#dtDetalleInventario_wrapper \.dt-layout-end\s*\{[^}]*justify-content: flex-end/s);
+    assert.match(estilos, /@media \(max-width: 767\.98px\)[\s\S]*?#dtDetalleInventario_wrapper > \.row:first-child > \.dt-layout-start,[\s\S]*?flex: 0 1 auto;[\s\S]*?min-width: 0/s);
     assert.doesNotMatch(inventario, /querySelector\('\.dt-layout-row:first-child'\)/);
 });
 
