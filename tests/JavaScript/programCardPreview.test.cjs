@@ -26,8 +26,8 @@ test('las cuatro tarjetas usan el mismo pie horizontal con badges reales a la iz
     assert.match(sala, /totalBienes === 1 \? 'bien' : 'bienes'/);
     assert.match(sala, /totalGrupos === 1 \? 'grupo' : 'grupos'/);
     assert.match(grupo, /totalBienes === 1 \? 'bien' : 'bienes'/);
-    assert.match(source, /class="organizacion-card__count"><i class="fa-solid fa-door-open"/);
-    assert.match(source, /class="organizacion-card__count"><i class="fa-solid fa-boxes-stacked"/);
+    assert.match(source, /class="organizacion-card__count"><i class="bi bi-door-open"/);
+    assert.match(source, /class="organizacion-card__count"><i class="bi bi-boxes"/);
     assert.doesNotMatch(source, /programa-card__preview|programa-card__room-list|programa-card__goods-preview/);
     assert.doesNotMatch(source, /Ver salas|Ver bienes/);
     assert.match(detallePrograma, /detalleProgramaVerSalas/);
@@ -37,8 +37,11 @@ test('las cuatro tarjetas usan el mismo pie horizontal con badges reales a la iz
     assert.doesNotMatch(source, /detalleProgramaVerBienes|urlBienesPrograma/);
     assert.doesNotMatch(view, /urlBienesPrograma/);
     assert.doesNotMatch(detalleDependencia, /Ver bienes de esta dependencia|detalleDependenciaVerBienes/);
-    for (const modulo of [source, dependencia, sala, grupo]) {
-        assert.match(modulo, /btn btn-outline-info btn(?:VerPrograma|VerSala|Ver)|btn-ver-dependencia/);
+    assert.match(dependencia, /clase: 'btn-ver-dependencia', icono: 'eye',[^}]*variante: 'ver'/);
+    for (const modulo of [source, sala, grupo]) {
+        assert.match(modulo, /TablaEstandar\.grupo\(/);
+        assert.match(modulo, /icono: 'eye'/);
+        assert.match(modulo, /icono: 'pencil'/);
         assert.doesNotMatch(modulo, /class="btn btn-primary btn(?:VerPrograma|VerSala|Ver|\-ver-dependencia)/);
     }
     assert.match(css, /\.organizacion-card__footer\s*\{[^}]*justify-content:\s*space-between;[^}]*border-top:\s*1px solid var\(--border\);/s);
@@ -58,15 +61,15 @@ test('el detalle de Bien mantiene el grid y presenta iconos semánticos junto a 
     assert.match(detalleBien, /organizacion-detail-grid/);
     assert.match(detalleBien, /organizacion-detail-item--wide/);
     assert.match(detalleBien, /organizacion-detail-item--full/);
-    for (const icono of ['fa-door-open', 'fa-building', 'fa-user-tie', 'fa-layer-group', 'fa-barcode', 'fa-align-left', 'fa-clock-rotate-left']) {
-        assert.ok(detalleBien.includes(`fa-solid ${icono}`), `Falta el icono ${icono} en el detalle`);
+    for (const icono of ['bi-door-open', 'bi-building', 'bi-person-badge', 'bi-layers', 'bi-upc-scan', 'bi-text-left', 'bi-clock-history']) {
+        assert.ok(detalleBien.includes(`bi ${icono}`), `Falta el icono ${icono} en el detalle`);
     }
 });
 
 test('el detalle de Sala conserva tabs, indicador activo y acciones separadas de la paginación', () => {
     assert.match(detalleSala, /nav-pills sala-detail-views/);
-    assert.match(detalleSala, /detalleSalaBienesTab[\s\S]*?fa-boxes-stacked/);
-    assert.match(detalleSala, /detalleSalaGruposTab[\s\S]*?fa-layer-group/);
+    assert.match(detalleSala, /detalleSalaBienesTab[\s\S]*?bi-boxes/);
+    assert.match(detalleSala, /detalleSalaGruposTab[\s\S]*?bi-layers/);
     assert.equal((detalleSala.match(/sala-detail-table-action/g) || []).length, 2);
     assert.match(detalleSala, /id="detalleSalaVerBienes" class="btn btn-primary"/);
     assert.match(detalleSala, /id="detalleSalaVerGrupos" class="btn btn-primary"/);

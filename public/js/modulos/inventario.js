@@ -28,16 +28,16 @@ $(document).ready(function () {
     function estadoBadge(estado, registroActivo = true) {
         const value = String(estado ?? '').trim() || 'Sin estado';
         const presentaciones = {
-            ABIERTO: { clase: 'abierto', icono: 'fa-clock' },
-            CERRADO: { clase: 'cerrado', icono: 'fa-circle-check' },
-            ANULADO: { clase: 'anulado', icono: 'fa-circle-xmark' }
+            ABIERTO: { clase: 'success', icono: 'bi bi-clock' },
+            CERRADO: { clase: 'neutral', icono: 'bi bi-check-circle' },
+            ANULADO: { clase: 'danger', icono: 'bi bi-x-circle' }
         };
         const presentacion = registroActivo
-            ? (presentaciones[value] || { clase: 'neutral', icono: 'fa-circle-info' })
-            : { clase: 'neutral', icono: 'fa-circle-minus' };
+            ? (presentaciones[value] || { clase: 'neutral', icono: 'bi bi-info-circle' })
+            : { clase: 'neutral', icono: 'bi bi-dash-circle' };
         const texto = registroActivo ? value : `Desactivado · ${value}`;
 
-        return `<span class="inventario-status-badge inventario-status-badge--${presentacion.clase}"><i class="fa-solid ${presentacion.icono}" aria-hidden="true"></i><span>${escaparHtml(texto)}</span></span>`;
+        return `<span class="status-pill status-pill--${presentacion.clase} inventario-status-badge"><i class="${presentacion.icono} me-1" aria-hidden="true"></i>${escaparHtml(texto)}</span>`;
     }
 
     function nombreResponsableSnapshot(inventario, campoNombre, campoId) {
@@ -135,9 +135,8 @@ $(document).ready(function () {
         searching: true,
         ordering: true,
         responsive: false,
-        scrollX: true,
-        scrollY: 'min(62vh, 42rem)',
-        scrollCollapse: true,
+        // Una sola tabla permite que el estándar visual alinee encabezados y filas.
+        // El ancho lo determina el contenedor y las columnas semánticas del estándar.
         autoWidth: false,
         layout: {
             topStart: ['pageLength', 'buttons'],
@@ -169,8 +168,8 @@ $(document).ready(function () {
         ],
         order: [[9, 'asc'], [0, 'desc']],
         columns: [
-            { data: 'idInventario', width: '4.5rem', className: 'inventario-col-id', render: function (id, type) { return type === 'display' ? `<span class="inventario-id">#${escaparHtml(id)}</span>` : id; } },
-            { data: null, width: '12rem', className: 'inventario-col-unidad', render: function (data, type, row) {
+            { data: 'idInventario', className: 'inventario-col-id col-id', render: function (id, type) { return type === 'display' ? `<span class="inventario-id">#${escaparHtml(id)}</span>` : id; } },
+            { data: null, className: 'inventario-col-unidad col-principal', render: function (data, type, row) {
                 const nombre = row.nombreUnidadSnapshot || row.dependencia?.nombre || row.programa_estudio?.nombre || row.programaEstudio?.nombre || 'Pendiente de clasificación';
                 const tipoUnidad = row.tipoUnidadSnapshot === 'DEPENDENCIA'
                     ? 'Dependencia'
@@ -183,73 +182,82 @@ $(document).ready(function () {
                                 : 'Unidad sin clasificar';
                 if (type === 'sort' || type === 'type') return nombre;
                 if (type === 'filter') return `${nombre} ${tipoUnidad}`;
-                return type === 'display' ? celdaResumenInventario(nombre, tipoUnidad) : `${nombre} · ${tipoUnidad}`;
+                if (type !== 'display') return `${nombre} · ${tipoUnidad}`;
+                return `<span class="inventario-unidad-celda">${TablaEstandar.flecha()}${celdaResumenInventario(nombre, tipoUnidad)}</span>`;
             } },
-            { data: null, width: '9.5rem', className: 'inventario-col-sala', render: function (data, type, row) {
+            { data: null, className: 'inventario-col-sala', render: function (data, type, row) {
                 const nombre = row.sala?.nombre || row.nombreSalaSnapshot || 'No asignada';
                 return type === 'display' ? celdaResumenInventario(nombre) : nombre;
             } },
-            { data: 'serie', width: '8.5rem', className: 'inventario-col-correlativo', render: function (data, type, row) {
+            { data: 'serie', className: 'inventario-col-correlativo', render: function (data, type, row) {
                 const serie = data || 'Sin serie';
                 const numero = row.numero || 'Sin número';
                 if (type !== 'display') return `${serie}-${numero}`;
                 return celdaResumenInventario(numero === 'Sin número' ? numero : `N.º ${numero}`, serie === 'Sin serie' ? '' : serie, serie === 'Sin serie' ? '' : 'Serie');
             } },
-            { data: null, width: '16rem', className: 'inventario-col-responsables', render: function (data, type, row) {
+            { data: null, className: 'inventario-col-responsables', render: function (data, type, row) {
                 const coordinador = nombreResponsableSnapshot(row, 'nombreCoordinadorArea', 'idCoordinadorArea');
                 if (type === 'display') return celdaResponsablesInventario(row);
                 if (type === 'sort' || type === 'type') return coordinador || 'No asignado';
                 if (type === 'filter') return textoResponsablesInventario(row);
                 return textoResponsablesInventario(row);
             } },
-            { data: 'fechaEntrega', width: '7rem', className: 'inventario-col-fecha', render: function (data, type) { if (type === 'sort' || type === 'type') return data || ''; const texto = formatearFechaLista(data); return type === 'display' ? `<time class="inventario-date" datetime="${escaparHtml(data || '')}">${escaparHtml(texto)}</time>` : texto; } },
-            { data: 'fechaCierre', width: '8.5rem', className: 'inventario-col-fecha', render: function (data, type) { if (type === 'sort' || type === 'type') return data || ''; const texto = formatearFechaHoraLista(data); return type === 'display' ? `<time class="inventario-date" datetime="${escaparHtml(data || '')}">${escaparHtml(texto)}</time>` : texto; } },
-            { data: 'fechaAnulacion', width: '8.5rem', className: 'inventario-col-fecha', render: function (data, type) { if (type === 'sort' || type === 'type') return data || ''; const texto = formatearFechaHoraLista(data); return type === 'display' ? `<time class="inventario-date" datetime="${escaparHtml(data || '')}">${escaparHtml(texto)}</time>` : texto; } },
-            { data: 'st_inventario', width: '7.5rem', className: 'inventario-col-estado', render: function (data, type, row) {
+            { data: 'fechaEntrega', className: 'inventario-col-fecha', render: function (data, type) { if (type === 'sort' || type === 'type') return data || ''; const texto = formatearFechaLista(data); return type === 'display' ? `<time class="inventario-date" datetime="${escaparHtml(data || '')}">${escaparHtml(texto)}</time>` : texto; } },
+            { data: 'fechaCierre', className: 'inventario-col-fecha', render: function (data, type) { if (type === 'sort' || type === 'type') return data || ''; const texto = formatearFechaHoraLista(data); return type === 'display' ? `<time class="inventario-date" datetime="${escaparHtml(data || '')}">${escaparHtml(texto)}</time>` : texto; } },
+            { data: 'fechaAnulacion', className: 'inventario-col-fecha', render: function (data, type) { if (type === 'sort' || type === 'type') return data || ''; const texto = formatearFechaHoraLista(data); return type === 'display' ? `<time class="inventario-date" datetime="${escaparHtml(data || '')}">${escaparHtml(texto)}</time>` : texto; } },
+            { data: 'st_inventario', className: 'inventario-col-estado col-estado', render: function (data, type, row) {
                 const estado = data || 'ABIERTO';
                 const texto = row.st_registro ? estado : `Desactivado · ${estado}`;
                 if (type === 'sort' || type === 'type' || type === 'filter') return texto;
                 return estadoBadge(estado, !!row.st_registro);
             } },
-            { data: null, width: '1px', visible: false, searchable: false, orderable: true, render: function (data, type, row) { if (type === 'display') return ''; if (!row.st_registro) return 3; if (row.st_inventario === 'ANULADO') return 2; if (row.st_inventario === 'CERRADO') return 1; return 0; } },
-            { data: 'idInventario', width: '8rem', className: 'inventario-col-acciones', orderable: false, render: function (id, type, row) {
-                const btnDetalle = `<button type="button" class="btn btn-sm btn-outline-info btnDetalle" data-id="${id}" title="Detalle" aria-label="Ver detalle del inventario ${id}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>`;
+            { data: null, visible: false, searchable: false, orderable: true, render: function (data, type, row) { if (type === 'display') return ''; if (!row.st_registro) return 3; if (row.st_inventario === 'ANULADO') return 2; if (row.st_inventario === 'CERRADO') return 1; return 0; } },
+            { data: 'idInventario', className: 'inventario-col-acciones col-acciones', orderable: false, render: function (id, type, row) {
+                const idSeguro = escaparHtml(id);
+                const btnDetalle = TablaEstandar.boton({ id: idSeguro, clase: 'btnDetalle', icono: 'eye', texto: `Ver detalle del inventario ${idSeguro}`, variante: 'ver' });
                 if (!row.st_registro) {
                     return '<span class="text-muted small">Sin acciones</span>';
                 }
                 if (!puedeEditar) {
-                    return `<div class="d-flex justify-content-center gap-2 flex-wrap">${btnDetalle}</div>`;
+                    return TablaEstandar.grupo([btnDetalle]);
                 }
 
                 const btnEditar = row.st_inventario === 'ABIERTO'
-                    ? `<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="${id}" title="Editar" aria-label="Editar inventario ${id}"><i class="bi bi-pencil" aria-hidden="true"></i></button>`
+                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnEditar', icono: 'pencil', texto: `Editar inventario ${idSeguro}`, variante: 'editar' })
                     : '';
 
                 const salaInactiva = row.sala?.st_registro === false;
                 const puedeReabrir = puedeEditar && !!row.sala && (!salaInactiva || !!window.esAdministradorInventarios);
                 const btnEstado = row.st_inventario === 'CERRADO' && puedeReabrir
-                    ? `<button type="button" class="btn btn-sm btn-outline-success btnReabrir" data-id="${id}" title="${salaInactiva ? 'Reapertura administrativa excepcional' : 'Reabrir'}" aria-label="Reabrir inventario ${id}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>`
+                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnReabrir', icono: 'arrow-counterclockwise', texto: `Reabrir inventario ${idSeguro}`, variante: 'activar' })
                     : row.st_inventario === 'ABIERTO'
-                        ? `<button type="button" class="btn btn-sm btn-outline-primary btnCerrar" data-id="${id}" title="Cerrar" aria-label="Cerrar inventario ${id}"><i class="bi bi-check2-circle" aria-hidden="true"></i></button>`
+                        ? TablaEstandar.boton({ id: idSeguro, clase: 'btnCerrar', icono: 'check-circle', texto: `Cerrar inventario ${idSeguro}`, variante: 'activar' })
                         : '';
 
                 const btnAnular = row.st_inventario !== 'ANULADO'
-                    ? `<button type="button" class="btn btn-sm btn-outline-danger btnAnular" data-id="${id}" title="Anular" aria-label="Anular inventario ${id}"><i class="bi bi-slash-circle" aria-hidden="true"></i></button>`
+                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnAnular', icono: 'slash-circle', texto: `Anular inventario ${idSeguro}`, variante: 'desactivar' })
                     : '';
 
-                return `
-                    <div class="d-flex justify-content-center gap-2 flex-wrap">
-                        ${btnDetalle}
-                        ${btnEditar}
-                        ${btnEstado}
-                        ${btnAnular}
-                        ${row.st_inventario !== 'ANULADO' ? `<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="${id}" title="Desactivar" aria-label="Desactivar inventario ${id}"><i class="bi bi-trash" aria-hidden="true"></i></button>` : ''}
-                    </div>`;
+                const btnDesactivar = row.st_inventario !== 'ANULADO'
+                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnEliminar', icono: 'x-circle', texto: `Desactivar inventario ${idSeguro}`, variante: 'desactivar' })
+                    : '';
+                return TablaEstandar.grupo([btnDetalle, btnEditar, btnEstado, btnAnular, btnDesactivar].filter(Boolean));
             } }
         ]
     });
 
     const contenedorTablaInventario = document.querySelector('.inventario-table-shell');
+    TablaEstandar.plegable(table, contenedorTablaInventario, [
+        [7, 120, 'Fecha de anulación'],
+        [6, 124, 'Fecha de cierre'],
+        [5, 104, 'Fecha de entrega'],
+        [4, 208, 'Responsables'],
+        [3, 112, 'Correlativo'],
+        [2, 112, 'Sala'],
+        [0, 64, 'ID'],
+        [8, 88, 'Estado']
+    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 64, 1: 152, 2: 112, 3: 112, 4: 208, 5: 104, 6: 124, 7: 120, 8: 88, 9: 1, 10: 84 } });
+    window.configurarDetalleAccesibleTabla?.(table, 'inventarios');
     let cuadroAjusteColumnas = 0;
     let anchoContenedorTabla = contenedorTablaInventario?.getBoundingClientRect().width || 0;
     let observerContenedorTabla;
@@ -559,9 +567,9 @@ $(document).ready(function () {
 
     function mostrarEstadoBienesDetalle(mensaje, tipo = 'loading') {
         const presentaciones = {
-            loading: { icono: 'fa-spinner fa-spin', rol: 'status' },
-            empty: { icono: 'fa-box-open', rol: 'status' },
-            error: { icono: 'fa-circle-exclamation', rol: 'alert' }
+            loading: { icono: 'bi bi-arrow-repeat', rol: 'status' },
+            empty: { icono: 'bi bi-inbox', rol: 'status' },
+            error: { icono: 'bi bi-exclamation-circle', rol: 'alert' }
         };
         const presentacion = presentaciones[tipo] || presentaciones.loading;
         $('#detalleInventarioBienesEstado')
@@ -571,7 +579,7 @@ $(document).ready(function () {
             .toggleClass('detalle-inventario-bienes-status--empty', tipo === 'empty')
             .toggleClass('detalle-inventario-bienes-status--error', tipo === 'error')
             .empty()
-            .append($('<i>', { class: `fa-solid ${presentacion.icono}`, 'aria-hidden': 'true' }))
+            .append($('<i>', { class: presentacion.icono, 'aria-hidden': 'true' }))
             .append($('<span>').text(mensaje))
             .prop('hidden', false);
         $('#detalleInventarioTablaPanel').prop('hidden', true);
@@ -614,44 +622,31 @@ $(document).ready(function () {
         ].filter(valor => valor !== null && valor !== undefined).join(' ');
     }
 
-    function campoFichaBien(etiqueta, valor, alternativo = 'No asignado', ancho = '') {
-        return `<div class="inventario-detail-field${ancho ? ` ${ancho}` : ''}"><dt>${escaparHtml(etiqueta)}</dt><dd>${escaparHtml(valorDetalleBien(valor, alternativo))}</dd></div>`;
-    }
-
-    function fichaExpandidaBien(detalle) {
-        const idDetalle = `detalleBien-${escaparHtml(detalle?.idBien ?? '')}`;
-        const campos = [
-            campoFichaBien('ID del bien', detalle.idBien, 'No disponible'),
-            campoFichaBien('Código patrimonial', detalle.codigoPatrimonial, 'No registrado'),
-            campoFichaBien('Número DRELM', detalle.nroDRELM, 'No registrado'),
-            campoFichaBien('Tipo', detalle.nombreTipo, 'No registrado'),
-            campoFichaBien('Serie', detalle.serieMedida, 'No registrada'),
-            campoFichaBien('Color', detalle.color, 'No registrado'),
-            campoFichaBien('Unidad organizacional', detalle.nombreUnidadSnapshot, 'No asignada'),
-            campoFichaBien('Sala', detalle.nombreSalaSnapshot, 'No asignada'),
-            campoFichaBien('Grupo(s)', gruposDetalleBien(detalle)),
-            campoFichaBien('Estado operativo', detalle.nombreEstadoOperativoSnapshot, 'No registrado'),
-            campoFichaBien('Custodio', detalle.nombreCustodioSnapshot, 'No asignado'),
-            campoFichaBien('Otras especificaciones', detalle.otrasEspecificaciones, 'Sin especificaciones adicionales', 'inventario-detail-field--wide')
-        ].join('');
-
-        return `<div id="${idDetalle}" class="inventario-detail-sheet" role="group" aria-label="Información adicional del bien"><dl>${campos}</dl></div>`;
-    }
-
     function insigniaEstadoBien(valor) {
         const texto = valorDetalleBien(valor, 'No registrado');
         const normalizado = texto.toLocaleUpperCase('es');
         const estado = normalizado === 'BUENO'
-            ? { clase: 'inventario-detail-state--bueno', icono: 'fa-circle-check' }
+            ? { clase: 'status-pill--success', icono: 'bi bi-check-circle' }
             : normalizado === 'MALO'
-                ? { clase: 'inventario-detail-state--malo', icono: 'fa-circle-xmark' }
-                : { clase: 'inventario-detail-state--neutral', icono: 'fa-circle-info' };
-        return `<span class="inventario-detail-state ${estado.clase}"><i class="fa-solid ${estado.icono}" aria-hidden="true"></i><span>${escaparHtml(texto)}</span></span>`;
+                ? { clase: 'status-pill--danger', icono: 'bi bi-x-circle' }
+                : { clase: 'status-pill--neutral', icono: 'bi bi-info-circle' };
+        return `<span class="status-pill ${estado.clase}"><i class="${estado.icono} me-1" aria-hidden="true"></i>${escaparHtml(texto)}</span>`;
+    }
+
+    function columnaDetalleBien(campo, alternativo = 'No registrado', clase = '') {
+        return {
+            data: null,
+            className: clase,
+            render: function (_valor, tipo, fila) {
+                const valor = typeof campo === 'function' ? campo(fila) : fila[campo];
+                const texto = valorDetalleBien(valor, alternativo);
+                return tipo === 'display' ? escaparHtml(texto) : texto;
+            }
+        };
     }
 
     function inicializarTablaDetalleBienes() {
         if (tablaDetalleBienes) return tablaDetalleBienes;
-        activarTooltipEncabezadoDetalleBienes();
 
         tablaDetalleBienes = crearDataTable('#dtDetalleInventario', {
             pageLength: 10,
@@ -681,20 +676,14 @@ $(document).ready(function () {
             columns: [
                 {
                     data: null,
-                    className: 'inventario-detail-expand-cell',
+                    className: 'inventario-detail-expand-cell control-columna',
                     orderable: false,
                     searchable: false,
-                    width: '2.8rem',
-                    render: function (_data, tipo, fila) {
-                        if (tipo !== 'display') return '';
-                        const idBien = escaparHtml(fila?.idBien ?? '');
-                        return `<button type="button" class="btn btn-sm btn-outline-secondary inventario-detail-expand" aria-expanded="false" aria-controls="detalleBien-${idBien}" aria-label="Ver detalle del bien ${idBien}" title="Ver detalle"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>`;
-                    }
+                    render: (_data, tipo) => tipo === 'display' ? TablaEstandar.flecha() : ''
                 },
                 {
                     data: 'cbi',
                     className: 'inventario-detail-cbi-cell',
-                    width: '8rem',
                     render: function (valor, tipo) {
                         const cbi = valorDetalleBien(valor, 'S/N');
                         return tipo === 'display' ? `<span class="inventario-detail-cbi">${escaparHtml(cbi)}</span>` : cbi;
@@ -712,7 +701,6 @@ $(document).ready(function () {
                 {
                     data: null,
                     className: 'inventario-detail-catalog-cell',
-                    width: '14rem',
                     render: function (_valor, tipo, fila) {
                         const catalogo = [fila.nombreMarca, fila.nombreModelo].map(valor => String(valor ?? '').trim()).filter(Boolean).join(' / ') || 'S/M';
                         return tipo === 'display' ? escaparHtml(catalogo) : catalogo;
@@ -721,12 +709,23 @@ $(document).ready(function () {
                 {
                     data: null,
                     className: 'inventario-detail-state-cell',
-                    width: '9rem',
                     render: function (_valor, tipo, fila) {
                         const estado = fila.condicionFisicaSnapshot || fila.nombreEstado;
                         return tipo === 'display' ? insigniaEstadoBien(estado) : valorDetalleBien(estado, 'No registrado');
                     }
-                }
+                },
+                columnaDetalleBien('idBien', 'No disponible', 'inventario-detail-id-cell'),
+                columnaDetalleBien('codigoPatrimonial'),
+                columnaDetalleBien('nroDRELM'),
+                columnaDetalleBien('nombreTipo'),
+                columnaDetalleBien('serieMedida', 'No registrada'),
+                columnaDetalleBien('color'),
+                columnaDetalleBien('nombreUnidadSnapshot', 'No asignada'),
+                columnaDetalleBien('nombreSalaSnapshot', 'No asignada'),
+                columnaDetalleBien(fila => gruposDetalleBien(fila), 'Sin grupo'),
+                columnaDetalleBien('nombreEstadoOperativoSnapshot'),
+                columnaDetalleBien('nombreCustodioSnapshot', 'No asignado'),
+                columnaDetalleBien('otrasEspecificaciones', 'Sin especificaciones adicionales')
             ],
             initComplete: function () {
                 const contenedor = this.api().table().container();
@@ -750,19 +749,14 @@ $(document).ready(function () {
             }
         });
 
+        TablaEstandar.plegable(tablaDetalleBienes, tablaDetalleBienes.table().container(), [
+            [16, 170, 'Especificaciones'], [15, 150, 'Custodio'], [14, 120, 'Estado operativo'],
+            [13, 128, 'Grupo(s)'], [12, 112, 'Sala'], [11, 150, 'Unidad'], [10, 88, 'Color'],
+            [9, 120, 'Serie / Medida'], [8, 96, 'Tipo'], [7, 112, 'N.º DRELM'], [6, 136, 'Código patrimonial'],
+            [3, 138, 'Marca / Modelo'], [4, 92, 'Estado'], [5, 72, 'ID'], [1, 88, 'CBI']
+        ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 88, 2: 190, 3: 138, 4: 92, 5: 72, 6: 136, 7: 112, 8: 96, 9: 120, 10: 88, 11: 150, 12: 112, 13: 128, 14: 120, 15: 150, 16: 170 } });
+
         return tablaDetalleBienes;
-    }
-
-    function activarTooltipEncabezadoDetalleBienes() {
-        const raiz = document.getElementById('detalleInventario');
-        if (!raiz || !window.bootstrap?.Tooltip || raiz.dataset.detalleBienesTooltip === 'true') return;
-
-        new window.bootstrap.Tooltip(raiz, {
-            selector: '[data-bs-toggle="tooltip"]',
-            trigger: 'hover focus click',
-            container: 'body'
-        });
-        raiz.dataset.detalleBienesTooltip = 'true';
     }
 
     $('#buscarBienesDetalle').on('input', function () {
@@ -773,26 +767,6 @@ $(document).ready(function () {
 
     $('#limpiarBusquedaBienesDetalle').on('click', function () {
         $('#buscarBienesDetalle').val('').trigger('input').trigger('focus');
-    });
-
-    $('#dtDetalleInventario tbody').on('click', '.inventario-detail-expand', function () {
-        if (!tablaDetalleBienes) return;
-        const fila = tablaDetalleBienes.row($(this).closest('tr'));
-        const boton = $(this);
-        if (fila.child.isShown()) {
-            fila.child.hide();
-            boton.attr('aria-expanded', 'false')
-                .attr('aria-label', `Ver detalle del bien ${fila.data()?.idBien ?? ''}`)
-                .attr('title', 'Ver detalle')
-                .find('i').removeClass('fa-chevron-up').addClass('fa-chevron-down');
-            return;
-        }
-
-        fila.child(fichaExpandidaBien(fila.data()), 'inventario-detail-child').show();
-        boton.attr('aria-expanded', 'true')
-            .attr('aria-label', `Ocultar detalle del bien ${fila.data()?.idBien ?? ''}`)
-            .attr('title', 'Ocultar detalle')
-            .find('i').removeClass('fa-chevron-down').addClass('fa-chevron-up');
     });
 
     function listarDetallesInventario(idInventario) {
@@ -908,8 +882,7 @@ $(document).ready(function () {
         $('#stInventario').val('ABIERTO');
         $('#estadoInventarioTexto').text('Abierto');
         $('#observacionInventario').val('');
-        $('#btnGuardarInventario').text('Guardar');
-        $('#btnGuardarInventario').html('<i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Guardar inventario');
+        $('#btnGuardarInventario').html('<i class="bi bi-floppy me-1" aria-hidden="true"></i><span data-submit-label>Guardar inventario</span>');
         $('#agregarInventarioLabel').text('Nuevo inventario');
     }
 
@@ -1103,7 +1076,7 @@ $(document).ready(function () {
             guardandoInventario = false;
             botonGuardar.prop('disabled', false).removeAttr('aria-busy')
                 .html(guardadoCorrectamente
-                    ? '<i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Guardar inventario'
+                    ? '<i class="bi bi-floppy me-1" aria-hidden="true"></i>Guardar inventario'
                     : contenidoBoton);
         });
     });
@@ -1139,7 +1112,7 @@ $(document).ready(function () {
         $('#stInventario').val(estadoInventario);
         $('#estadoInventarioTexto').text(({ ABIERTO: 'Abierto', CERRADO: 'Cerrado', ANULADO: 'Anulado' })[estadoInventario] || estadoInventario);
             $('#observacionInventario').val(inventario.observacion || '');
-            $('#btnGuardarInventario').html('<i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Actualizar inventario');
+            $('#btnGuardarInventario').html('<i class="bi bi-floppy me-1" aria-hidden="true"></i><span data-submit-label>Actualizar inventario</span>');
             $('#agregarInventarioLabel').text('Editar inventario');
             modalInventario.show();
         });
@@ -1229,6 +1202,13 @@ $(document).ready(function () {
         limpiarDetalleInventario();
     });
 
+    const filtrosActivosInventario = $('#filtroProgramaInventario, #filtroDependenciaInventario, #filtroSalaInventario, #filtroEstadoInventario, #filtroTipoInventario, #filtroPeriodoInventario, #filtroSerieInventario, #filtroNumeroInventario');
+    function actualizarVisibilidadLimpiarInventario() {
+        const hayFiltros = filtrosActivosInventario.toArray().some(filtro => Boolean(String(filtro.value || '').trim()));
+        $('#btnLimpiarFiltrosInventario').prop('hidden', !hayFiltros);
+    }
+    filtrosActivosInventario.on('input change', actualizarVisibilidadLimpiarInventario);
+
     function volverAlListadoCompleto() {
         filterPrograma.val('');
         filterDependencia.val('');
@@ -1238,10 +1218,11 @@ $(document).ready(function () {
         filterPeriodo.val('');
         filterSerie.val('');
         filterNumero.val('');
-        table.search('').draw();
+        actualizarVisibilidadLimpiarInventario();
         llenarFiltroSalas().always(listarInventarios);
     }
 
+    actualizarVisibilidadLimpiarInventario();
     $('#btnLimpiarFiltrosInventario').on('click', volverAlListadoCompleto);
     $('#btnVolverListadoInventarios').on('click', function () {
         cerrarModalConFoco(modalDetalleInventario);

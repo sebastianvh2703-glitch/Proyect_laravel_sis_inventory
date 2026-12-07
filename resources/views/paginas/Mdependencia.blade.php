@@ -28,9 +28,12 @@
                 @endif
             </div>
         </div>
-        <div class="ayuda-breve mb-3">
+                <div class="ayuda-breve ayuda-breve--contextual mb-3">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>Cada tarjeta muestra sus salas y bienes. Acciones: <i class="bi bi-eye mx-1" aria-hidden="true"></i>ver detalle{!! $puedeAdministrar ? ', <i class="bi bi-pencil mx-1" aria-hidden="true"></i>editar, <i class="bi bi-x-circle mx-1" aria-hidden="true"></i>desactivar o reactivar' : '' !!}.</span>
+            <div class="ayuda-breve__contenido">
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Información:</span> Cada dependencia agrupa salas y bienes asignados a una unidad.</p>
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Acciones por tarjeta:</span> <i class="bi bi-eye" aria-hidden="true"></i> ver detalle{!! $puedeAdministrar ? ', <i class="bi bi-pencil" aria-hidden="true"></i> editar, <i class="bi bi-x-circle" aria-hidden="true"></i>/<i class="bi bi-check-circle" aria-hidden="true"></i> desactivar o reactivar' : '' !!}.</p>
+            </div>
         </div>
         @include('partials.listado-tarjetas', [
             'id' => 'listaDependencias',

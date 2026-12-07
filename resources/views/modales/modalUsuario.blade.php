@@ -48,7 +48,7 @@
                             <label for="passwordUsuario" class="form-label">Contraseña</label>
                             <div class="input-group campo-icono">
                                 <span class="input-group-text"><i class="bi bi-key" aria-hidden="true"></i></span>
-                                <input type="password" id="passwordUsuario" name="password" class="form-control" minlength="6" autocomplete="new-password">
+                                <input type="password" id="passwordUsuario" name="password" class="form-control" minlength="6" autocomplete="new-password" placeholder="Ingrese una contraseña">
                                 <button type="button" class="btn btn-outline-secondary" id="btnVerClave" aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar u ocultar"><i class="bi bi-eye" aria-hidden="true"></i></button>
                                 <button type="button" class="btn btn-outline-secondary" id="btnGenerarClave" aria-label="Generar contraseña segura" title="Generar contraseña segura"><i class="bi bi-magic" aria-hidden="true"></i></button>
                             </div>

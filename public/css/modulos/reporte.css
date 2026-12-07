@@ -10,6 +10,25 @@
     color: #6c757d;
 }
 
+.reporte-page .dt-length {
+    width: auto;
+    white-space: nowrap;
+}
+
+.reporte-page .dt-length label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.reporte-page .dt-length select {
+    display: inline-block;
+    width: auto;
+    flex: 0 0 auto;
+}
+
 @media print {
     body {
         background: #fff;

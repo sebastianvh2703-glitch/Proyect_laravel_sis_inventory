@@ -902,10 +902,15 @@ $(function () {
         render();
     });
 
-    $('#buscarFilaImportacion, #filtroHoja, #filtroPrograma, #filtroSala, #filtroMarca, #filtroModelo, #filtroEstadoExcel, #filtroRevision').on('input change', function () { pagina = 1; render(); });
+    const filtrosImportacion = $('#filtroHoja, #filtroPrograma, #filtroSala, #filtroMarca, #filtroModelo, #filtroEstadoExcel, #filtroRevision');
+    function actualizarVisibilidadLimpiarImportacion() {
+        $('#limpiarFiltros').prop('hidden', !filtrosImportacion.toArray().some(filtro => Boolean(filtro.value)));
+    }
+    $('#buscarFilaImportacion').on('input', function () { pagina = 1; render(); });
+    filtrosImportacion.on('change input', function () { pagina = 1; actualizarVisibilidadLimpiarImportacion(); render(); });
     $('#limpiarFiltros').on('click', function () {
-        $('#buscarFilaImportacion').val('');
-        $('#filtroHoja, #filtroPrograma, #filtroSala, #filtroMarca, #filtroModelo, #filtroEstadoExcel, #filtroRevision').val('');
+        filtrosImportacion.val('');
+        actualizarVisibilidadLimpiarImportacion();
         pagina = 1;
         render();
     });

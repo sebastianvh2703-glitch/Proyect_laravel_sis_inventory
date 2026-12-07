@@ -4,15 +4,23 @@
 @section('titulo_modulo', 'Importar bienes')
 @section('seccion', 'Inventario')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion-dialogos.css') }}">
+@endpush
+
 @section('content')
     <div class="surface-card p-3 p-md-4">
-        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-            <div>
-                <h1 class="h4 mb-1">Importación revisada de bienes</h1>
-                <p class="text-muted mb-0">Cargue un Excel, revise sus hojas y asigne las relaciones antes de importar.</p>
+        <header class="modulo-cabecera">
+            <div class="modulo-titulo">
+                <span class="modulo-icono"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
+                <div>
+                    <h4>IMPORTACIÓN DE BIENES</h4>
+                    <p>Revise las filas del archivo, corrija los datos y confirme sus destinos antes de iniciar la importación.</p>
+                </div>
             </div>
-            <a href="{{ route('bien.index') }}" class="btn btn-outline-secondary">Volver a Bienes</a>
-        </div>
+            <div class="modulo-acciones"><a href="{{ route('bien.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a Bienes</a></div>
+        </header>
 
         @if (session('success'))
             <div class="alert alert-success" role="status">{{ session('success') }}</div>
@@ -135,6 +143,14 @@
                     </form>
                 </div>
 
+                <div class="ayuda-breve ayuda-breve--contextual mb-3">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    <div class="ayuda-breve__contenido">
+                        <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Información:</span> Revise el programa y la sala de destino, los datos detectados y las observaciones antes de importar.</p>
+                        <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Acciones por fila:</span> incluir o excluir con las casillas y <i class="bi bi-pencil" aria-hidden="true"></i> Revisar para corregir los datos; confirme la importación desde el botón final.</p>
+                    </div>
+                </div>
+
                 <div class="row g-2 mb-3" aria-live="polite">
                     <div class="col-6 col-md-4 col-xl-2"><div class="border rounded p-2 h-100"><small class="text-muted">Total de filas</small><div class="fs-5 fw-semibold" id="resumenTotal">0</div></div></div>
                     <div class="col-6 col-md-4 col-xl-2"><div class="border rounded p-2 h-100"><small class="text-muted">Listas para importar</small><div class="fs-5 fw-semibold text-success" id="resumenListas">0</div></div></div>
@@ -174,7 +190,7 @@
                         <div class="col-12 col-sm-6 col-lg-2"><label class="form-label" for="filtroModelo">Modelo</label><select class="form-select" id="filtroModelo"><option value="">Todos</option></select></div>
                         <div class="col-12 col-sm-6 col-lg-2"><label class="form-label" for="filtroEstadoExcel">Estado Excel</label><select class="form-select" id="filtroEstadoExcel"><option value="">Todos</option></select></div>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3"><span class="small text-muted" id="contadorFilas"></span><button class="btn btn-outline-secondary btn-sm" id="limpiarFiltros" type="button">Limpiar filtros</button></div>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3"><span class="small text-muted" id="contadorFilas"></span><button class="btn btn-outline-secondary btn-sm" id="limpiarFiltros" type="button" hidden><i class="bi bi-funnel me-1" aria-hidden="true"></i>Limpiar filtros</button></div>
                 </div>
                 <div class="d-flex gap-2 flex-wrap mb-2">
                     <button class="btn btn-outline-primary btn-sm" id="incluirListas" type="button">Incluir solo filas listas del filtro</button>
@@ -281,8 +297,8 @@
 
     @if ($preview)
         <div class="modal fade" id="editarFilaImportacion" tabindex="-1" aria-labelledby="editarFilaTitulo" aria-hidden="true">
-            <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
-                <div class="modal-header"><h2 class="modal-title fs-5" id="editarFilaTitulo">Revisar fila</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content modal-panel modal-panel--gestion">
+                <div class="modal-header"><div class="modulo-titulo"><span class="modulo-icono"><i class="bi bi-pencil-square" aria-hidden="true"></i></span><div><h2 class="modal-title" id="editarFilaTitulo">Revisar fila</h2><p>Corrija los datos detectados antes de confirmar la importación.</p></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
                 <div class="modal-body">
                     <div class="alert alert-warning d-none" id="alertaEdicionFila" role="status" aria-live="polite"></div>
                     <div class="row g-3" id="camposEdicionFila"></div>
@@ -291,8 +307,8 @@
             </div></div>
         </div>
         <div class="modal fade" id="resolucionConjuntosImportacion" tabindex="-1" aria-labelledby="tituloResolucionConjuntos" aria-hidden="true">
-            <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
-                <div class="modal-header"><h2 class="modal-title fs-5" id="tituloResolucionConjuntos">Resolver bienes repetidos</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content modal-panel modal-panel--gestion">
+                <div class="modal-header"><div class="modulo-titulo"><span class="modulo-icono"><i class="bi bi-intersect" aria-hidden="true"></i></span><div><h2 class="modal-title" id="tituloResolucionConjuntos">Resolver bienes repetidos</h2><p>Revise cada conjunto y defina sus relaciones antes de continuar.</p></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
                 <div class="modal-body">
                     <p class="text-muted">Cada conjunto representa un bien físico. Elija una sola sala y marque los grupos que deben conservarse. Puede dejarlo sin grupo.</p>
                     <div class="row row-cols-2 row-cols-md-4 g-2 mb-3" id="resumenConjuntosResolucion"></div>

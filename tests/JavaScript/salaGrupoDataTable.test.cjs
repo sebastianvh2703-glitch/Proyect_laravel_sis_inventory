@@ -25,7 +25,7 @@ for (const [nombre, javascript, vista, lista, mensaje] of [
         assert.match(javascript, /renderizar:/);
         assert.match(javascript, /\.recargar\(\)/);
         assert.ok(javascript.includes(mensaje));
-        assert.match(javascript, /fa-solid fa-eye|variante: 'ver'/);
+        assert.match(javascript, /bi bi-eye|fa-solid fa-eye|variante: 'ver'/);
         assert.doesNotMatch(vista, /<table[^>]+id="dt(Sala|Grupo|Dependencia)"/);
         assert.doesNotMatch(javascript, /crearDataTable\('#dt(Sala|Grupo|Dependencia)'/);
     });
@@ -54,7 +54,7 @@ test('el controlador compartido conserva controles, estados, datos previos y des
     assert.match(datatable, /normalize\('NFD'\)/);
 });
 
-test('los detalles de Sala y Grupo conservan DataTables con scroll en el cuerpo; Dependencias muestra solo indicadores', () => {
+test('los detalles de Sala y Grupo usan la tabla responsiva compartida; Dependencias muestra solo indicadores', () => {
     for (const [javascript, selector, modal] of [
         [sala, '#dtSalaDetalleBienes', modalSala],
         [sala, '#dtSalaDetalleGrupos', modalSala],
@@ -67,8 +67,13 @@ test('los detalles de Sala y Grupo conservan DataTables con scroll en el cuerpo;
         assert.match(javascript, /shown\.bs\.modal/);
         assert.match(javascript, /hidden\.bs\.modal/);
     }
-    assert.match(sala, /scrollY:\s*'30vh'/);
-    assert.match(sala, /scrollCollapse:\s*true/);
+    assert.match(sala, /TablaEstandar\.plegable\(detalleSalas/);
+    assert.match(sala, /TablaEstandar\.plegable\(detalleGruposSala/);
+    assert.match(grupo, /TablaEstandar\.plegable\(detalleGrupos/);
+    assert.doesNotMatch(sala, /scrollX:\s*true|scrollY:\s*'30vh'/);
+    assert.doesNotMatch(grupo, /scrollX:\s*true|scrollY:\s*'30vh'/);
+    assert.match(modalSala, /tabla-estandar__tabla/);
+    assert.match(modalGrupo, /tabla-estandar__tabla/);
     assert.match(sala, /function ajustarTablaDetalleSalaVisible\(tabla, selector\)/);
     assert.match(sala, /requestAnimationFrame\(function \(\) \{[\s\S]*?tabla\.columns\.adjust\(\);[\s\S]*?tabla\.draw\(false\)/);
     assert.match(sala, /shown\.bs\.tab/);
@@ -124,4 +129,17 @@ test('el filtro de Salas lee la relación programa con la clave JSON snake_case 
     assert.match(sala, /sala\.programa_estudio \|\| sala\.programaEstudio/);
     assert.match(sala, /campoId === 'idProgramaEstudio' \? programa\?\.nombre/);
     assert.match(vistaSala, /'campo' => 'idProgramaEstudio'/);
+});
+
+test('los módulos que renderizan acciones compartidas cargan TablaEstandar antes de sus scripts', () => {
+    for (const [vista, modulo] of [
+        [vistaSala, 'sala'],
+        [vistaGrupo, 'grupo'],
+        [fs.readFileSync('resources/views/paginas/Mprogramaestudio.blade.php', 'utf8'), 'programaestudio']
+    ]) {
+        const helper = vista.indexOf('js/tabla-estandar.js');
+        const scriptModulo = vista.indexOf(`js/modulos/${modulo}.js`);
+        assert.ok(helper >= 0, `${modulo}: falta cargar el helper de acciones`);
+        assert.ok(scriptModulo > helper, `${modulo}: el helper debe cargarse antes del módulo`);
+    }
 });

@@ -37,9 +37,12 @@
             <button type="button" class="btn btn-sm btn-outline-primary" id="btnAtenderPedido">Atender</button>
         </div>
 
-        <div class="ayuda-breve mb-2">
+                <div class="ayuda-breve ayuda-breve--contextual mb-3">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>Acciones por fila: <i class="bi bi-pencil mx-1" aria-hidden="true"></i>datos de la cuenta, <i class="bi bi-gear mx-1" aria-hidden="true"></i>accesos y permisos, <i class="bi bi-person-dash mx-1" aria-hidden="true"></i>activar o desactivar. Un botón atenuado explica el motivo al pasar el cursor.</span>
+            <div class="ayuda-breve__contenido">
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Información:</span> Administre cuentas, roles, estado de acceso y permisos asignados.</p>
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Acciones por fila:</span> <i class="bi bi-pencil" aria-hidden="true"></i> editar datos, <i class="bi bi-gear" aria-hidden="true"></i> revisar accesos y permisos, <i class="bi bi-person-dash" aria-hidden="true"></i>/<i class="bi bi-person-check" aria-hidden="true"></i> desactivar o activar. Los botones atenuados explican el motivo.</p>
+            </div>
         </div>
         <details class="mb-3">
             <summary class="small texto-suave">¿Qué puede hacer cada rol?</summary>

@@ -1080,6 +1080,118 @@ html.dark .table-hover>tbody>tr:hover>* {
     }
 }
 
+#agregarBien .bien-ambito-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    border-radius: 0.7rem;
+    background: color-mix(in srgb, var(--primary) 4%, var(--card));
+    color: var(--foreground);
+    font-size: 0.88rem;
+}
+
+#agregarBien .bien-ambito-info > i {
+    flex: 0 0 auto;
+    margin-top: 0.1rem;
+    color: var(--primary);
+}
+
+#agregarBien .bien-ambito-info p,
+#agregarBien .bien-ambito-info__detalle {
+    color: var(--muted-foreground);
+}
+
+#agregarBien .bien-ambito-info__detalle {
+    max-height: 5.5rem;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+#agregarBien .bien-ambito-info__unidad + .bien-ambito-info__unidad {
+    margin-top: 0.15rem;
+}
+
+#agregarBien .bien-grupos-selector {
+    position: relative;
+    min-width: 0;
+}
+
+#agregarBien .bien-grupos-selector .campo-icono > .form-control {
+    min-width: 0;
+}
+
+#agregarBien .bien-grupos-selector__menu {
+    position: absolute;
+    z-index: 1090;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    width: 100%;
+    max-height: 14rem;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.65rem;
+    background: var(--card);
+    box-shadow: 0 0.5rem 1.25rem rgba(15, 23, 42, 0.14);
+}
+
+#agregarBien .bien-grupos-selector__opciones {
+    padding: 0.35rem;
+}
+
+#agregarBien .bien-grupos-selector__opcion {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: 0.45rem;
+    color: var(--foreground);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+#agregarBien .bien-grupos-selector__opcion:hover {
+    background: color-mix(in srgb, var(--primary) 7%, var(--card));
+}
+
+#agregarBien .bien-grupos-selector__opcion .form-check-input {
+    flex: 0 0 auto;
+    margin: 0;
+    accent-color: var(--primary);
+}
+
+#agregarBien .bien-grupos-selector__aviso {
+    padding: 0.75rem;
+    color: var(--muted-foreground);
+}
+
+#agregarBien .bien-grupos-selector__seleccionados {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.45rem;
+}
+
+#agregarBien .bien-grupos-selector__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 100%;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary) 8%, var(--card));
+    color: var(--foreground);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+}
+
+#agregarBien .bien-grupos-selector__chip:hover {
+    border-color: var(--primary);
+}
+
 /* Tarjetas organizacionales: presentación compartida para Salas, Grupos y Dependencias. */
 .organizacion-card-list {
     width: 100%;
@@ -1402,6 +1514,15 @@ html.dark .table-hover>tbody>tr:hover>* {
     font-weight: 600;
     padding: 0;
     overflow-wrap: break-word;
+}
+
+#detalleBien .organizacion-detail-item > .form-label {
+    color: var(--muted-foreground, var(--bs-secondary-color));
+}
+
+#detalleBien .organizacion-detail-item > .form-control-plaintext {
+    color: var(--foreground, var(--bs-body-color));
+    font-weight: 650;
 }
 
 @media (max-width: 767.98px) {
@@ -2670,6 +2791,40 @@ div.dataTables_wrapper div.dataTables_filter input {
 .bien-datatable-shell .dt-scroll {
     width: 100%;
     max-width: 100%;
+}
+
+/* La tabla de Bienes mantiene anchos de lectura conocidos para que el plegado se base en el espacio real. */
+.bien-datatable-shell #dtBien {
+    table-layout: fixed !important;
+}
+
+.bien-datatable-shell #dtBien .bien-col-id { width: 4.375rem !important; }
+.bien-datatable-shell #dtBien .bien-col-sala { width: 6.875rem !important; }
+.bien-datatable-shell #dtBien .bien-col-grupos { width: 6.25rem !important; }
+.bien-datatable-shell #dtBien .bien-col-tipo { width: 5.625rem !important; }
+.bien-datatable-shell #dtBien .bien-col-estado-fisico { width: 6.25rem !important; }
+.bien-datatable-shell #dtBien .bien-col-cbi { width: 5rem !important; }
+.bien-datatable-shell #dtBien .bien-col-codigo { width: 9.375rem !important; }
+.bien-datatable-shell #dtBien .bien-col-color { width: 5rem !important; }
+.bien-datatable-shell #dtBien .bien-col-descripcion { width: 8rem !important; }
+.bien-datatable-shell #dtBien .bien-col-operativo { width: 8.125rem !important; }
+.bien-datatable-shell #dtBien .bien-col-estado { width: 5.625rem !important; }
+.bien-datatable-shell #dtBien .bien-col-acciones { width: 6rem !important; }
+
+@media (max-width: 419.98px) {
+    .bien-datatable-shell #dtBien > thead > tr > th.bien-col-acciones,
+    .bien-datatable-shell #dtBien > tbody > tr > td.bien-col-acciones {
+        padding-inline: 0.35rem !important;
+    }
+}
+
+.bien-datatable-shell #dtBien th,
+.bien-datatable-shell #dtBien td {
+    overflow-wrap: anywhere;
+}
+
+.bien-datatable-shell #dtBien .acciones-fila {
+    flex-wrap: wrap;
 }
 
 .bien-datatable-shell .dt-scroll-body td {

@@ -10,6 +10,7 @@ const partialTarjetas = fs.readFileSync('resources/views/partials/listado-tarjet
 const css = fs.readFileSync('public/css/estilo.css', 'utf8');
 const reporte = fs.readFileSync('public/js/modulos/reporte.js', 'utf8');
 const vistaReporte = fs.readFileSync('resources/views/paginas/Mreporte.blade.php', 'utf8');
+const estilosDialogosGestion = fs.readFileSync('public/css/modulos/gestion-dialogos.css', 'utf8');
 
 test('Programas usa tarjetas institucionales con filtros, estados de carga y acciones existentes', () => {
     assert.match(programa, /crearListadoTarjetas\('#listaProgramasEstudio'/);
@@ -89,4 +90,32 @@ test('Reportes puede limpiar todos los filtros sin descartar consultas atrasadas
     assert.match(reporte, /cargarSalas\('', ''\)/);
     assert.match(reporte, /let solicitudInventarios = 0/);
     assert.match(reporte, /if \(solicitud !== solicitudInventarios\) return/);
+});
+
+test('desplegar el detalle del reporte no selecciona el inventario de la fila', () => {
+    assert.match(reporte, /TablaEstandar\.plegable\(table, document\.getElementById\('reporteTablaShell'\)/);
+    assert.match(reporte, /if \(\$\(event\.target\)\.closest\('input, button, a'\)\.length\) return/);
+});
+
+test('los modales de gestión mantienen cabecera y pie visibles mientras desplazan el formulario', () => {
+    for (const vista of [
+        'resources/views/paginas/Mbien.blade.php',
+        'resources/views/paginas/Mgrupo.blade.php',
+        'resources/views/paginas/MimportacionBienes.blade.php',
+        'resources/views/paginas/Minstitucion.blade.php',
+        'resources/views/paginas/Mprogramaestudio.blade.php',
+        'resources/views/paginas/Msala.blade.php'
+    ]) {
+        assert.match(fs.readFileSync(vista, 'utf8'), /css\/modulos\/gestion-dialogos\.css/);
+    }
+    for (const modal of [
+        'modalBien.blade.php', 'modalBienDetalle.blade.php', 'modalGrupo.blade.php', 'modalGrupoDetalle.blade.php',
+        'modalInstitucion.blade.php', 'modalInstitucionDetalle.blade.php', 'modalProgramaEstudio.blade.php',
+        'modalProgramaDetalle.blade.php', 'modalSala.blade.php'
+    ]) {
+        assert.match(fs.readFileSync(`resources/views/modales/${modal}`, 'utf8'), /modal-panel--gestion/);
+    }
+    assert.match(estilosDialogosGestion, /min-height:\s*0/);
+    assert.match(estilosDialogosGestion, /overflow-y:\s*auto/);
+    assert.match(estilosDialogosGestion, /flex:\s*0 0 auto/);
 });

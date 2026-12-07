@@ -1,5 +1,10 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
+    const actualizarEtiquetaGuardar = texto => {
+        const etiqueta = $('#btnGuardarSala').find('[data-submit-label]');
+        if (etiqueta.length) etiqueta.text(texto);
+        else $('#btnGuardarSala').text(texto);
+    };
     const escaparHtml = function (valor) {
         return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
             return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[caracter];
@@ -25,38 +30,53 @@ $(document).ready(function () {
     const detalleSalas = crearDataTable('#dtSalaDetalleBienes', {
         pageLength: 5,
         lengthMenu: [[5, 10, 25], [5, 10, 25]],
-        scrollY: '30vh',
-        scrollCollapse: true,
-        scrollX: true,
+        autoWidth: false,
+        responsive: false,
+        scrollX: false,
         language: { emptyTable: '' },
-        order: [[1, 'asc']],
+        order: [[2, 'asc']],
         columns: [
+            { data: null, orderable: false, searchable: false, className: 'control-columna', render: (_valor, tipo) => tipo === 'display' ? TablaEstandar.flecha() : '' },
             { data: 'idBien' },
             { data: 'descripcion', render: valor => escaparHtml(valor || 'Sin descripción') },
             { data: 'cbi', render: valor => escaparHtml(valor || 'S/N') },
             { data: 'codigoPatrimonial', render: valor => escaparHtml(valor || 'S/N') },
             { data: null, render: (_valor, _tipo, bien) => escaparHtml([bien.marca?.nombre, bien.modelo?.nombre].filter(Boolean).join(' / ') || 'Sin marca o modelo') },
-            { data: 'estado.nombre', defaultContent: 'Sin estado', render: valor => escaparHtml(valor || 'Sin estado') }
+            { data: 'estado.nombre', defaultContent: 'Sin estado', render: function (valor, tipo) {
+                const texto = valor || 'Sin estado';
+                return tipo === 'display' ? TablaEstandar.badgeEstado(texto) : texto;
+            } }
         ]
     });
+    TablaEstandar.plegable(detalleSalas, document.querySelector('#dtSalaDetalleBienes_wrapper'), [
+        [5, 150, 'Marca / modelo'], [4, 128, 'Código patrimonial'], [3, 88, 'CBI'], [1, 60, 'ID'], [6, 100, 'Estado']
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 60, 2: 220, 3: 88, 4: 128, 5: 150, 6: 100 } });
     const detalleGruposSala = crearDataTable('#dtSalaDetalleGrupos', {
         pageLength: 5,
         lengthMenu: [[5, 10, 25], [5, 10, 25]],
-        scrollY: '30vh',
-        scrollCollapse: true,
-        scrollX: true,
+        autoWidth: false,
+        responsive: false,
+        scrollX: false,
         language: { emptyTable: '' },
-        order: [[0, 'asc']],
+        order: [[1, 'asc']],
         columns: [
+            { data: null, orderable: false, searchable: false, className: 'control-columna', render: (_valor, tipo) => tipo === 'display' ? TablaEstandar.flecha() : '' },
             { data: 'nombre', render: valor => escaparHtml(valor || 'Sin nombre') },
             { data: 'bienes_count', render: valor => Number(valor || 0) },
-            { data: 'st_registro', render: valor => valor ? 'Activo' : 'Inactivo' }
+            { data: 'st_registro', render: function (valor, tipo) {
+                const activo = valor === true || Number(valor) === 1;
+                const texto = activo ? 'Activo' : 'Inactivo';
+                return tipo === 'display' ? TablaEstandar.badgeEstado(texto) : texto;
+            } }
         ]
     });
+    TablaEstandar.plegable(detalleGruposSala, document.querySelector('#dtSalaDetalleGrupos_wrapper'), [
+        [2, 96, 'Bienes activos'], [3, 100, 'Estado']
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 190, 2: 96, 3: 100 } });
 
     const parametrosSala = new URLSearchParams(window.location.search);
-    const salaQueryPrograma = parametrosSala.get('id_programa_estudio') || '';
-    const salaQueryDependencia = parametrosSala.get('id_dependencia') || '';
+    let salaQueryPrograma = parametrosSala.get('id_programa_estudio') || '';
+    let salaQueryDependencia = parametrosSala.get('id_dependencia') || '';
     const poblarFiltroSala = (selector, salas, campoId, nombre) => {
         const $select = $(selector);
         const seleccionado = $select.val() || (campoId === 'idProgramaEstudio' ? salaQueryPrograma : salaQueryDependencia);
@@ -100,21 +120,57 @@ $(document).ready(function () {
             const activa = !!sala.st_registro;
             const totalBienes = Number(sala.bienes_count || 0);
             const totalGrupos = Number(sala.grupos_count || 0);
-            const ver = `<button type="button" class="btn btn-outline-info btnVerSala" data-id="${id}" title="Ver detalle de ${escaparHtml(sala.nombre)}" data-bs-toggle="tooltip" aria-label="Ver detalle de ${escaparHtml(sala.nombre)}"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>`;
-            const acciones = !puedeEditar ? ver : `${ver}${activa ? `<button type="button" class="btn btn-outline-primary btnEditar" data-id="${id}" title="Editar sala" data-bs-toggle="tooltip" aria-label="Editar sala"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>` : ''}<button type="button" class="btn ${activa ? 'btn-outline-danger' : 'btn-outline-success'} btnEliminar" data-id="${id}" title="${activa ? 'Desactivar' : 'Reactivar'} sala" data-bs-toggle="tooltip" aria-label="${activa ? 'Desactivar' : 'Reactivar'} sala"><i class="fa-solid ${activa ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i></button>`;
+            const ver = TablaEstandar.boton({ id, clase: 'btnVerSala', icono: 'eye', texto: `Ver detalle de ${escaparHtml(sala.nombre)}`, variante: 'ver' });
+            const acciones = !puedeEditar ? TablaEstandar.grupo([ver]) : TablaEstandar.grupo([
+                ver,
+                activa ? TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: `Editar sala ${id}`, variante: 'editar' }) : '',
+                TablaEstandar.boton({ id, clase: 'btnEliminar', icono: activa ? 'x-circle' : 'check-circle', texto: `${activa ? 'Desactivar' : 'Reactivar'} sala ${id}`, variante: activa ? 'desactivar' : 'activar' })
+            ].filter(Boolean));
             return `<article class="organizacion-card" role="listitem">
-                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Sala · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(sala.nombre || 'Sin nombre')}</h5></div><span class="badge ${activa ? 'text-bg-success' : 'text-bg-secondary'}">${activa ? 'Activa' : 'Inactiva'}</span></div>
-                <div class="organizacion-card__details"><div class="organizacion-card__detail"><i class="fa-solid fa-building-columns" aria-hidden="true"></i><span><small>${tipoUnidad}</small><br>${escaparHtml(unidad)}</span></div><div class="organizacion-card__detail"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span>${escaparHtml(sala.ubicacion || 'Sin ubicación registrada')}</span></div></div>
-                <div class="organizacion-card__footer"><div class="organizacion-card__counts"><span class="organizacion-card__count"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span><span class="organizacion-card__count"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>${totalGrupos} ${totalGrupos === 1 ? 'grupo' : 'grupos'}</span></div><div class="organizacion-card__actions" aria-label="Acciones de sala">${acciones}</div></div>
+                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Sala · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(sala.nombre || 'Sin nombre')}</h5></div>${TablaEstandar.badgeEstado(activa ? 'Activa' : 'Inactiva')}</div>
+                <div class="organizacion-card__details"><div class="organizacion-card__detail"><i class="bi bi-bank" aria-hidden="true"></i><span><small>${tipoUnidad}</small><br>${escaparHtml(unidad)}</span></div><div class="organizacion-card__detail"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>${escaparHtml(sala.ubicacion || 'Sin ubicación registrada')}</span></div></div>
+                <div class="organizacion-card__footer"><div class="organizacion-card__counts"><span class="organizacion-card__count"><i class="bi bi-boxes" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span><span class="organizacion-card__count"><i class="bi bi-layers" aria-hidden="true"></i>${totalGrupos} ${totalGrupos === 1 ? 'grupo' : 'grupos'}</span></div><div class="organizacion-card__actions" aria-label="Acciones de sala">${acciones}</div></div>
             </article>`;
         }
     });
 
+    const raizListaSalas = document.getElementById('listaSalas');
+    function actualizarLimpiezaFiltrosSalas() {
+        const activos = Boolean(salaQueryPrograma || salaQueryDependencia)
+            || Array.from(raizListaSalas.querySelectorAll('[data-card-filter]')).some(filtro => Boolean(filtro.value));
+        const boton = raizListaSalas.querySelector('[data-card-clear-filters]');
+        const ocultar = !activos;
+        if (boton && boton.hidden !== ocultar) boton.hidden = ocultar;
+    }
+    const observadorLimpiezaSalas = new MutationObserver(actualizarLimpiezaFiltrosSalas);
+    observadorLimpiezaSalas.observe(raizListaSalas.querySelector('[data-card-clear-filters]'), { attributes: true, attributeFilter: ['hidden'] });
+    raizListaSalas.addEventListener('input', evento => {
+        if (evento.target.matches('[data-card-search]')) actualizarLimpiezaFiltrosSalas();
+    });
+    raizListaSalas.addEventListener('change', actualizarLimpiezaFiltrosSalas);
+    raizListaSalas.addEventListener('click', evento => {
+        const boton = evento.target.closest('[data-card-clear-filters]');
+        if (!boton) return;
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        raizListaSalas.querySelectorAll('[data-card-filter]').forEach(filtro => { filtro.value = ''; });
+        const filtroDeRuta = raizListaSalas.querySelector('[data-card-clear-route-filter]');
+        if (filtroDeRuta && !raizListaSalas.querySelector('[data-card-active-filter]')?.hidden) filtroDeRuta.click();
+        else listaSalas.filtrar(raizListaSalas.querySelector('[data-card-search]')?.value || '');
+        actualizarLimpiezaFiltrosSalas();
+    }, true);
+    actualizarLimpiezaFiltrosSalas();
+
     $('#listaSalas [data-card-clear-route-filter]').on('click', function () {
         parametrosSala.delete('id_programa_estudio');
         parametrosSala.delete('id_dependencia');
+        salaQueryPrograma = '';
+        salaQueryDependencia = '';
+        $('#listaSalasFiltro0, #listaSalasFiltro1').val('');
+        filtroSalaActivo.prop('hidden', true);
         history.replaceState({}, '', `${window.location.pathname}${parametrosSala.toString() ? '?' + parametrosSala.toString() : ''}`);
-        window.location.reload();
+        actualizarLimpiezaFiltrosSalas();
+        listaSalas.recargar();
     });
 
     let solicitudDetalleSala = 0;
@@ -158,7 +214,9 @@ $(document).ready(function () {
         $('#nombreSala').val('');
         $('#ubicacionSala').val('');
         $('#observacionSala').val('');
-        $('#btnGuardarSala').text('Guardar');
+        actualizarEtiquetaGuardar('Guardar');
+        $('#agregarSalaLabel').text('Nueva sala');
+        $('#subtituloSalaModal').text('Defina la adscripción y ubicación de la sala.');
     }
 
     $('#frmSala').on('submit', function (e) {
@@ -227,7 +285,8 @@ $(document).ready(function () {
             $('#detalleSalaNombre').text(sala.nombre || 'Sin nombre');
             $('#detalleSalaUbicacion').text(sala.ubicacion || 'Sin ubicación');
             $('#detalleSalaObservacion').text(sala.observacion || 'Sin observaciones');
-            $('#detalleSalaEstado').text(sala.st_registro ? 'Activo' : 'Inactivo');
+            const salaActiva = sala.st_registro === true || Number(sala.st_registro) === 1;
+            $('#detalleSalaEstado').html(TablaEstandar.badgeEstado(salaActiva ? 'Activo' : 'Inactivo'));
             if (!Array.isArray(sala.bienes) || !Array.isArray(sala.grupos)) {
                 estadoDetalleSala('error', 'No se pudo interpretar la lista de bienes o grupos de la sala.', '#detalleSalaBienesEstado');
                 estadoDetalleSala('error', 'No se pudo interpretar la lista de bienes o grupos de la sala.', '#detalleSalaGruposEstado');
@@ -314,7 +373,9 @@ $(document).ready(function () {
             $('#nombreSala').val(sala.nombre);
             $('#ubicacionSala').val(sala.ubicacion || '');
             $('#observacionSala').val(sala.observacion || '');
-            $('#btnGuardarSala').text('Actualizar');
+            actualizarEtiquetaGuardar('Actualizar');
+            $('#agregarSalaLabel').text('Editar sala');
+            $('#subtituloSalaModal').text('Actualice los datos de la sala que necesite modificar.');
             modalSala.show();
         });
     });

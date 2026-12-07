@@ -1,6 +1,11 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
     const puedeCrearPrograma = !!window.puedeCrearPrograma;
+    const actualizarEtiquetaGuardar = texto => {
+        const etiqueta = $('#btnGuardarProgramaEstudio').find('[data-submit-label]');
+        if (etiqueta.length) etiqueta.text(texto);
+        else $('#btnGuardarProgramaEstudio').text(texto);
+    };
     const modalProgramaEstudio = new bootstrap.Modal(document.getElementById('agregarProgramaEstudio'));
     const modalDetallePrograma = bootstrap.Modal.getOrCreateInstance('#detallePrograma');
     const btnNuevoPrograma = document.querySelector('[data-bs-target="#agregarProgramaEstudio"]');
@@ -64,20 +69,44 @@ $(document).ready(function () {
             const nombrePersona = persona => persona ? `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'Sin asignar' : 'Sin asignar';
             const totalSalas = Number(programa.salas_count || 0);
             const totalBienes = Number(programa.bienes_count || 0);
-            const ver = `<button type="button" class="btn btn-outline-info btnVerPrograma" data-id="${id}" title="Ver detalle del programa ${id}" aria-label="Ver detalle del programa ${id}"><i class="fa-solid fa-eye" aria-hidden="true"></i><span class="visually-hidden">Ver detalle</span></button>`;
-            const acciones = !puedeEditar ? ver : `${ver}${activo ? `<button type="button" class="btn btn-outline-primary btnEditar" data-id="${id}" title="Editar programa" aria-label="Editar programa ${id}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span class="visually-hidden">Editar</span></button>` : ''}<button type="button" class="btn ${activo ? 'btn-outline-danger' : 'btn-outline-success'} btnEliminar" data-id="${id}" data-activo="${activo ? 1 : 0}" title="${activo ? 'Desactivar' : 'Reactivar'} programa" aria-label="${activo ? 'Desactivar' : 'Reactivar'} programa ${id}"><i class="fa-solid ${activo ? 'fa-ban' : 'fa-rotate-left'}" aria-hidden="true"></i><span class="visually-hidden">${activo ? 'Desactivar' : 'Reactivar'}</span></button>`;
+            const ver = TablaEstandar.boton({ id, clase: 'btnVerPrograma', icono: 'eye', texto: `Ver detalle del programa ${id}`, variante: 'ver' });
+            const acciones = !puedeEditar ? TablaEstandar.grupo([ver]) : TablaEstandar.grupo([
+                ver,
+                activo ? TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: `Editar programa ${id}`, variante: 'editar' }) : '',
+                TablaEstandar.boton({ id, clase: 'btnEliminar', icono: activo ? 'x-circle' : 'check-circle', texto: `${activo ? 'Desactivar' : 'Reactivar'} programa ${id}`, variante: activo ? 'desactivar' : 'activar', datos: { activo: activo ? 1 : 0 } })
+            ].filter(Boolean));
             return `<article class="organizacion-card" role="listitem">
-                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Programa de estudios · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(programa.nombre || 'Sin nombre')}</h5></div><span class="badge ${activo ? 'text-bg-success' : 'text-bg-secondary'}">${activo ? 'Activo' : 'Inactivo'}</span></div>
+                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Programa de estudios · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(programa.nombre || 'Sin nombre')}</h5></div>${TablaEstandar.badgeEstado(activo ? 'Activo' : 'Inactivo')}</div>
                 <div class="organizacion-card__details">
-                    <div class="organizacion-card__detail"><i class="fa-solid fa-building-columns" aria-hidden="true"></i><span><small>Institución</small><br>${escaparHtml(programa.institucion?.nombre || 'No asignada')}</span></div>
-                    <div class="organizacion-card__detail"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><span><small>Coordinador</small><br>${escaparHtml(nombrePersona(coordinador))}</span></div>
-                    <div class="organizacion-card__detail"><i class="fa-solid fa-users" aria-hidden="true"></i><span><small>Asistentes T1 / T2</small><br>${escaparHtml(nombrePersona(asistenteT1))} / ${escaparHtml(nombrePersona(asistenteT2))}</span></div>
+                    <div class="organizacion-card__detail"><i class="bi bi-bank" aria-hidden="true"></i><span><small>Institución</small><br>${escaparHtml(programa.institucion?.nombre || 'No asignada')}</span></div>
+                    <div class="organizacion-card__detail"><i class="bi bi-person-badge" aria-hidden="true"></i><span><small>Coordinador</small><br>${escaparHtml(nombrePersona(coordinador))}</span></div>
+                    <div class="organizacion-card__detail"><i class="bi bi-people" aria-hidden="true"></i><span><small>Asistentes T1 / T2</small><br>${escaparHtml(nombrePersona(asistenteT1))} / ${escaparHtml(nombrePersona(asistenteT2))}</span></div>
                 </div>
-                <div class="organizacion-card__footer"><div class="organizacion-card__counts" aria-label="Recursos relacionados del programa"><span class="organizacion-card__count"><i class="fa-solid fa-door-open" aria-hidden="true"></i>${totalSalas} ${totalSalas === 1 ? 'sala' : 'salas'}</span><span class="organizacion-card__count"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span></div><div class="organizacion-card__actions" aria-label="Acciones del programa">${acciones}</div></div>
+                <div class="organizacion-card__footer"><div class="organizacion-card__counts" aria-label="Recursos relacionados del programa"><span class="organizacion-card__count"><i class="bi bi-door-open" aria-hidden="true"></i>${totalSalas} ${totalSalas === 1 ? 'sala' : 'salas'}</span><span class="organizacion-card__count"><i class="bi bi-boxes" aria-hidden="true"></i>${totalBienes} ${totalBienes === 1 ? 'bien' : 'bienes'}</span></div><div class="organizacion-card__actions" aria-label="Acciones del programa">${acciones}</div></div>
             </article>`;
         }
     });
     const $listaProgramas = $('#listaProgramasEstudio');
+    const raizListaProgramas = document.getElementById('listaProgramasEstudio');
+    function actualizarLimpiezaFiltrosProgramas() {
+        const activos = Array.from(raizListaProgramas.querySelectorAll('[data-card-filter]')).some(filtro => Boolean(filtro.value));
+        const boton = raizListaProgramas.querySelector('[data-card-clear-filters]');
+        if (boton) boton.hidden = !activos;
+    }
+    raizListaProgramas.addEventListener('input', evento => {
+        if (evento.target.matches('[data-card-search]')) actualizarLimpiezaFiltrosProgramas();
+    });
+    raizListaProgramas.addEventListener('change', actualizarLimpiezaFiltrosProgramas);
+    raizListaProgramas.addEventListener('click', evento => {
+        const boton = evento.target.closest('[data-card-clear-filters]');
+        if (!boton) return;
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        raizListaProgramas.querySelectorAll('[data-card-filter]').forEach(filtro => { filtro.value = ''; });
+        listaProgramas.filtrar(raizListaProgramas.querySelector('[data-card-search]')?.value || '');
+        actualizarLimpiezaFiltrosProgramas();
+    }, true);
+    actualizarLimpiezaFiltrosProgramas();
     let solicitudDetallePrograma = 0;
     let programaDetalleActual = null;
     function cargarDetallePrograma(id) {
@@ -92,7 +121,8 @@ $(document).ready(function () {
             const nombrePersona = persona => persona ? `${persona.apellido || ''} ${persona.nombre || ''}`.trim() || 'Sin asignar' : 'Sin asignar';
             $('#detalleProgramaNombre').text(programa.nombre || 'Sin nombre');
             $('#detalleProgramaInstitucion').text(programa.institucion?.nombre || 'Sin institución');
-            $('#detalleProgramaEstado').text(programa.st_registro ? 'Activo' : 'Inactivo');
+            const programaActivo = programa.st_registro === true || Number(programa.st_registro) === 1;
+            $('#detalleProgramaEstado').html(TablaEstandar.badgeEstado(programaActivo ? 'Activo' : 'Inactivo'));
             $('#detalleProgramaSalas').text(Number(programa.salas_count || 0));
             $('#detalleProgramaBienes').text(Number(programa.bienes_count || 0));
             $('#detalleProgramaCoordinador').text(nombrePersona(programa.coordinador_area || programa.coordinadorArea));
@@ -169,7 +199,9 @@ $(document).ready(function () {
         $('#idCoordinadorArea').val('');
         $('#idAsistenteAreaT1').val('');
         $('#idAsistenteAreaT2').val('');
-        $('#btnGuardarProgramaEstudio').text('Guardar');
+        actualizarEtiquetaGuardar('Guardar');
+        $('#agregarProgramaEstudioLabel').text('Nuevo programa');
+        $('#subtituloProgramaEstudioModal').text('Registre la institución, descripción y responsables del programa.');
     }
 
     function valorSelect(selector) {
@@ -256,7 +288,9 @@ $(document).ready(function () {
             conservarResponsableHistorico('#idCoordinadorArea', programa.coordinador_area || programa.coordinadorArea, programa.idCoordinadorArea);
             conservarResponsableHistorico('#idAsistenteAreaT1', programa.asistente_area_t1 || programa.asistenteAreaT1, programa.idAsistenteAreaT1);
             conservarResponsableHistorico('#idAsistenteAreaT2', programa.asistente_area_t2 || programa.asistenteAreaT2, programa.idAsistenteAreaT2);
-            $('#btnGuardarProgramaEstudio').text('Actualizar');
+            actualizarEtiquetaGuardar('Actualizar');
+            $('#agregarProgramaEstudioLabel').text('Editar programa');
+            $('#subtituloProgramaEstudioModal').text('Revise la institución, descripción y responsables del programa.');
             modalProgramaEstudio.show();
         });
     });

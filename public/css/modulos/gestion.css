@@ -7,6 +7,17 @@
 
 .ayuda-breve { display: flex; gap: .6rem; align-items: flex-start; padding: .7rem .85rem; border: 1px solid var(--border); border-left: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--muted); color: var(--foreground); font-size: .85rem; }
 .ayuda-breve > i { color: var(--primary); margin-top: .15rem; }
+.ayuda-breve--contextual { align-items: center; }
+.ayuda-breve--contextual .ayuda-breve__contenido { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); flex: 1 1 auto; gap: .75rem 1rem; min-width: 0; }
+.ayuda-breve--contextual .ayuda-breve__bloque { min-width: 0; margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.ayuda-breve--contextual .ayuda-breve__bloque + .ayuda-breve__bloque { padding-left: 1rem; border-left: 1px solid var(--border); }
+.ayuda-breve--contextual .ayuda-breve__etiqueta { font-weight: 700; color: var(--foreground); }
+.ayuda-breve--contextual .ayuda-breve__bloque i { margin-inline: .12rem; color: var(--primary); }
+@media (max-width: 767.98px) {
+    .ayuda-breve--contextual { align-items: flex-start; }
+    .ayuda-breve--contextual .ayuda-breve__contenido { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+    .ayuda-breve--contextual .ayuda-breve__bloque + .ayuda-breve__bloque { padding: .5rem 0 0; border-top: 1px solid var(--border); border-left: 0; }
+}
 
 .panel-tema { background: var(--card); color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .texto-suave { color: var(--muted-foreground); }
@@ -92,7 +103,7 @@
 @media (max-width: 575.98px) { .catalogo-pestanas .catalog-tab { flex: 1 1 calc(50% - .5rem); justify-content: center; } .tabla-filtros__resumen { margin-left: 0; width: 100%; } }
 
 /* Secciones de formulario y rejilla de detalle (modales) */
-.seccion-formulario { padding: .85rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--muted) 55%, transparent); }
-.seccion-formulario > legend { float: none; width: auto; margin: 0 0 .6rem; padding: 0 .4rem; font-size: .85rem; font-weight: 700; color: var(--foreground); }
+.seccion-formulario { min-width: 0; padding: 1.15rem 1rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: color-mix(in oklab, var(--muted) 55%, transparent); }
+.seccion-formulario > legend { display: flex; float: none; width: max-content; max-width: 100%; align-items: center; gap: .4rem; margin: -1.75rem 0 .85rem .25rem; padding: 0 .45rem; color: var(--foreground); background: var(--card); font-size: .85rem; font-weight: 700; line-height: 1.35; }
 .seccion-formulario > legend i { margin-right: .4rem; color: var(--primary); }
 .badge-suave-azul { background: color-mix(in oklab, var(--primary) 16%, transparent); color: var(--foreground); border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent); }

@@ -6,23 +6,24 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/modulos/gestion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/modulos/gestion-dialogos.css') }}">
 @endpush
 
 @section('content')
     @php $puedeEditar = (bool) ($puedeInventariar ?? false); @endphp
-    <div class="surface-card p-3 p-md-4 inventario-page">
+    <div class="surface-card p-3 p-md-4 inventario-page tabla-estandar">
         <div id="inventarioContextualStatus" class="alert alert-warning" role="status" hidden>
             El inventario no esta disponible para esta cuenta. Puedes continuar con el listado autorizado.
         </div>
         @if (!($inventarioContextualDisponible ?? true))
             <div class="alert alert-warning" role="status">El registro ya no está disponible para tu ámbito.</div>
         @endif
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <header class="modulo-cabecera">
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
                 <div>
-                    <h4>Gestión de inventarios</h4>
-                    <p>Registre, revise y cierre los inventarios por sala.</p>
+                    <h4>INVENTARIOS</h4>
+                    <p>Consulte inventarios por unidad, sala y periodo; abra un registro para revisar sus bienes y responsables.</p>
                 </div>
             </div>
             @if ($puedeEditar)
@@ -32,6 +33,14 @@
             @else
                 <span class="text-muted small" role="status">El permiso funcional «inventariar» es necesario para crear o modificar inventarios.</span>
             @endif
+        </header>
+
+        <div class="ayuda-breve ayuda-breve--contextual mb-3">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <div class="ayuda-breve__contenido">
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Información:</span> Cada registro reúne el periodo, la unidad, la sala, responsables, fechas y estado del inventario.</p>
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Acciones por fila:</span> <i class="bi bi-eye" aria-hidden="true"></i> detalle; según estado y permiso, <i class="bi bi-pencil" aria-hidden="true"></i> editar, <i class="bi bi-check-circle" aria-hidden="true"></i> cerrar o reabrir, <i class="bi bi-slash-circle" aria-hidden="true"></i> anular y <i class="bi bi-x-circle" aria-hidden="true"></i> desactivar.</p>
+            </div>
         </div>
 
         <div class="row g-3 mb-3 align-items-end inventario-filtros-principales">
@@ -91,7 +100,7 @@
         </details>
 
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3 inventario-filtros-acciones">
-            <button id="btnLimpiarFiltrosInventario" type="button" class="btn btn-outline-secondary">Limpiar filtros</button>
+            <button id="btnLimpiarFiltrosInventario" type="button" class="btn btn-sm btn-link" hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar</button>
             <div class="form-check form-switch">
                 <input class="form-check-input" type="checkbox" role="switch" id="mostrarAnuladosInventario" @checked(session('inventarios.mostrar_anulados', false))>
                 <label class="form-check-label" for="mostrarAnuladosInventario">Mostrar inventarios anulados</label>
@@ -102,22 +111,22 @@
             <div id="inventarioTableStatus" class="inventario-table-status" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                 <span data-inventario-table-message>Cargando inventarios…</span>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-inventario-table-retry hidden><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Reintentar</button>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-inventario-table-retry hidden><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Reintentar</button>
             </div>
-            <table id="dtInventario" class="table table-striped table-hover align-middle">
+            <table id="dtInventario" class="table table-hover align-middle tabla-estandar__tabla">
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Programa / dependencia</th>
-                        <th>Sala</th>
-                        <th>Correlativo</th>
-                        <th>Responsables</th>
-                        <th>Fecha</th>
-                        <th>Fecha cierre</th>
-                        <th>Fecha anulación</th>
-                        <th>Estado</th>
+                        <th class="text-center">ID</th>
+                        <th>PROGRAMA / DEPENDENCIA</th>
+                        <th>SALA</th>
+                        <th>CORRELATIVO</th>
+                        <th>RESPONSABLES</th>
+                        <th>FECHA</th>
+                        <th>FECHA CIERRE</th>
+                        <th>FECHA ANULACIÓN</th>
+                        <th>ESTADO</th>
                         <th class="inventario-col-orden-interno" aria-hidden="true"></th>
-                        <th class="text-center">Acciones</th>
+                        <th class="text-center">ACCIONES</th>
                     </tr>
                 </thead>
                 <tbody id="datosInventario"></tbody>
@@ -133,10 +142,13 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('vendor/datatables/dataTables.bootstrap5.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/tabla-estandar.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modulos/inventario.css') }}">
 @endpush
 
 @push('scripts')
+    <script src="{{ asset('js/tabla-estandar.js') }}"></script>
+    <script src="{{ asset('js/modulos/detalle-tabla-accesible.js') }}"></script>
     <script>
         window.puedeEditar = @json($puedeEditar);
         window.puedeInventariar = @json((bool) ($puedeInventariar ?? false));

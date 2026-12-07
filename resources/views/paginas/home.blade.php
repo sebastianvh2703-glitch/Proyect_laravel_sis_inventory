@@ -5,8 +5,14 @@
 @section('seccion', 'Principal')
 
 @section('content')
-    <div class="row g-4">
-        <div class="col-md-3">
+    <header class="modulo-cabecera">
+        <div class="modulo-titulo">
+            <span class="modulo-icono"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>
+            <div><h4>RESUMEN INSTITUCIONAL</h4><p>Revise los indicadores y la actividad reciente disponibles en su ámbito organizacional.</p></div>
+        </div>
+    </header>
+    <div class="row g-3 g-lg-4">
+        <div class="col-6 col-md-3">
             <div class="surface-card dashboard-card">
                 <div class="dashboard-card__head">
                     <span>Bienes activos</span>
@@ -16,7 +22,7 @@
             </div>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-6 col-md-3">
             <div class="surface-card dashboard-card">
                 <div class="dashboard-card__head">
                     <span>Programas</span>
@@ -26,7 +32,7 @@
             </div>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-6 col-md-3">
             <div class="surface-card dashboard-card">
                 <div class="dashboard-card__head">
                     <span>Salas</span>
@@ -36,7 +42,7 @@
             </div>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-6 col-md-3">
             <div class="surface-card dashboard-card">
                 <div class="dashboard-card__head">
                     <span>Inventarios</span>
@@ -53,15 +59,15 @@
                 <h5 class="mb-3">Estado de inventarios</h5>
                 <div class="d-flex flex-column gap-2">
                     <div class="d-flex justify-content-between align-items-center">
-                        <span class="badge bg-success-subtle text-success">ABIERTO</span>
+                        <span class="status-pill status-pill--success">ABIERTO</span>
                         <strong>{{ $totales['abiertos'] }}</strong>
                     </div>
                     <div class="d-flex justify-content-between align-items-center">
-                        <span class="badge bg-primary-subtle text-primary">CERRADO</span>
+                        <span class="status-pill">CERRADO</span>
                         <strong>{{ $totales['cerrados'] }}</strong>
                     </div>
                     <div class="d-flex justify-content-between align-items-center">
-                        <span class="badge bg-danger-subtle text-danger">ANULADO</span>
+                        <span class="status-pill status-pill--danger">ANULADO</span>
                         <strong>{{ $totales['anulados'] }}</strong>
                     </div>
                 </div>

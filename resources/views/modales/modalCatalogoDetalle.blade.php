@@ -37,7 +37,7 @@
                         </article>
                         <article class="organizacion-detail-item" data-detail-field="estado">
                             <span><i class="bi bi-check-circle" aria-hidden="true"></i>Estado</span>
-                            <div><span id="detalleCatalogoEstado" class="badge rounded-pill badge-suave-verde"></span></div>
+                            <div id="detalleCatalogoEstado" aria-live="polite"></div>
                         </article>
                         <article class="organizacion-detail-item" data-detail-field="relacionados">
                             <span><i class="bi bi-link-45deg" aria-hidden="true"></i>Registros relacionados</span>

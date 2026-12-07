@@ -1,5 +1,10 @@
 $(document).ready(function () {
     const puedeEditar = !!window.puedeEditar;
+    const actualizarEtiquetaGuardar = texto => {
+        const etiqueta = $('#btnGuardarBien').find('[data-submit-label]');
+        if (etiqueta.length) etiqueta.text(texto);
+        else $('#btnGuardarBien').text(texto);
+    };
     const btnNuevoBien = document.querySelector('[data-bs-target="#agregarBien"]');
 
     if (btnNuevoBien) {
@@ -7,6 +12,7 @@ $(document).ready(function () {
     }
     const modalBien = new bootstrap.Modal(document.getElementById('agregarBien'));
     const modalDetalleBien = new bootstrap.Modal(document.getElementById('detalleBien'));
+    let referenciasHistoricasActuales = [];
     const escaparTexto = function (valor) {
         return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
             return {
@@ -21,6 +27,9 @@ $(document).ready(function () {
     const formatearTexto = function (valor, reemplazo = 'Sin dato') {
         return valor === null || valor === undefined || valor === '' ? reemplazo : escaparTexto(valor);
     };
+    function insigniaEstadoBien(valor) {
+        return TablaEstandar.badgeEstado(String(valor ?? '').trim() || 'Sin estado');
+    }
     const botonesDisponibles = $.fn.dataTable.ext.buttons || {};
     const exportacionHTML5Disponible = ['copyHtml5', 'excelHtml5', 'pdfHtml5']
         .every(function (nombre) { return Object.prototype.hasOwnProperty.call(botonesDisponibles, nombre); });
@@ -60,10 +69,7 @@ $(document).ready(function () {
         ordering: true,
         order: [[10, 'asc'], [0, 'desc']],
         responsive: false,
-        scrollX: true,
-        scrollY: '60vh',
-        scrollCollapse: true,
-        autoWidth: true,
+        autoWidth: false,
         layout: {
             topStart: ['pageLength', 'buttons'],
             topEnd: 'search',
@@ -79,45 +85,62 @@ $(document).ready(function () {
             { extend: 'pdfHtml5', text: 'PDF', exportOptions: exportOptionsBienes }
         ] : [],
         columns: [
-            { data: 'idBien', render: formatearTexto },
-            { data: 'sala', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'No asignada'; } },
-            { data: 'grupos', render: function (data) { return Array.isArray(data) && data.length ? data.map(grupo => escaparTexto(grupo.nombre)).join(', ') : 'Sin grupo'; } },
-            { data: 'tipo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin tipo'; } },
-            { data: 'estado', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin estado'; } },
-            { data: 'cbi', render: function (data) { return formatearTexto(data, 'S/N'); } },
-            { data: 'codigoPatrimonial', render: function (data) { return formatearTexto(data, 'S/N'); } },
-            { data: 'color', render: function (data) { return formatearTexto(data, 'S/N'); } },
-            { data: 'descripcion', render: function (data) { return formatearTexto(data, 'S/N'); } },
-            { data: 'estado_operativo.nombre', defaultContent: 'Pendiente de clasificación', render: function (data) { return formatearTexto(data, 'Pendiente de clasificación'); } },
-            { data: 'st_registro', render: function (data, type) {
+            { data: 'idBien', width: '4.375rem', className: 'col-centro col-id bien-col-id', render: function (data, type) {
+                return type === 'display' ? '<span class="tabla-id">#' + formatearTexto(data) + '</span>' : data;
+            } },
+            { data: 'sala', width: '6.875rem', className: 'bien-col-sala', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'No asignada'; } },
+            { data: 'grupos', width: '6.25rem', className: 'bien-col-grupos', render: function (data) { return Array.isArray(data) && data.length ? data.map(grupo => escaparTexto(grupo.nombre)).join(', ') : 'Sin grupo'; } },
+            { data: 'tipo', width: '5.625rem', className: 'bien-col-tipo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin tipo'; } },
+            { data: 'estado', width: '6.25rem', className: 'bien-col-estado-fisico', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin estado'; } },
+            { data: 'cbi', width: '5rem', className: 'bien-col-cbi', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'codigoPatrimonial', width: '9.375rem', className: 'bien-col-codigo', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'color', width: '5rem', className: 'bien-col-color', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'descripcion', width: '8rem', className: 'col-principal bien-col-descripcion', render: function (data, type) {
+                if (type !== 'display') return data || '';
+                return '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="tabla-texto">' + formatearTexto(data, 'Sin descripción') + '</span></span>';
+            } },
+            { data: 'estado_operativo.nombre', width: '8.125rem', className: 'bien-col-operativo', defaultContent: 'Pendiente de clasificación', render: function (data) { return formatearTexto(data, 'Pendiente de clasificación'); } },
+            { data: 'st_registro', width: '5.625rem', className: 'col-centro col-estado bien-col-estado', render: function (data, type) {
+                if (type === 'filter') return data ? 'Activo' : 'Inactivo';
                 if (type !== 'display' && type !== 'filter') return data ? 0 : 1;
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idBien', orderable: false, render: function (id, type, row) {
-                const verBtn = `<button type="button" class="btn btn-sm btn-outline-info btnVer" data-id="${id}"><i class="bi bi-eye"></i></button>`;
+            { data: 'idBien', width: '6rem', className: 'col-centro col-acciones bien-col-acciones', orderable: false, render: function (id, type, row) {
+                const idSeguro = escaparTexto(id);
+                const verBtn = TablaEstandar.boton({ id: idSeguro, clase: 'btnVer', icono: 'eye', texto: `Ver detalle del bien ${idSeguro}`, variante: 'ver' });
                 if (!puedeEditar) {
-                    return `<div class="d-flex justify-content-center gap-2">${verBtn}</div>`;
+                    return TablaEstandar.grupo([verBtn]);
                 }
 
                 const botonEstado = row.st_registro
-                    ? '<button type="button" class="btn btn-sm btn-outline-danger btnEliminar" data-id="' + id + '" title="Desactivar"><i class="bi bi-trash"></i></button>'
-                    : '<button type="button" class="btn btn-sm btn-outline-success btnEliminar" data-id="' + id + '" title="Activar"><i class="bi bi-check-lg"></i></button>';
+                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnEliminar', icono: 'x-circle', texto: `Desactivar bien ${idSeguro}`, variante: 'desactivar' })
+                    : TablaEstandar.boton({ id: idSeguro, clase: 'btnEliminar', icono: 'check-circle', texto: `Activar bien ${idSeguro}`, variante: 'activar' });
                 const botonEditar = row.st_registro
-                    ? '<button type="button" class="btn btn-sm btn-outline-primary btnEditar" data-id="' + id + '" title="Editar"><i class="bi bi-pencil"></i></button>' : '';
-                return '<div class="d-flex justify-content-center gap-2">' + verBtn + botonEditar + botonEstado + '</div>';
+                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnEditar', icono: 'pencil', texto: `Editar bien ${idSeguro}`, variante: 'editar' }) : '';
+                return TablaEstandar.grupo([verBtn, botonEditar, botonEstado].filter(Boolean));
             } }
         ]
     });
+    TablaEstandar.plegable(table, $contenedorBienes[0], [
+        [0, 70, 'ID'], [1, 110, 'Sala'], [2, 100, 'Grupos'], [3, 90, 'Tipo'], [4, 100, 'Estado físico'],
+        [5, 80, 'CBI'], [6, 150, 'Código patrimonial'], [7, 80, 'Color'], [9, 130, 'Estado operativo'], [10, 90, 'Estado']
+    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 70, 1: 110, 2: 100, 3: 90, 4: 100, 5: 80, 6: 150, 7: 80, 8: 128, 9: 130, 10: 90, 11: 96 } });
+    window.configurarDetalleAccesibleTabla?.(table, 'bienes');
     const parametrosBienes = new URLSearchParams(window.location.search);
     let bienQuerySala = parametrosBienes.get('idSala') || '';
     let bienQueryGrupo = parametrosBienes.get('idGrupo') || '';
     let bienQueryPrograma = parametrosBienes.get('idProgramaEstudio') || '';
-    if (bienQuerySala || bienQueryGrupo || bienQueryPrograma) {
-        $('#bienFiltroActivo').prop('hidden', false);
+    function actualizarFiltrosBienes() {
+        const filtroRutaActivo = Boolean(bienQuerySala || bienQueryGrupo || bienQueryPrograma);
+        const filtrosLocalesActivos = $('#filtroBienPrograma, #filtroBienSala, #filtroBienGrupo, #filtroBienTipo, #filtroBienEstado, #filtroBienEstadoOperativo')
+            .toArray().some(select => Boolean(select.value));
+        $('#bienFiltroActivo').prop('hidden', !filtroRutaActivo);
         $('#bienFiltroActivoTexto').text(bienQueryPrograma
             ? `Filtro activo: programa #${bienQueryPrograma}`
-            : (bienQuerySala ? `Filtro activo: sala #${bienQuerySala}` : `Filtro activo: grupo #${bienQueryGrupo}`));
+            : (bienQuerySala ? `Filtro activo: sala #${bienQuerySala}` : (bienQueryGrupo ? `Filtro activo: grupo #${bienQueryGrupo}` : '')));
+        $('#limpiarFiltrosBienes').prop('hidden', !(filtroRutaActivo || filtrosLocalesActivos));
     }
+    actualizarFiltrosBienes();
 
     function poblarFiltroBienes(selector, opciones, placeholder, seleccion = '') {
         const $select = $(selector);
@@ -133,11 +156,11 @@ $(document).ready(function () {
         const buscar = crearFiltroExactoDataTable(valor, obtenerValores);
         table.column(indice).search(buscar).draw();
     }
-    $('#filtroBienSala').on('change', () => aplicarFiltroColumnaBienes('#filtroBienSala', 1, bien => bien.sala?.idSala));
-    $('#filtroBienGrupo').on('change', () => aplicarFiltroColumnaBienes('#filtroBienGrupo', 2, bien => (bien.grupos || []).map(grupo => grupo.idGrupo)));
-    $('#filtroBienTipo').on('change', () => aplicarFiltroColumnaBienes('#filtroBienTipo', 3, bien => bien.tipo?.idTipo));
-    $('#filtroBienEstado').on('change', () => aplicarFiltroColumnaBienes('#filtroBienEstado', 4, bien => bien.estado?.idEstado));
-    $('#filtroBienEstadoOperativo').on('change', () => aplicarFiltroColumnaBienes('#filtroBienEstadoOperativo', 9, bien => bien.estado_operativo?.idEstadoOperativo));
+    $('#filtroBienSala').on('change', () => { aplicarFiltroColumnaBienes('#filtroBienSala', 1, bien => bien.sala?.idSala); actualizarFiltrosBienes(); });
+    $('#filtroBienGrupo').on('change', () => { aplicarFiltroColumnaBienes('#filtroBienGrupo', 2, bien => (bien.grupos || []).map(grupo => grupo.idGrupo)); actualizarFiltrosBienes(); });
+    $('#filtroBienTipo').on('change', () => { aplicarFiltroColumnaBienes('#filtroBienTipo', 3, bien => bien.tipo?.idTipo); actualizarFiltrosBienes(); });
+    $('#filtroBienEstado').on('change', () => { aplicarFiltroColumnaBienes('#filtroBienEstado', 4, bien => bien.estado?.idEstado); actualizarFiltrosBienes(); });
+    $('#filtroBienEstadoOperativo').on('change', () => { aplicarFiltroColumnaBienes('#filtroBienEstadoOperativo', 9, bien => bien.estado_operativo?.idEstadoOperativo); actualizarFiltrosBienes(); });
     $('#filtroBienPrograma').on('change', function () {
         const nuevoPrograma = String($(this).val() || '');
         if (nuevoPrograma !== bienQueryPrograma) {
@@ -152,20 +175,19 @@ $(document).ready(function () {
         bienQueryPrograma = nuevoPrograma;
         if (bienQueryPrograma) parametrosBienes.set('idProgramaEstudio', bienQueryPrograma);
         else parametrosBienes.delete('idProgramaEstudio');
-        const tieneFiltroRuta = !!(bienQueryPrograma || bienQuerySala || bienQueryGrupo);
-        $('#bienFiltroActivo').prop('hidden', !tieneFiltroRuta);
-        $('#bienFiltroActivoTexto').text(bienQueryPrograma
-            ? `Filtro activo: programa #${bienQueryPrograma}`
-            : (bienQuerySala ? `Filtro activo: sala #${bienQuerySala}` : (bienQueryGrupo ? `Filtro activo: grupo #${bienQueryGrupo}` : '')));
+        actualizarFiltrosBienes();
         history.replaceState({}, '', `${window.location.pathname}${parametrosBienes.toString() ? '?' + parametrosBienes.toString() : ''}`);
         listarBienes();
     });
     $('#limpiarFiltrosBienes').on('click', function () {
-        if (bienQuerySala || bienQueryGrupo || bienQueryPrograma) {
-            $('#quitarFiltroBien').trigger('click');
-            return;
-        }
         $('#filtroBienPrograma, #filtroBienSala, #filtroBienGrupo, #filtroBienTipo, #filtroBienEstado, #filtroBienEstadoOperativo').val('');
+        bienQuerySala = '';
+        bienQueryGrupo = '';
+        bienQueryPrograma = '';
+        parametrosBienes.delete('idProgramaEstudio');
+        parametrosBienes.delete('idSala');
+        parametrosBienes.delete('idGrupo');
+        history.replaceState({}, '', `${window.location.pathname}${parametrosBienes.toString() ? '?' + parametrosBienes.toString() : ''}`);
         [
             ['#filtroBienSala', 1, bien => bien.sala?.idSala],
             ['#filtroBienGrupo', 2, bien => (bien.grupos || []).map(grupo => grupo.idGrupo)],
@@ -173,14 +195,22 @@ $(document).ready(function () {
             ['#filtroBienEstado', 4, bien => bien.estado?.idEstado],
             ['#filtroBienEstadoOperativo', 9, bien => bien.estado_operativo?.idEstadoOperativo]
         ].forEach(([selector, indice, obtenerValores]) => aplicarFiltroColumnaBienes(selector, indice, obtenerValores));
+        actualizarFiltrosBienes();
+        listarBienes();
     });
     $('#quitarFiltroBien').on('click', function () {
         parametrosBienes.delete('idProgramaEstudio');
         parametrosBienes.delete('idSala');
         parametrosBienes.delete('idGrupo');
         bienQueryPrograma = '';
+        bienQuerySala = '';
+        bienQueryGrupo = '';
+        $('#filtroBienPrograma, #filtroBienSala, #filtroBienGrupo').val('');
+        aplicarFiltroColumnaBienes('#filtroBienSala', 1, bien => bien.sala?.idSala);
+        aplicarFiltroColumnaBienes('#filtroBienGrupo', 2, bien => (bien.grupos || []).map(grupo => grupo.idGrupo));
+        actualizarFiltrosBienes();
         history.replaceState({}, '', `${window.location.pathname}${parametrosBienes.toString() ? '?' + parametrosBienes.toString() : ''}`);
-        window.location.reload();
+        listarBienes();
     });
 
     const botonesExportacion = new WeakMap();
@@ -246,6 +276,169 @@ $(document).ready(function () {
     let solicitudMarcasActual = 0;
     let solicitudGruposActual = 0;
     let solicitudModelosActual = 0;
+    let gruposDisponibles = [];
+    let gruposCargando = false;
+    let errorCargaGrupos = false;
+
+    function renderizarAmbitoRegistro(salas = []) {
+        const contenedor = document.querySelector('#bienAmbitoRegistroInfo');
+        const detalle = document.querySelector('#bienAmbitoRegistroDetalle');
+        const mensaje = document.querySelector('#bienAmbitoRegistroMensaje');
+        if (!contenedor || contenedor.dataset.esAdministrador === 'true' || !detalle || !mensaje) return;
+
+        detalle.replaceChildren();
+        const unidades = new Map();
+        (Array.isArray(salas) ? salas : []).forEach(sala => {
+            const programa = sala.programa_estudio || sala.programaEstudio;
+            const dependencia = sala.dependencia;
+            const unidad = programa?.nombre
+                ? { tipo: 'Programa', nombre: programa.nombre }
+                : dependencia?.nombre
+                    ? { tipo: 'Dependencia', nombre: dependencia.nombre }
+                    : { tipo: 'Ámbito autorizado', nombre: '' };
+            const clave = `${unidad.tipo}:${unidad.nombre}`;
+            if (!unidades.has(clave)) unidades.set(clave, { ...unidad, salas: new Set() });
+            if (sala.nombre) unidades.get(clave).salas.add(String(sala.nombre));
+        });
+
+        if (unidades.size === 0) {
+            mensaje.textContent = 'No hay salas activas disponibles en tus ámbitos para registrar bienes.';
+            detalle.hidden = true;
+            return;
+        }
+
+        mensaje.textContent = 'Estas son las salas disponibles dentro de tus ámbitos autorizados:';
+        unidades.forEach(unidad => {
+            const fila = document.createElement('div');
+            fila.className = 'bien-ambito-info__unidad';
+            const etiqueta = document.createElement('strong');
+            etiqueta.textContent = unidad.nombre ? `${unidad.tipo}: ${unidad.nombre}. ` : `${unidad.tipo}: `;
+            const nombresSalas = document.createElement('span');
+            nombresSalas.textContent = `Salas autorizadas: ${Array.from(unidad.salas).join(', ') || 'Sin salas activas'}.`;
+            fila.append(etiqueta, nombresSalas);
+            detalle.append(fila);
+        });
+        detalle.hidden = false;
+    }
+
+    function actualizarEstadoGrupos(mensaje, tipo = 'info') {
+        const estado = document.querySelector('#estadoGruposBien');
+        if (!estado) return;
+        estado.textContent = mensaje;
+        estado.classList.toggle('text-danger', tipo === 'error');
+        estado.classList.toggle('text-muted', tipo === 'info');
+    }
+
+    function actualizarSeleccionGrupos(ids) {
+        const select = document.querySelector('#idGruposBien');
+        if (!select) return;
+        const disponibles = new Set(Array.from(select.options, opcion => String(opcion.value)));
+        const seleccionados = Array.from(new Set((ids || []).map(String))).filter(id => disponibles.has(id));
+        $(select).val(seleccionados);
+
+        const seleccionVisual = document.querySelector('#gruposBienSeleccionados');
+        if (!seleccionVisual) return;
+        seleccionVisual.replaceChildren();
+        seleccionados.forEach(id => {
+            const grupo = gruposDisponibles.find(item => String(item.idGrupo) === id);
+            if (!grupo) return;
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'bien-grupos-selector__chip';
+            chip.dataset.idGrupo = id;
+            chip.setAttribute('aria-label', `Quitar grupo ${grupo.nombre || 'seleccionado'}`);
+            chip.textContent = `${grupo.nombre || 'Grupo'} ×`;
+            seleccionVisual.append(chip);
+        });
+        seleccionVisual.hidden = seleccionados.length === 0;
+    }
+
+    function renderizarOpcionesGrupos() {
+        const lista = document.querySelector('#opcionesGruposBien');
+        const busqueda = document.querySelector('#buscarGruposBien');
+        if (!lista || !busqueda) return;
+        lista.replaceChildren();
+
+        const aviso = texto => {
+            const elemento = document.createElement('p');
+            elemento.className = 'bien-grupos-selector__aviso mb-0';
+            elemento.textContent = texto;
+            lista.append(elemento);
+        };
+
+        if (gruposCargando) return aviso('Cargando grupos…');
+        if (errorCargaGrupos) {
+            aviso('No se pudieron cargar los grupos de esta sala.');
+            const reintentar = document.createElement('button');
+            reintentar.type = 'button';
+            reintentar.className = 'btn btn-sm btn-outline-primary m-2';
+            reintentar.textContent = 'Reintentar';
+            reintentar.addEventListener('click', () => llenarSelectGrupos($('#idSalaBien').val(), null));
+            lista.append(reintentar);
+            return;
+        }
+        if (!$('#idSalaBien').val()) return aviso('Selecciona una sala para consultar sus grupos.');
+
+        const termino = busqueda.value.trim().toLocaleLowerCase('es');
+        const coincidencias = gruposDisponibles.filter(grupo => String(grupo.nombre || '').toLocaleLowerCase('es').includes(termino));
+        if (!coincidencias.length) return aviso(termino ? 'No hay grupos que coincidan con la búsqueda.' : 'Esta sala no tiene grupos disponibles.');
+
+        const seleccionados = new Set(($('#idGruposBien').val() || []).map(String));
+        coincidencias.forEach(grupo => {
+            const etiqueta = document.createElement('label');
+            etiqueta.className = 'bien-grupos-selector__opcion';
+            const check = document.createElement('input');
+            check.type = 'checkbox';
+            check.className = 'form-check-input';
+            check.value = String(grupo.idGrupo);
+            check.checked = seleccionados.has(String(grupo.idGrupo));
+            check.addEventListener('change', function () {
+                const actual = new Set(($('#idGruposBien').val() || []).map(String));
+                if (this.checked) actual.add(this.value);
+                else actual.delete(this.value);
+                actualizarSeleccionGrupos(Array.from(actual));
+                renderizarOpcionesGrupos();
+            });
+            const nombre = document.createElement('span');
+            nombre.textContent = grupo.nombre || 'Grupo sin nombre';
+            etiqueta.append(check, nombre);
+            lista.append(etiqueta);
+        });
+    }
+
+    function abrirMenuGrupos(abierto) {
+        const menu = document.querySelector('#menuGruposBien');
+        const busqueda = document.querySelector('#buscarGruposBien');
+        const boton = document.querySelector('#alternarGruposBien');
+        const estado = document.querySelector('#estadoGruposBien');
+        if (!menu || !busqueda || !boton) return;
+        const mostrar = abierto ?? menu.hidden;
+        menu.hidden = !mostrar;
+        if (estado) estado.hidden = mostrar;
+        busqueda.setAttribute('aria-expanded', String(mostrar));
+        boton.setAttribute('aria-expanded', String(mostrar));
+        if (mostrar) renderizarOpcionesGrupos();
+    }
+
+    $('#buscarGruposBien').on('focus input', function () {
+        abrirMenuGrupos(true);
+        renderizarOpcionesGrupos();
+    });
+    $('#alternarGruposBien').on('click', function () {
+        abrirMenuGrupos();
+        if (!document.querySelector('#menuGruposBien')?.hidden) $('#buscarGruposBien').trigger('focus');
+    });
+    $('#gruposBienSeleccionados').on('click', '.bien-grupos-selector__chip', function () {
+        const id = String(this.dataset.idGrupo || '');
+        actualizarSeleccionGrupos(($('#idGruposBien').val() || []).filter(actual => String(actual) !== id));
+        renderizarOpcionesGrupos();
+    });
+    $('#buscarGruposBien').on('keydown', function (event) {
+        if (event.key === 'Escape') abrirMenuGrupos(false);
+    });
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest('.bien-grupos-selector')) abrirMenuGrupos(false);
+    });
 
     function llenarSelectSalas(salaActual, idSalaActual, formulario = solicitudFormularioActual) {
         const solicitud = ++solicitudSalasActual;
@@ -257,6 +450,7 @@ $(document).ready(function () {
 
             poblarSelect('#idSalaBien', response.listar || [], 'idSala', 'nombre', 'Seleccione una sala');
             conservarOpcionActual('#idSalaBien', salaActual, idSalaActual);
+            renderizarAmbitoRegistro(response.listar || []);
         });
     }
 
@@ -270,11 +464,21 @@ $(document).ready(function () {
 
         const solicitud = ++solicitudGruposActual;
         const select = $('#idGruposBien').empty();
+        gruposDisponibles = [];
+        gruposCargando = false;
+        errorCargaGrupos = false;
+        actualizarSeleccionGrupos([]);
+        $('#buscarGruposBien').val('');
 
         if (!salaSolicitada) {
+            actualizarEstadoGrupos('Seleccione una sala para consultar sus grupos.');
+            renderizarOpcionesGrupos();
             return $.Deferred().resolve().promise();
         }
 
+        gruposCargando = true;
+        actualizarEstadoGrupos('Cargando los grupos de la sala…');
+        renderizarOpcionesGrupos();
         const peticion = $.get(window.urlListarGrupos, { selector: 1, id_sala: salaSolicitada });
         peticion.done(function (response) {
             if (formulario !== solicitudFormularioActual || solicitud !== solicitudGruposActual || String($('#idSalaBien').val() || '') !== salaSolicitada) {
@@ -286,15 +490,26 @@ $(document).ready(function () {
                 if (String(grupo.idSala || '') === String(idSala)) opciones.set(String(grupo.idGrupo), grupo);
             });
             select.empty();
-            opciones.forEach(grupo => select.append($('<option>').val(grupo.idGrupo).text(grupo.nombre || 'Grupo histórico')));
-            select.val((gruposActuales || []).filter(grupo => String(grupo.idSala || idSala) === String(idSala)).map(grupo => String(grupo.idGrupo)));
+            gruposDisponibles = Array.from(opciones.values());
+            gruposDisponibles.forEach(grupo => select.append($('<option>').val(grupo.idGrupo).text(grupo.nombre || 'Grupo histórico')));
+            gruposCargando = false;
+            errorCargaGrupos = false;
+            const idsActuales = (gruposActuales || []).filter(grupo => String(grupo.idSala || idSala) === String(idSala)).map(grupo => String(grupo.idGrupo));
+            actualizarSeleccionGrupos(idsActuales);
+            actualizarEstadoGrupos(gruposDisponibles.length
+                ? `${gruposDisponibles.length} grupos disponibles. Busca por nombre o despliega la lista.`
+                : 'Esta sala no tiene grupos disponibles.');
+            renderizarOpcionesGrupos();
         });
 
         peticion.fail(function () {
             if (formulario !== solicitudFormularioActual || solicitud !== solicitudGruposActual || String($('#idSalaBien').val() || '') !== salaSolicitada) {
                 return;
             }
-            // La carga ya no cambia el selector; se conserva el comportamiento sin aviso de error.
+            gruposCargando = false;
+            errorCargaGrupos = true;
+            actualizarEstadoGrupos('No se pudieron cargar los grupos de esta sala.', 'error');
+            renderizarOpcionesGrupos();
         });
 
         return peticion;
@@ -389,7 +604,7 @@ $(document).ready(function () {
                 return;
             }
 
-            return $.when(llenarSelectGrupos('', null, null, formulario), llenarSelectModelos('', null, null, null, formulario));
+            return $.when(llenarSelectGrupos('', null, formulario), llenarSelectModelos('', null, null, null, formulario));
         });
     }
 
@@ -453,6 +668,7 @@ $(document).ready(function () {
 
     function limpiarFormulario() {
         $('#idBien').val('');
+        $('#bienAmbitoRegistroInfo').prop('hidden', false);
         $('#idSalaBien').val('');
         $('#idGruposBien').val([]);
         $('#idTipoBien').val('');
@@ -465,14 +681,16 @@ $(document).ready(function () {
         $('#descripcionBien').val('');
         $('#serieMedidaBien').val('');
         $('#otrasEspecificacionesBien').val('');
-        $('#btnGuardarBien').text('Guardar');
+        actualizarEtiquetaGuardar('Guardar');
+        $('#agregarBienLabel').text('Nuevo bien');
+        $('#subtituloBienModal').text('Complete la ubicación, identificación y características del bien.');
     }
 
     let envioEnCurso = false;
 
     $('#idSalaBien').on('change', function () {
         solicitudSalasActual++;
-        llenarSelectGrupos($(this).val(), null, null);
+        llenarSelectGrupos($(this).val(), null);
     });
 
     $('#idMarcaBien').on('change', function () {
@@ -484,7 +702,9 @@ $(document).ready(function () {
     $('#idEstadoBien').on('change', function () { solicitudEstadosActual++; });
 
     $('#agregarBien').on('show.bs.modal', function () {
-        if (!$('#idBien').val()) {
+        const esEdicion = Boolean($('#idBien').val());
+        $('#bienAmbitoRegistroInfo').prop('hidden', esEdicion);
+        if (!esEdicion) {
             cargarOpcionesBase();
         }
     });
@@ -542,7 +762,8 @@ $(document).ready(function () {
         if (id) payload.id = id;
 
         envioEnCurso = true;
-        $('#btnGuardarBien').prop('disabled', true).text('Guardando...');
+        $('#btnGuardarBien').prop('disabled', true);
+        actualizarEtiquetaGuardar('Guardando...');
 
         $.ajax({
             type: 'POST',
@@ -561,8 +782,8 @@ $(document).ready(function () {
             complete: function () {
                 envioEnCurso = false;
                 $('#btnGuardarBien')
-                    .prop('disabled', false)
-                    .text($('#idBien').val() ? 'Actualizar' : 'Guardar');
+                    .prop('disabled', false);
+                actualizarEtiquetaGuardar($('#idBien').val() ? 'Actualizar' : 'Guardar');
             }
         });
     });
@@ -575,12 +796,12 @@ $(document).ready(function () {
             $('#detalleBienSala').text(bien.sala?.nombre || 'No asignada');
             $('#detalleBienUnidad').text(bien.sala?.programa_estudio?.nombre || bien.sala?.programaEstudio?.nombre || bien.sala?.dependencia?.nombre || 'Pendiente de clasificación');
             $('#detalleBienCustodio').text(bien.custodia_vigente?.personal ? `${bien.custodia_vigente.personal.nombre} ${bien.custodia_vigente.personal.apellido}` : 'Sin responsable');
-            $('#detalleBienEstadoOperativo').text(bien.estado_operativo?.nombre || 'Pendiente de clasificación');
+            $('#detalleBienEstadoOperativo').html(insigniaEstadoBien(bien.estado_operativo?.nombre || 'Pendiente de clasificación', 'operativo'));
             $('#detalleBienMovimientos').attr('href', `${window.urlMovimientosBien}?bien=${encodeURIComponent(bien.idBien)}`);
             $('#detalleBienGrupo').text((bien.grupos || []).map(grupo => grupo.nombre).filter(Boolean).join(', ') || 'Sin grupo');
             $('#detalleBienTipo').text(bien.tipo?.nombre || 'Sin tipo');
-            $('#detalleBienEstado').text(bien.estado?.nombre || 'Sin estado');
-            $('#detalleBienCondicionFisica').text(bien.condicionFisicaActual || bien.estado?.nombre || 'Pendiente de clasificación');
+            $('#detalleBienEstado').html(insigniaEstadoBien(bien.st_registro ? 'Activo' : 'Inactivo'));
+            $('#detalleBienCondicionFisica').html(insigniaEstadoBien(bien.condicionFisicaActual || bien.estado?.nombre || 'No registrada'));
             $('#detalleBienCbi').text(bien.cbi || 'S/N');
             $('#detalleBienCodigoPatrimonial').text(bien.codigoPatrimonial || 'S/N');
             $('#detalleBienColor').text(bien.color || 'Sin color');
@@ -595,21 +816,41 @@ $(document).ready(function () {
         });
     });
 
-    function renderReferenciasHistoricas(referencias) {
-        const tbody = $('#referenciasHistoricasBien').empty();
-        if (!referencias.length) {
-            tbody.append($('<tr>').append($('<td colspan="4">').addClass('text-muted').text('No hay referencias registradas.')));
-            return;
-        }
-
-        referencias.forEach(function (referencia) {
-            const fila = $('<tr>');
-            fila.append($('<td>').text(referencia.anioReferencia ?? referencia.anio_referencia ?? ''));
-            fila.append($('<td>').text(referencia.valorOriginal ?? referencia.valor_original ?? ''));
-            fila.append($('<td>').text(referencia.hojaOrigen ?? referencia.hoja_origen ?? ''));
-            fila.append($('<td>').text(referencia.filaOrigen ?? referencia.fila_origen ?? ''));
-            tbody.append(fila);
+    const tablaReferenciasHistoricas = crearDataTable('#dtBienReferenciasHistoricas', {
+        paging: true,
+        pageLength: 5,
+        lengthChange: false,
+        searching: false,
+        ordering: true,
+        info: false,
+        autoWidth: false,
+        responsive: false,
+        scrollX: false,
+        order: [[1, 'asc']],
+        layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: 'paging' },
+        language: { emptyTable: 'No hay referencias registradas.', zeroRecords: 'No hay referencias registradas.' },
+        columns: [
+            { data: null, orderable: false, searchable: false, className: 'control-columna', render: (_valor, tipo) => tipo === 'display' ? TablaEstandar.flecha() : '' },
+            { data: null, render: (valor, tipo, referencia) => { const anio = referencia.anioReferencia ?? referencia.anio_referencia ?? ''; return tipo === 'sort' || tipo === 'type' ? Number(anio) || 0 : escaparTexto(anio); } },
+            { data: null, render: (_valor, _tipo, referencia) => escaparTexto(referencia.valorOriginal ?? referencia.valor_original ?? '') },
+            { data: null, render: (_valor, _tipo, referencia) => escaparTexto(referencia.hojaOrigen ?? referencia.hoja_origen ?? '') },
+            { data: null, render: (_valor, _tipo, referencia) => escaparTexto(referencia.filaOrigen ?? referencia.fila_origen ?? '') }
+        ]
+    });
+    const contenedorReferencias = document.querySelector('#dtBienReferenciasHistoricas_wrapper');
+    TablaEstandar.plegable(tablaReferenciasHistoricas, contenedorReferencias, [
+        [4, 88, 'Fila origen'], [3, 128, 'Hoja origen'], [2, 176, 'Valor original']
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, anchosMinimos: { 0: 44, 1: 76, 2: 176, 3: 128, 4: 88 } });
+    $('#detalleBien').on('shown.bs.modal', function () {
+        requestAnimationFrame(function () {
+            tablaReferenciasHistoricas.columns.adjust();
+            tablaReferenciasHistoricas.draw(false);
         });
+    });
+
+    function renderReferenciasHistoricas(referencias) {
+        referenciasHistoricasActuales = Array.isArray(referencias) ? [...referencias] : [];
+        tablaReferenciasHistoricas.clear().rows.add(referenciasHistoricasActuales).draw();
     }
 
     if (!puedeEditar) {
@@ -634,18 +875,7 @@ $(document).ready(function () {
             data: payload,
             success: function (response) {
                 const fila = response.referencia || {};
-                const referencias = $('#referenciasHistoricasBien tr').length === 1
-                    && $('#referenciasHistoricasBien tr td').attr('colspan')
-                    ? []
-                    : $('#referenciasHistoricasBien tr').map(function () {
-                        const celdas = $(this).children('td');
-                        return {
-                            anioReferencia: celdas.eq(0).text(),
-                            valorOriginal: celdas.eq(1).text(),
-                            hojaOrigen: celdas.eq(2).text(),
-                            filaOrigen: celdas.eq(3).text()
-                        };
-                    }).get();
+                const referencias = [...referenciasHistoricasActuales];
                 referencias.push(fila);
                 referencias.sort(function (a, b) {
                     return Number(a.anioReferencia ?? a.anio_referencia) - Number(b.anioReferencia ?? b.anio_referencia);
@@ -678,7 +908,9 @@ $(document).ready(function () {
             $('#descripcionBien').val(bien.descripcion || '');
             $('#serieMedidaBien').val(bien.serieMedida || '');
             $('#otrasEspecificacionesBien').val(bien.otrasEspecificaciones || '');
-            $('#btnGuardarBien').text('Actualizar');
+            actualizarEtiquetaGuardar('Actualizar');
+            $('#agregarBienLabel').text('Editar bien');
+            $('#subtituloBienModal').text('Revise los datos del bien y modifique los campos necesarios.');
             $.when(
                 llenarSelectSalas(bien.sala, bien.idSala, formulario),
                 llenarSelectTipos(bien.tipo, bien.idTipo, formulario),

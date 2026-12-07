@@ -43,6 +43,11 @@ html.dark .surface-card {
     color: var(--danger);
 }
 
+.status-pill--neutral {
+    background: color-mix(in srgb, var(--muted-foreground, #64748b) 12%, transparent);
+    color: var(--muted-foreground, #64748b);
+}
+
 .empty-state {
     padding: 2.5rem 1rem;
     border: 1px dashed var(--border);

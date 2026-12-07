@@ -9,6 +9,7 @@ const modalInventario = fs.readFileSync('resources/views/modales/modalInventario
 const modalDetalle = fs.readFileSync('resources/views/modales/modalDetalleInventario.blade.php', 'utf8');
 const estilos = fs.readFileSync('public/css/modulos/inventario.css', 'utf8');
 const estilosGlobales = fs.readFileSync('public/css/estilo.css', 'utf8');
+const estilosTabla = fs.readFileSync('public/css/tabla-estandar.css', 'utf8');
 const controladorInventario = fs.readFileSync('app/Http/Controllers/InventarioController.php', 'utf8');
 const storeInventarioRequest = fs.readFileSync('app/Http/Requests/Inventario/StoreInventarioRequest.php', 'utf8');
 
@@ -60,27 +61,23 @@ test('la estructura real del encabezado coincide con sus once columnas configura
     assert.equal(encabezados.length, 11);
     assert.equal(columnas.length, 11);
     assert.match(vista, /inventario-col-orden-interno[^>]*aria-hidden="true"/);
-    assert.match(vista, /<th class="text-center">Acciones<\/th>/);
+    assert.match(vista, /<th class="text-center">ACCIONES<\/th>/);
     assert.match(inventario, /order: \[\[9, 'asc'\], \[0, 'desc'\]\]/);
-    assert.match(inventario, /\{ data: 'idInventario', width: '8rem', className: 'inventario-col-acciones', orderable: false/);
+    assert.match(inventario, /\{ data: 'idInventario', className: 'inventario-col-acciones col-acciones', orderable: false/);
 });
 
-test('las columnas de Inventarios asignan anchos y alineaciones según su contenido', () => {
-    assert.match(inventario, /data: 'idInventario', width: '4\.5rem', className: 'inventario-col-id'/);
-    assert.match(inventario, /width: '12rem', className: 'inventario-col-unidad'/);
-    assert.match(inventario, /width: '9\.5rem', className: 'inventario-col-sala'/);
-    assert.match(inventario, /width: '8\.5rem', className: 'inventario-col-correlativo'/);
-    assert.match(inventario, /width: '16rem', className: 'inventario-col-responsables'/);
-    assert.match(inventario, /width: '7rem', className: 'inventario-col-fecha'/);
-    assert.match(inventario, /width: '8rem', className: 'inventario-col-acciones'/);
+test('las columnas de Inventarios usan clases semánticas y anchos adaptables al contenido', () => {
+    assert.match(inventario, /data: 'idInventario', className: 'inventario-col-id col-id'/);
+    assert.match(inventario, /className: 'inventario-col-unidad col-principal'/);
+    assert.match(inventario, /className: 'inventario-col-sala'/);
+    assert.match(inventario, /className: 'inventario-col-correlativo'/);
+    assert.match(inventario, /className: 'inventario-col-responsables'/);
+    assert.match(inventario, /className: 'inventario-col-fecha'/);
+    assert.match(inventario, /className: 'inventario-col-acciones col-acciones'/);
+    assert.doesNotMatch(inventario, /width: '\d+(?:\.\d+)?rem', className: 'inventario-col-/);
     assert.doesNotMatch(estilos, /min-width:\s*(?:68|90\.5)rem/);
     assert.match(inventario, /order: \[\[9, 'asc'\], \[0, 'desc'\]\]/);
-    const inicioColumnas = inventario.indexOf('columns: [');
-    const finColumnas = inventario.indexOf('\n        ]', inicioColumnas);
-    const anchosVisibles = [...inventario.slice(inicioColumnas, finColumnas).matchAll(/width: '([\d.]+)rem'/g)]
-        .map(([, ancho]) => Number(ancho));
-    assert.equal(anchosVisibles.reduce((total, ancho) => total + ancho, 0), 90);
-    assert.match(inventario, /width: '1px', visible: false/);
+    assert.match(inventario, /visible: false, searchable: false, orderable: true/);
 });
 
 test('las celdas jerarquizan solo datos existentes y preservan valores de búsqueda y orden', () => {
@@ -94,7 +91,7 @@ test('las celdas jerarquizan solo datos existentes y preservan valores de búsqu
 });
 
 test('Responsables distingue coordinador, asistente T1 y asistente T2 sin elevar asistentes a coordinador', () => {
-    assert.match(vista, /<th>Responsables<\/th>/);
+    assert.match(vista, /<th>RESPONSABLES<\/th>/);
     assert.doesNotMatch(vista, /<th>Coordinador<\/th>/);
     assert.match(inventario, /nombreResponsableSnapshot\(row, 'nombreCoordinadorArea', 'idCoordinadorArea'\) \|\| 'No asignado'/);
     assert.match(inventario, /nombreResponsableSnapshot\(row, 'nombreAsistenteAreaT1', 'idAsistenteAreaT1'\) \|\| 'No asignado'/);
@@ -163,11 +160,11 @@ test('los estados reales usan badge con iconografía semántica y los desconocid
     const desconocido = renderizarEstado('EN_REVISION');
     const inactivo = renderizarEstado('CERRADO', false);
 
-    assert.match(abierto, /inventario-status-badge--abierto[\s\S]*fa-clock[\s\S]*>ABIERTO</);
-    assert.match(cerrado, /inventario-status-badge--cerrado[\s\S]*fa-circle-check[\s\S]*>CERRADO</);
-    assert.match(anulado, /inventario-status-badge--anulado[\s\S]*fa-circle-xmark[\s\S]*>ANULADO</);
-    assert.match(desconocido, /inventario-status-badge--neutral[\s\S]*fa-circle-info[\s\S]*>EN_REVISION</);
-    assert.match(inactivo, /inventario-status-badge--neutral[\s\S]*fa-circle-minus[\s\S]*>Desactivado · CERRADO</);
+    assert.match(abierto, /status-pill--success inventario-status-badge[\s\S]*bi bi-clock[\s\S]*>ABIERTO</);
+    assert.match(cerrado, /status-pill--neutral inventario-status-badge[\s\S]*bi bi-check-circle[\s\S]*>CERRADO</);
+    assert.match(anulado, /status-pill--danger inventario-status-badge[\s\S]*bi bi-x-circle[\s\S]*>ANULADO</);
+    assert.match(desconocido, /status-pill--neutral inventario-status-badge[\s\S]*bi bi-info-circle[\s\S]*>EN_REVISION</);
+    assert.match(inactivo, /status-pill--neutral inventario-status-badge[\s\S]*bi bi-dash-circle[\s\S]*>Desactivado · CERRADO</);
     assert.match(renderizarEstado('<svg onload=alert(1)>'), /&lt;svg onload=alert\(1\)&gt;/);
 });
 
@@ -180,21 +177,33 @@ test('el buscador coloca el icono dentro del campo siguiendo el patrón de Histo
 });
 
 test('la tabla adopta tipografía, espaciado, temas y jerarquía de Movimientos Historial', () => {
-    assert.match(estilos, /inventario-table-shell #dtInventario_wrapper \.dt-scroll-head th[\s\S]*font-size: 0\.78rem[\s\S]*font-weight: 700[\s\S]*letter-spacing: 0\.035em[\s\S]*text-transform: uppercase/);
-    assert.match(estilos, /dt-scroll-body td[\s\S]*padding: 0\.62rem 0\.55rem[\s\S]*font-weight: 400/);
+    assert.match(vista, /class="table table-hover align-middle tabla-estandar__tabla"/);
+    assert.match(estilos, /Los encabezados y filas toman el estándar global/);
+    assert.match(estilos, /table#dtInventario > tbody > tr > td[\s\S]*padding: 0\.75rem 0\.8rem[\s\S]*font-size: 0\.9rem[\s\S]*font-weight: 400/);
     assert.match(estilos, /inventario-cell-summary__primary[\s\S]*font-weight: 700/);
     assert.match(estilos, /inventario-cell-summary__secondary[\s\S]*var\(--muted-foreground[\s\S]*font-weight: 400/);
     assert.match(estilos, /var\(--foreground/);
 });
 
-test('la tabla limita el desplazamiento a su zona y mantiene controles externos', () => {
+test('la tabla de inventarios pliega los campos secundarios en una fila de detalle vertical', () => {
+    assert.match(vista, /class="surface-card p-3 p-md-4 inventario-page tabla-estandar"/);
+    assert.match(vista, /css\/tabla-estandar\.css/);
     assert.match(vista, /class="inventario-table-shell"[\s\S]*?<table id="dtInventario"/);
     assert.doesNotMatch(vista, /table-responsive[\s\S]*?<table id="dtInventario"/);
-    assert.match(inventario, /scrollX: true[\s\S]*?scrollY: 'min\(62vh, 42rem\)'[\s\S]*?scrollCollapse: true/);
-    assert.match(estilos, /\.inventario-page \.inventario-table-shell \.dt-scroll\s*\{[^}]*overflow: hidden/s);
-    assert.match(estilos, /\.inventario-page \.inventario-table-shell \.dt-scroll-body\s*\{[^}]*overflow-x: auto[^}]*overscroll-behavior: contain/s);
-    assert.doesNotMatch(estilos, /#dtInventario_wrapper \.dt-scroll-(?:head|body) table[^{}]*min-width/s);
+    assert.doesNotMatch(inventario, /scrollX:\s*true|scrollY:\s*'min\(62vh, 42rem\)'|scrollCollapse:\s*true/);
+    assert.match(inventario, /autoWidth: false/);
+    assert.match(vista, /js\/tabla-estandar\.js/);
+    assert.match(inventario, /TablaEstandar\.plegable\(table, contenedorTablaInventario/);
+    assert.match(inventario, /inventario-unidad-celda[\s\S]*?TablaEstandar\.flecha\(\)/);
+    assert.match(inventario, /\[7, 120, 'Fecha de anulación'\][\s\S]*?\[4, 208, 'Responsables'\][\s\S]*?\[2, 112, 'Sala'\][\s\S]*?\[8, 88, 'Estado'\]/);
+    assert.match(inventario, /anchosMinimos: \{ 0: 64, 1: 152, 2: 112, 3: 112, 4: 208, 5: 104, 6: 124, 7: 120, 8: 88, 9: 1, 10: 84 \}/);
+    assert.doesNotMatch(estilos, /dt-scroll-head|dt-scroll-body|\.dt-scroll\s*\{/);
+    assert.match(estilos, /table#dtInventario > thead > tr > th[\s\S]*?white-space: normal[\s\S]*?overflow-wrap: anywhere/);
+    assert.match(estilos, /inventario-col-acciones \.acciones-fila\s*\{[^}]*grid-template-columns: repeat\(2/s);
+    assert.match(estilosTabla, /\.tabla-estandar div\.dt-container > \.dt-layout-table > div[\s\S]*border: 1px solid var\(--border\)/);
     assert.match(vista, /dataTables\.bootstrap5\.min\.css/);
+    assert.match(vista, /id="btnLimpiarFiltrosInventario"[^>]*class="btn btn-sm btn-link"[^>]*><i class="bi bi-x-circle/);
+    assert.match(estilosTabla, /\.tabla-estandar table\.tabla-estandar__tabla > thead > tr > th[\s\S]*?background: color-mix\(in oklab, var\(--primary\) 9%, var\(--card\)\)/);
 });
 
 test('DataTables recalcula una vez por cambio real del contenedor sin reinicializar', () => {
@@ -208,7 +217,7 @@ test('DataTables recalcula una vez por cambio real del contenedor sin reiniciali
     assert.match(inventario, /pageshow',[\s\S]{0,180}observerContenedorTabla\?\.observe\(contenedorTablaInventario\)/);
     assert.match(inventario, /responsive: false/);
     assert.doesNotMatch(inventario, /\.destroy\(\)/);
-    assert.match(estilos, /\.inventario-col-acciones > \.d-flex\s*\{[^}]*flex-wrap: wrap !important/s);
+    assert.match(estilos, /\.inventario-col-acciones \.acciones-fila\s*\{[^}]*flex-wrap: wrap/s);
 });
 
 test('los filtros avanzados mantienen etiquetas y presentan placeholders breves', () => {
@@ -351,8 +360,9 @@ test('el detalle conserva una sola zona de desplazamiento y adapta sus secciones
 
 test('las acciones de icono de Inventarios tienen nombre accesible', () => {
     for (const accion of ['Ver detalle del inventario', 'Editar inventario', 'Reabrir inventario', 'Cerrar inventario', 'Anular inventario', 'Desactivar inventario']) {
-        assert.ok(inventario.includes(`aria-label="${accion} \$\{id\}"`), `falta aria-label para ${accion}`);
+        assert.ok(inventario.includes(`texto: \`${accion} \$\{idSeguro\}\``), `falta etiqueta accesible para ${accion}`);
     }
+    assert.match(fs.readFileSync('public/js/tabla-estandar.js', 'utf8'), /aria-label="' \+ texto \+/);
 });
 
 test('modal y tarjetas de inventario usan colores compatibles con el tema del sistema', () => {
@@ -360,15 +370,6 @@ test('modal y tarjetas de inventario usan colores compatibles con el tema del si
     assert.match(estilos, /color:\s*var\(--color-texto-principal(?:,\s*#[0-9a-f]{3,6})?\)/i);
     assert.doesNotMatch(estilos, /#detalleInventario \.modal-content\s*\{[^}]*background:\s*#[0-9a-f]{3,6}/i);
 });
-
-function renderizarFichaBien(detalle) {
-    const inicioComunes = inventario.indexOf('function escaparHtml(');
-    const finComunes = inventario.indexOf('function parsearFecha(', inicioComunes);
-    const inicioDetalle = inventario.indexOf('function valorDetalleBien(');
-    const finDetalle = inventario.indexOf('function inicializarTablaDetalleBienes(', inicioDetalle);
-    const funciones = inventario.slice(inicioComunes, finComunes) + inventario.slice(inicioDetalle, finDetalle);
-    return vm.runInNewContext(`${funciones}\nfichaExpandidaBien(detalle)`, { detalle });
-}
 
 function textoBusquedaBien(detalle) {
     const inicio = inventario.indexOf('function valorDetalleBien(');
@@ -393,51 +394,21 @@ test('la tabla de bienes usa DataTables una sola vez con selector, búsqueda pro
     assert.match(inventario, /tablaDetalleBienes\.search\(''\)\.order\(\[\]\)\.clear\(\)\.draw\(\)/);
 });
 
-test('la tabla muestra cinco columnas visibles y el control expandible ocupa la primera', () => {
+test('la tabla conserva todas las columnas de bienes y pliega datos con el helper compartido', () => {
     const bloqueTabla = modalDetalle.match(/<table id="dtDetalleInventario"[\s\S]*?<\/table>/)?.[0] || '';
     const encabezados = [...bloqueTabla.matchAll(/<th\b/g)];
-    assert.equal(encabezados.length, 5);
-    assert.match(bloqueTabla, /class="inventario-detail-expand-heading"><span class="inventario-detail-expand-heading__help"[^>]*aria-label="Ver detalle"[^>]*title="Ver detalle"/);
-    assert.doesNotMatch(bloqueTabla, /inventario-detail-expand-heading[^>]*>\s*<button/);
+    assert.equal(encabezados.length, 17);
+    assert.match(bloqueTabla, /class="inventario-detail-expand-heading control-columna" aria-label="Detalle"/);
     assert.match(bloqueTabla, /<th scope="col">CBI<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Bien<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Marca \/ Modelo<\/th>/);
     assert.match(bloqueTabla, /<th scope="col">Estado<\/th>/);
-    assert.match(inventario, /class="btn btn-sm btn-outline-secondary inventario-detail-expand" aria-expanded="false" aria-controls="detalleBien-/);
-    assert.match(inventario, /fa-chevron-down[\s\S]*?removeClass\('fa-chevron-up'\)\.addClass\('fa-chevron-down'\)/);
-    assert.match(inventario, /removeClass\('fa-chevron-down'\)\.addClass\('fa-chevron-up'\)/);
-    assert.match(inventario, /id="\$\{idDetalle\}" class="inventario-detail-sheet"/);
-    assert.match(inventario, /selector: '\[data-bs-toggle="tooltip"\]'[\s\S]*trigger: 'hover focus click'[\s\S]*container: 'body'/);
-    assert.match(inventario, /fila\.child\(fichaExpandidaBien\(fila\.data\(\)\), 'inventario-detail-child'\)\.show\(\)/);
-    assert.match(inventario, /aria-expanded', 'true'/);
-    assert.match(inventario, /aria-expanded', 'false'/);
-});
-
-test('la ficha expandida usa snapshots y campos reales, y escapa el contenido dinámico', () => {
-    const registro = {
-        idBien: 76,
-        codigoPatrimonial: 'CP-76',
-        nroDRELM: 'D-76',
-        nombreTipo: 'Equipo',
-        serieMedida: 'SER-76',
-        color: 'Gris',
-        nombreUnidadSnapshot: 'Programa A',
-        nombreSalaSnapshot: 'Sala 1',
-        grupos_snapshot: [{ nombreGrupo: 'Grupo Norte' }, { nombreGrupo: 'Grupo Sur' }],
-        nombreEstadoOperativoSnapshot: 'Disponible',
-        nombreCustodioSnapshot: 'Persona de prueba',
-        otrasEspecificaciones: '<img src=x onerror=alert(1)> & detalle'
-    };
-    const html = renderizarFichaBien(registro);
-    assert.match(html, /ID del bien<\/dt><dd>76/);
-    assert.match(html, /Código patrimonial<\/dt><dd>CP-76/);
-    assert.match(html, /Número DRELM<\/dt><dd>D-76/);
-    assert.match(html, /Serie<\/dt><dd>SER-76/);
-    assert.match(html, /Grupo\(s\)<\/dt><dd>Grupo Norte, Grupo Sur/);
-    assert.match(html, /Estado operativo<\/dt><dd>Disponible/);
-    assert.match(html, /Custodio<\/dt><dd>Persona de prueba/);
-    assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt; &amp; detalle/);
-    assert.doesNotMatch(html, /<img src=x onerror=/);
+    for (const campo of ['idBien', 'codigoPatrimonial', 'nroDRELM', 'nombreTipo', 'serieMedida', 'color', 'nombreUnidadSnapshot', 'nombreSalaSnapshot', 'nombreEstadoOperativoSnapshot', 'nombreCustodioSnapshot', 'otrasEspecificaciones']) {
+        assert.match(inventario, new RegExp(`columnaDetalleBien\\('${campo}'`));
+    }
+    assert.match(inventario, /TablaEstandar\.plegable\(tablaDetalleBienes, tablaDetalleBienes\.table\(\)\.container\(\)/);
+    assert.match(inventario, /columnaControl: 0/);
+    assert.doesNotMatch(inventario, /fichaExpandidaBien|on\('click',\s*'\.inventario-detail-expand'/);
 });
 
 test('el buscador contempla identificadores, relaciones, ubicación, custodio, grupos y especificaciones', () => {
@@ -476,15 +447,12 @@ test('los estados de carga, vacío y error de bienes se anuncian sin dejar resul
     assert.equal([...inventario.matchAll(/\$\.get\(window\.urlListarDetallesInventario/g)].length, 1);
 });
 
-test('los estilos de la tabla y la ficha expandida usan scroll limitado y respetan los temas', () => {
-    assert.match(estilos, /#dtDetalleInventario_wrapper \.dt-layout-table\s*\{[^}]*overflow-x: auto/s);
-    assert.match(estilos, /#dtDetalleInventario\s*\{[^}]*min-width: 49rem/s);
-    assert.match(estilos, /#dtDetalleInventario \.inventario-detail-sheet dl\s*\{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/s);
-    assert.match(estilos, /@media \(max-width: 991\.98px\)[\s\S]*?\.inventario-detail-sheet dl\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/);
-    assert.match(estilos, /@media \(max-width: 575\.98px\)[\s\S]*?\.inventario-detail-sheet dl\s*\{[^}]*minmax\(0, 1fr\)/);
+test('los estilos de la tabla eliminan el ancho forzado y conservan el detalle plegable', () => {
+    assert.match(estilos, /#dtDetalleInventario_wrapper \.dt-layout-table\s*\{[^}]*overflow: visible/s);
+    assert.match(estilos, /#dtDetalleInventario\s*\{[^}]*min-width: 0/s);
     assert.match(estilos, /#dtDetalleInventario tbody td\s*\{[^}]*color: var\(--color-texto-principal/);
-    assert.match(estilosGlobales, /\.movimientos-page \.movimiento-detail-toggle,\s*#detalleInventario #dtDetalleInventario \.inventario-detail-expand\s*\{[^}]*width: 2rem[^}]*height: 2rem[^}]*padding: 0/s);
-    assert.doesNotMatch(estilos, /#dtDetalleInventario \.inventario-detail-expand:hover/);
+    assert.match(estilosTabla, /\.tiene-ocultas \.fila-detalle \{\s*display: inline-grid/s);
+    assert.match(modalDetalle, /class="table tabla-estandar__tabla/);
 });
 
 test('el buscador del detalle comparte la barra de controles con el selector de página', () => {
@@ -494,4 +462,10 @@ test('el buscador del detalle comparte la barra de controles con el selector de 
     assert.match(estilos, /#dtDetalleInventario_wrapper > \.row:first-child > \.dt-layout-end\s*\{[^}]*flex: 1 1 13rem;[^}]*min-width: 13rem/s);
     assert.match(estilos, /#dtDetalleInventario_wrapper \.dt-layout-end\s*\{[^}]*justify-content: flex-end/s);
     assert.doesNotMatch(inventario, /querySelector\('\.dt-layout-row:first-child'\)/);
+});
+
+test('las cabeceras de Inventarios conservan color uniforme al pasar el cursor y ordenar', () => {
+    assert.match(estilos, /#dtInventario thead th\.dt-orderable-asc:hover,[\s\S]*?#dtInventario thead th\.dt-ordering-desc\s*\{\s*color: var\(--foreground, #212529\)/);
+    assert.match(estilos, /#dtInventario thead th \.dt-column-order\s*\{[^}]*color: inherit/s);
+    assert.doesNotMatch(estilos, /#dtInventario thead th\.dt-ordering-asc,\s*#dtInventario thead th\.dt-ordering-desc\s*\{\s*color: var\(--primary-blue/);
 });

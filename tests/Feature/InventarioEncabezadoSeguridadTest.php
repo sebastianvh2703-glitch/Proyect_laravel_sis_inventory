@@ -648,7 +648,6 @@ class InventarioEncabezadoSeguridadTest extends TestCase
             'numero: filterNumero.val()',
             'filterSala.val(\'\');',
             'llenarFiltroSalas($(this).val()).always(listarInventarios)',
-            'table.search(\'\').draw()',
             'paging: true',
             'searching: true',
             'ordering: true',
@@ -656,6 +655,12 @@ class InventarioEncabezadoSeguridadTest extends TestCase
         ] as $fragmento) {
             $this->assertStringContainsString($fragmento, $javascript);
         }
+
+        $inicioLimpieza = strpos($javascript, 'function volverAlListadoCompleto() {');
+        $finLimpieza = strpos($javascript, "$('#btnLimpiarFiltrosInventario').on('click', volverAlListadoCompleto);", $inicioLimpieza);
+        $this->assertNotFalse($inicioLimpieza);
+        $this->assertNotFalse($finLimpieza);
+        $this->assertStringNotContainsString('table.search(', substr($javascript, $inicioLimpieza, $finLimpieza - $inicioLimpieza));
     }
 
     public function test_creacion_permite_responsables_opcionales_mientras_haya_uno(): void

@@ -30,9 +30,12 @@
             </div>
         </div>
 
-        <div class="ayuda-breve mb-3">
+                <div class="ayuda-breve ayuda-breve--contextual mb-3">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>Acciones por fila: <i class="bi bi-eye mx-1" aria-hidden="true"></i>ver detalle, <i class="bi bi-pencil mx-1" aria-hidden="true"></i>editar, <i class="bi bi-x-circle mx-1" aria-hidden="true"></i>desactivar o activar. Desactivar a una persona también desactiva su usuario. Un botón atenuado explica el motivo al pasar el cursor.</span>
+            <div class="ayuda-breve__contenido">
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Información:</span> El registro reúne la identificación y adscripción del personal vinculado al sistema.</p>
+                <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Acciones por fila:</span> <i class="bi bi-eye" aria-hidden="true"></i> ver detalle, <i class="bi bi-pencil" aria-hidden="true"></i> editar y <i class="bi bi-x-circle" aria-hidden="true"></i>/<i class="bi bi-check-circle" aria-hidden="true"></i> desactivar o activar. Desactivar a una persona también desactiva su usuario; los botones atenuados explican el motivo.</p>
+            </div>
         </div>
 
         <div class="tabla-filtros" role="group" aria-label="Filtros de personal">

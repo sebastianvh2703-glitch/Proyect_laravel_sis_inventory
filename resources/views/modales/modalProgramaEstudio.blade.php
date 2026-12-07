@@ -1,10 +1,10 @@
 <div class="modal fade" id="agregarProgramaEstudio" tabindex="-1" aria-labelledby="agregarProgramaEstudioLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content modal-panel">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content modal-panel modal-panel--gestion">
             <div class="modal-header border-0 pb-2">
-                <div>
-                    <p class="modal-kicker">Catálogo</p>
-                    <h5 class="modal-title" id="agregarProgramaEstudioLabel">Programa de estudio</h5>
+                <div class="modulo-titulo">
+                    <span class="modulo-icono"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
+                    <div><h2 id="agregarProgramaEstudioLabel">Nuevo programa</h2><p id="subtituloProgramaEstudioModal">Registre la institución, descripción y responsables del programa.</p></div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -14,50 +14,66 @@
 
                 <div class="modal-body">
                     <div class="row g-3">
-                        <h6 class="col-12 form-section-title"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>Identificación del programa</h6>
+                        <fieldset class="col-12 seccion-formulario">
+                            <legend><i class="bi bi-mortarboard" aria-hidden="true"></i>Identificación del programa</legend>
+                            <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="idInstitucionProgramaEstudio" class="form-label"><i class="fa-solid fa-building-columns me-1" aria-hidden="true"></i>Institución <span class="text-danger" aria-hidden="true">*</span></label>
-                            <select id="idInstitucionProgramaEstudio" name="idInstitucion" class="form-select" required>
-                                <option value="">Seleccione una institución</option>
-                            </select>
+                            <label for="idInstitucionProgramaEstudio" class="form-label">Institución <span class="text-danger" aria-hidden="true">*</span></label>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-bank" aria-hidden="true"></i></span>
+                                <select id="idInstitucionProgramaEstudio" name="idInstitucion" class="form-select" required>
+                                    <option value="">Seleccione una institución</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="col-md-6">
-                            <label for="nombreProgramaEstudio" class="form-label"><i class="fa-solid fa-tag me-1" aria-hidden="true"></i>Nombre <span class="text-danger" aria-hidden="true">*</span></label>
-                            <input type="text" id="nombreProgramaEstudio" name="nombre" class="form-control" maxlength="150" placeholder="Ej. Ingeniería de Sistemas" required>
+                            <label for="nombreProgramaEstudio" class="form-label">Nombre <span class="text-danger" aria-hidden="true">*</span></label>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-mortarboard" aria-hidden="true"></i></span><input type="text" id="nombreProgramaEstudio" name="nombre" class="form-control" maxlength="150" placeholder="Ej. Ingeniería de Sistemas" required></div>
                         </div>
                         <div class="col-md-12">
-                            <label for="descripcionProgramaEstudio" class="form-label"><i class="fa-solid fa-align-left me-1" aria-hidden="true"></i>Descripción</label>
-                            <textarea id="descripcionProgramaEstudio" name="descripcion" class="form-control" rows="3" maxlength="250" placeholder="Opcional"></textarea>
+                            <label for="descripcionProgramaEstudio" class="form-label">Descripción</label>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-card-text" aria-hidden="true"></i></span><textarea id="descripcionProgramaEstudio" name="descripcion" class="form-control" rows="3" maxlength="250" placeholder="Opcional"></textarea></div>
                         </div>
                         <div class="col-md-12">
-                            <label for="observacionProgramaEstudio" class="form-label"><i class="fa-solid fa-note-sticky me-1" aria-hidden="true"></i>Observación</label>
-                            <textarea id="observacionProgramaEstudio" name="observacion" class="form-control" rows="3" maxlength="250" placeholder="Opcional"></textarea>
+                            <label for="observacionProgramaEstudio" class="form-label">Observación</label>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-sticky" aria-hidden="true"></i></span><textarea id="observacionProgramaEstudio" name="observacion" class="form-control" rows="3" maxlength="250" placeholder="Opcional"></textarea></div>
                         </div>
-                        <h6 class="col-12 form-section-title mt-2"><i class="fa-solid fa-users" aria-hidden="true"></i>Responsables asignados</h6>
+                            </div>
+                        </fieldset>
+                        <fieldset class="col-12 seccion-formulario">
+                            <legend><i class="bi bi-people" aria-hidden="true"></i>Responsables asignados</legend>
+                            <div class="row g-3">
                         <div class="col-md-4">
-                            <label for="idCoordinadorArea" class="form-label"><i class="fa-solid fa-user-tie me-1" aria-hidden="true"></i>Coordinador</label>
-                            <select id="idCoordinadorArea" name="idCoordinadorArea" class="form-select">
-                                <option value="">Seleccione</option>
-                            </select>
+                            <label for="idCoordinadorArea" class="form-label">Coordinador</label>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+                                <select id="idCoordinadorArea" name="idCoordinadorArea" class="form-select">
+                                    <option value="">Seleccione</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="col-md-4">
-                            <label for="idAsistenteAreaT1" class="form-label"><i class="fa-solid fa-user me-1" aria-hidden="true"></i>Asistente T1</label>
-                            <select id="idAsistenteAreaT1" name="idAsistenteAreaT1" class="form-select">
-                                <option value="">Seleccione</option>
-                            </select>
+                            <label for="idAsistenteAreaT1" class="form-label">Asistente T1</label>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span>
+                                <select id="idAsistenteAreaT1" name="idAsistenteAreaT1" class="form-select">
+                                    <option value="">Seleccione</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="col-md-4">
-                            <label for="idAsistenteAreaT2" class="form-label"><i class="fa-solid fa-user me-1" aria-hidden="true"></i>Asistente T2</label>
-                            <select id="idAsistenteAreaT2" name="idAsistenteAreaT2" class="form-select">
-                                <option value="">Seleccione</option>
-                            </select>
+                            <label for="idAsistenteAreaT2" class="form-label">Asistente T2</label>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span>
+                                <select id="idAsistenteAreaT2" name="idAsistenteAreaT2" class="form-select">
+                                    <option value="">Seleccione</option>
+                                </select>
+                            </div>
                         </div>
+                            </div>
+                        </fieldset>
                     </div>
                 </div>
 
                 <div class="modal-footer border-0 pt-2">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary" id="btnGuardarProgramaEstudio">Guardar</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><i class="bi bi-x-circle" aria-hidden="true"></i>Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="btnGuardarProgramaEstudio"><i class="bi bi-check2-circle" aria-hidden="true"></i><span data-submit-label>Guardar</span></button>
                 </div>
             </form>
         </div>

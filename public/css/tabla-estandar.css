@@ -35,6 +35,8 @@
 .tabla-estandar table.tabla-estandar__tabla > tbody > tr > td.col-centro { text-align: center; }
 /* Relleno simétrico para que el título centrado no lo desplace la flecha de orden. */
 .tabla-estandar table.tabla-estandar__tabla > thead > tr > th.col-centro { padding-inline: 1.4rem; }
+.tabla-estandar table.tabla-estandar__tabla > thead > tr > th.control-columna,
+.tabla-estandar table.tabla-estandar__tabla > tbody > tr > td.control-columna { width: 2.75rem; min-width: 2.75rem; padding-inline: .3rem !important; text-align: center; }
 .tabla-estandar table.tabla-estandar__tabla .col-id { width: 6rem; }
 .tabla-estandar table.tabla-estandar__tabla .col-estado { width: 8rem; }
 .tabla-estandar table.tabla-estandar__tabla .col-acciones { width: 10rem; }

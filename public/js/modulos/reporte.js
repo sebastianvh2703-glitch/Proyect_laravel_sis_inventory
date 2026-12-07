@@ -23,13 +23,25 @@ $(document).ready(function () {
             : fecha.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
     }
 
+    function actualizarVisibilidadLimpiarReporte() {
+        const hayFiltros = ['#programaReporte', '#dependenciaReporte', '#salaReporte']
+            .some(selector => Boolean($(selector).val()));
+        $('#limpiarFiltrosReporte').prop('hidden', !hayFiltros);
+    }
+
     const table = $('#dtReporteInventario').DataTable({
         paging: true,
         searching: true,
         ordering: true,
-        responsive: true,
+        responsive: false,
+        autoWidth: false,
         rowId: 'idInventario',
-        dom: '<"d-flex justify-content-between align-items-center mb-2"lBf>rtip',
+        layout: {
+            topStart: 'pageLength',
+            topEnd: 'search',
+            bottomStart: 'info',
+            bottomEnd: 'paging'
+        },
         createdRow: function (row, data) {
             if (String(inventarioSeleccionadoId) === String(data.idInventario)) {
                 $(row).addClass('table-active');
@@ -40,17 +52,17 @@ $(document).ready(function () {
                 data: null,
                 orderable: false,
                 searchable: false,
-                className: 'text-center',
+                className: 'text-center col-centro',
                 render: function (data) {
                     const checked = String(inventarioSeleccionadoId) === String(data.idInventario) ? 'checked' : '';
                     return `<input type="radio" class="reporte-seleccion" name="reporteInventarioSeleccionado" value="${data.idInventario}" ${checked} aria-label="Seleccionar inventario ${data.idInventario}">`;
                 }
             },
-            { data: null, render: function (data, type, row) {
+            { data: null, className: 'col-principal', render: function (data, type, row) {
                 const serie = row.serie || '';
                 const numero = row.numero || '';
                 const texto = !serie && !numero ? 'Sin correlativo' : `${serie || 'Sin serie'}-${numero || 'Sin número'}`;
-                return type === 'display' ? escaparHtml(texto) : texto;
+                return type === 'display' ? `<span class="usuario-celda">${TablaEstandar.flecha()}<span class="tabla-texto">${escaparHtml(texto)}</span></span>` : texto;
             } },
             { data: null, render: function (_data, type, row) {
                 const tipo = row.tipoUnidadSnapshot === 'DEPENDENCIA' ? 'Dependencia' : row.tipoUnidadSnapshot === 'PROGRAMA' ? 'Programa' : 'Unidad pendiente';
@@ -94,6 +106,12 @@ $(document).ready(function () {
         }
     });
 
+    TablaEstandar.plegable(table, document.getElementById('reporteTablaShell'), [
+        [2, 180, 'Unidad organizacional'], [3, 115, 'Sala'], [4, 75, 'Tipo'], [5, 90, 'Fecha'],
+        [6, 110, 'Fecha cierre'], [7, 110, 'Fecha anulación'], [8, 190, 'Responsables'], [9, 70, 'Bienes'], [10, 90, 'Estado']
+    ], { anchosMinimos: { 0: 56, 1: 130, 2: 180, 3: 115, 4: 75, 5: 90, 6: 110, 7: 110, 8: 190, 9: 70, 10: 90 } });
+    window.configurarDetalleAccesibleTabla?.(table, 'reportes');
+
     function actualizarEstadoTablaReporte(estado, mensaje = '') {
         const $estado = $('#reporteTablaEstado');
         if (!$estado.length) return;
@@ -119,6 +137,7 @@ $(document).ready(function () {
             if (programas.length === 1 && dependencias.length === 0) $programa.val(String(programas[0].idProgramaEstudio));
             if (dependencias.length === 1 && programas.length === 0) $dependencia.val(String(dependencias[0].idDependencia));
             cargarSalas($programa.val(), $dependencia.val());
+            actualizarVisibilidadLimpiarReporte();
             actualizarTituloReporte();
             listarInventarios();
         }).fail(function () {
@@ -216,6 +235,7 @@ $(document).ready(function () {
         if (idPrograma) $('#dependenciaReporte').val('');
         inventarioSeleccionadoId = null;
         cargarSalas(idPrograma, $('#dependenciaReporte').val());
+        actualizarVisibilidadLimpiarReporte();
         listarInventarios();
     });
 
@@ -224,11 +244,13 @@ $(document).ready(function () {
         if (idDependencia) $('#programaReporte').val('');
         inventarioSeleccionadoId = null;
         cargarSalas($('#programaReporte').val(), idDependencia);
+        actualizarVisibilidadLimpiarReporte();
         listarInventarios();
     });
 
     $('#salaReporte').on('change', function () {
         inventarioSeleccionadoId = null;
+        actualizarVisibilidadLimpiarReporte();
         listarInventarios();
         actualizarTituloReporte();
     });
@@ -236,7 +258,8 @@ $(document).ready(function () {
     $('#limpiarFiltrosReporte').on('click', function () {
         $('#programaReporte').val('');
         $('#dependenciaReporte').val('');
-        inventarioSeleccionadoId = null;
+        $('#salaReporte').val('');
+        actualizarVisibilidadLimpiarReporte();
         cargarSalas('', '');
         listarInventarios();
         actualizarTituloReporte();
@@ -248,7 +271,7 @@ $(document).ready(function () {
     });
 
     $('#dtReporteInventario tbody').on('click', 'tr', function (event) {
-        if ($(event.target).is('input, button, a')) return;
+        if ($(event.target).closest('input, button, a').length) return;
         const radio = $(this).find('.reporte-seleccion');
         if (radio.length) {
             radio.prop('checked', true).trigger('change');

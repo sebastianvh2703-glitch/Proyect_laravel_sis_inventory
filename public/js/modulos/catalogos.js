@@ -438,9 +438,7 @@ $(document).ready(function () {
                 $('#detalleCatalogoMarca').text(marca ?? '');
                 $('[data-detail-field="descripcion"]').prop('hidden', !tieneDescripcion);
                 $('#detalleCatalogoDescripcion').text(descripcion ?? '');
-                $('#detalleCatalogoEstado').text(activo ? 'Activo' : 'Inactivo')
-                    .removeClass('badge-suave-verde badge-suave-rojo')
-                    .addClass(activo ? 'badge-suave-verde' : 'badge-suave-rojo');
+                $('#detalleCatalogoEstado').html(TablaEstandar.badgeEstado(activo ? 'Activo' : 'Inactivo'));
                 $('#detalleCatalogoConteo').text(Number.isFinite(Number(conteo)) ? Number(conteo).toLocaleString('es-PE') : '0');
                 $('#detalleCatalogoConteoEtiqueta').text(key === 'rol' ? 'Usuarios con este rol' : 'Bienes asociados');
 

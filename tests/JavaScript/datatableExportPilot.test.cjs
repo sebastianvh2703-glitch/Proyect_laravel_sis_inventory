@@ -51,13 +51,17 @@ test('Bienes conserva su piloto y Usuarios y Personal exportan columnas autoriza
     }
 });
 
-test('la vista piloto separa controles, mensajes y scroll interno de la tabla', () => {
-    assert.match(javascriptBienes, /scrollX: true/);
+test('la vista de Bienes separa controles y estados y pliega columnas para móvil', () => {
+    assert.doesNotMatch(javascriptBienes, /scrollX:\s*true/);
+    assert.doesNotMatch(javascriptBienes, /scrollY:/);
+    assert.match(javascriptBienes, /autoWidth:\s*false/);
+    assert.match(javascriptBienes, /TablaEstandar\.plegable\(table, \$contenedorBienes\[0\]/);
     assert.match(javascriptBienes, /topStart: \['pageLength', 'buttons'\]/);
     assert.match(javascriptBienes, /topEnd: 'search'/);
     assert.match(javascriptBienes, /bottomStart: 'info'/);
     assert.match(javascriptBienes, /bottomEnd: 'paging'/);
     assert.match(vistaBienes, /id="bienDataTableShell" class="bien-datatable-shell"/);
+    assert.match(vistaBienes, /js\/tabla-estandar\.js/);
     assert.match(vistaBienes, /id="estadoTablaBienes"[^>]*aria-live="polite"/);
     assert.match(vistaBienes, /id="reintentarTablaBienes"/);
     assert.doesNotMatch(vistaBienes, /<div class="table-responsive">\s*<table id="dtBien"/);
@@ -72,26 +76,32 @@ test('el encabezado de medición de scrollX se colapsa sin ocultar el encabezado
     assert.doesNotMatch(css, /\.bien-datatable-shell\s+\.dt-scroll-body\s+thead\s*\{[^}]*display:\s*none/s);
 });
 
-test('la tabla usa el ancho disponible y ajusta columnas después de insertar filas', () => {
+test('la tabla usa el ancho disponible y recalcula columnas tras insertar filas', () => {
     const css = fs.readFileSync('public/css/estilo.css', 'utf8');
     assert.match(vistaBienes, /id="dtBien"[^>]*style="width: 100%"/);
-    assert.match(javascriptBienes, /autoWidth: true/);
-    assert.match(javascriptBienes, /scrollX: true/);
+    assert.match(javascriptBienes, /autoWidth: false/);
+    assert.doesNotMatch(javascriptBienes, /scrollX:\s*true/);
+    assert.match(javascriptBienes, /TablaEstandar\.plegable\(table, \$contenedorBienes\[0\]/);
     assert.match(css, /\.bien-datatable-shell\s*\{[^}]*width:\s*100%/s);
     assert.match(css, /\.bien-datatable-shell \.dataTables_wrapper\s*\{[^}]*width:\s*100%/s);
     assert.match(css, /\.bien-datatable-shell \.dt-layout-row\.dt-layout-table,[\s\r\n]*\.bien-datatable-shell \.dt-layout-row\.dt-layout-table > \.dt-layout-cell\s*\{[^}]*width:\s*100%/s);
-    assert.match(css, /\.bien-datatable-shell \.dt-scroll\s*\{[^}]*width:\s*100%/s);
-    assert.doesNotMatch(css, /\.bien-datatable-shell \.dt-scroll-head table[\s\S]*?width:\s*100%\s*!important/);
+    assert.match(fs.readFileSync('public/css/tabla-estandar.css', 'utf8'), /table\.tabla-estandar__tabla\s*\{[^}]*width:\s*100%\s*!important/s);
     assert.match(javascriptBienes, /table\.clear\(\)\.rows\.add\(filas\)\.draw\(false\);[\s\S]*?window\.requestAnimationFrame\(function \(\) \{\s*table\.columns\.adjust\(\)\.draw\(false\);/);
     assert.doesNotMatch(css, /\.bien-datatable-shell[^}]*width:\s*\d+px/s);
+    assert.match(javascriptBienes, /width: '6rem', className: 'col-centro col-acciones bien-col-acciones'/);
+    assert.match(javascriptBienes, /anchosMinimos: \{ 0: 70, 1: 110, 2: 100, 3: 90, 4: 100, 5: 80, 6: 150, 7: 80, 8: 128, 9: 130, 10: 90, 11: 96 \}/);
+    assert.match(css, /\.bien-datatable-shell #dtBien\s*\{[^}]*table-layout:\s*fixed/s);
+    assert.match(css, /\.bien-datatable-shell #dtBien \.bien-col-acciones \{ width: 6rem !important; \}/);
+    assert.match(css, /\.bien-datatable-shell #dtBien \.acciones-fila\s*\{[^}]*flex-wrap:\s*wrap/s);
 });
 
-test('el contenido usa saltos naturales y conserva compactas las columnas clave', () => {
-    const css = fs.readFileSync('public/css/estilo.css', 'utf8');
-    assert.match(css, /\.bien-datatable-shell \.dt-scroll-body td\s*\{[^}]*white-space:\s*normal;[^}]*overflow-wrap:\s*normal;[^}]*word-break:\s*normal;/s);
-    assert.doesNotMatch(css, /\.bien-datatable-shell[^}]*overflow-wrap:\s*anywhere/s);
-    assert.match(css, /\.bien-datatable-shell \.dt-scroll-body th:nth-child\(1\)[\s\S]*?white-space:\s*nowrap;/);
-    assert.match(css, /\.bien-datatable-shell \.dt-scroll-body td:nth-child\(12\)[\s\S]*?white-space:\s*nowrap;/);
+test('el detalle desplegable conserva los campos secundarios y permite envolver la descripción', () => {
+    const css = fs.readFileSync('public/css/tabla-estandar.css', 'utf8');
+    assert.match(css, /\.tabla-estandar__tabla td\.col-principal \.tabla-texto\s*\{[^}]*overflow-wrap:\s*break-word/s);
+    assert.match(javascriptBienes, /\[0, 70, 'ID'\][\s\S]*\[10, 90, 'Estado'\]/);
+    assert.match(javascriptBienes, /anchosMinimos: \{ 0: 70,[\s\S]*8: 128, 9: 130, 10: 90, 11: 96 \}/);
+    assert.match(javascriptBienes, /TablaEstandar\.flecha\(\)/);
+    assert.match(css, /\.fila-datos\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/s);
 });
 
 test('la carga anuncia espera, respuesta vacía y fallo sin mostrar vacío antes de la respuesta', () => {
