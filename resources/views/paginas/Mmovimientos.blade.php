@@ -10,17 +10,29 @@
 @endpush
 
 @section('content')
-<div class="movimientos-page d-grid gap-3">
-    <section id="panelAlertasBienes" class="surface-card p-3 p-md-4" aria-labelledby="tituloAlertasBienes" aria-busy="true">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <div class="movimiento-heading"><span class="movimiento-heading__icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
-                <div>
-                    <h4 id="tituloAlertasBienes" class="mb-1">Seguimiento operativo</h4>
-                    <p class="text-muted mb-0">Consulte alertas y el estado de los bienes para dar seguimiento a préstamos, devoluciones y situaciones pendientes. Los plazos vencidos se calculan al consultar; no se cierran automáticamente.</p>
-                </div>
-            </div>
-            <button id="actualizarMovimientos" type="button" class="btn btn-outline-primary"><i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Actualizar</button>
+@php
+    $accionesDirectas = array_values(array_intersect($acciones, ['entregar', 'trasladar', 'asignar_responsable']));
+    $puedeDirecto = count($accionesDirectas) > 0 || in_array('prestar', $acciones, true);
+    $puedePedir = $rol !== 'CONSULTA';
+@endphp
+<div class="movimientos-page surface-card p-3 p-md-4 d-grid gap-3">
+    <header class="modulo-cabecera">
+        <div class="modulo-titulo">
+            <span class="modulo-icono"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></span>
+            <div><h4>Movimientos</h4><p>Traslade, entregue o preste bienes y siga su historial.</p></div>
         </div>
+        <div class="modulo-acciones">
+            <button id="actualizarMovimientos" type="button" class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Actualizar</button>
+        </div>
+    </header>
+    <div class="ayuda-breve ayuda-breve--contextual">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        <div class="ayuda-breve__contenido">
+            <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Operar:</span> registre ahora un traslado, entrega o préstamo, o pida un bien a otra sala; el encargado recibe un aviso.</p>
+            <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Seguimiento:</span> los plazos vencidos se calculan al consultar; no se cierran automáticamente.</p>
+        </div>
+    </div>
+    <section id="panelAlertasBienes" aria-label="Resumen de alertas operativas" aria-busy="true">
         <div class="row g-3">
             <div class="col-6 col-xl-3">
                 <div class="stat-pill w-100"><span class="stat-pill__label"><i class="fa-solid fa-calendar-day stat-pill__icon--upcoming" aria-hidden="true"></i><span class="stat-pill__text">Préstamos por vencer</span></span><strong id="cantidadPorVencer">—</strong></div>
@@ -32,7 +44,7 @@
                 <div class="stat-pill w-100"><span class="stat-pill__label"><i class="fa-solid fa-magnifying-glass stat-pill__icon--investigation" aria-hidden="true"></i><span class="stat-pill__text">En investigación</span></span><strong id="cantidadInvestigacion">—</strong></div>
             </div>
             <div class="col-6 col-xl-3">
-                <div class="stat-pill w-100"><span class="stat-pill__label"><i class="fa-solid fa-screwdriver-wrench stat-pill__icon--maintenance" aria-hidden="true"></i><span class="stat-pill__text">En revisión/mantenimiento</span></span><strong id="cantidadRevision">—</strong></div>
+                <div class="stat-pill w-100"><span class="stat-pill__label"><i class="fa-solid fa-screwdriver-wrench stat-pill__icon--maintenance" aria-hidden="true"></i><span class="stat-pill__text">En revisión</span></span><strong id="cantidadRevision">—</strong></div>
             </div>
         </div>
         <div id="estadoAlertasBienes" class="small text-muted mt-2" role="status" aria-live="polite">Cargando alertas operativas…</div>
@@ -44,22 +56,35 @@
     </button>
     <nav class="movimientos-nav" aria-label="Secciones de Movimientos">
         <div class="nav nav-pills" id="movimientosTabs" role="tablist" aria-label="Áreas de trabajo">
-            <button class="nav-link active" id="tabOperar" data-bs-toggle="tab" data-bs-target="#areaOperar" type="button" role="tab" aria-controls="areaOperar" aria-selected="true"><i class="fa-solid fa-right-left me-1" aria-hidden="true"></i>Operar</button>
-            <button class="nav-link" id="tabSeguimiento" data-bs-toggle="tab" data-bs-target="#areaSeguimiento" type="button" role="tab" aria-controls="areaSeguimiento" aria-selected="false"><i class="fa-solid fa-chart-line me-1" aria-hidden="true"></i>Seguimiento</button>
-            <button class="nav-link" id="tabHistorial" data-bs-toggle="tab" data-bs-target="#areaHistorial" type="button" role="tab" aria-controls="areaHistorial" aria-selected="false"><i class="fa-solid fa-clock-rotate-left me-1" aria-hidden="true"></i>Historial</button>
-            <button class="nav-link" id="tabGestion" data-bs-toggle="tab" data-bs-target="#areaGestion" type="button" role="tab" aria-controls="areaGestion" aria-selected="false"><i class="fa-solid fa-screwdriver-wrench me-1" aria-hidden="true"></i>Gestión operativa</button>
-            <button class="nav-link" id="tabSolicitudes" data-bs-toggle="tab" data-bs-target="#areaSolicitudes" type="button" role="tab" aria-controls="areaSolicitudes" aria-selected="false"><i class="fa-solid fa-hand-holding me-1" aria-hidden="true"></i>Solicitudes <span id="contadorSolicitudes" class="badge text-bg-danger ms-1" hidden></span></button>
+            <button class="nav-link active" id="tabOperar" data-bs-toggle="tab" data-bs-target="#areaOperar" type="button" role="tab" aria-controls="areaOperar" aria-selected="true"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Operar</button>
+            <button class="nav-link" id="tabSeguimiento" data-bs-toggle="tab" data-bs-target="#areaSeguimiento" type="button" role="tab" aria-controls="areaSeguimiento" aria-selected="false"><i class="bi bi-bell me-1" aria-hidden="true"></i>Seguimiento</button>
+            <button class="nav-link" id="tabHistorial" data-bs-toggle="tab" data-bs-target="#areaHistorial" type="button" role="tab" aria-controls="areaHistorial" aria-selected="false"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Historial</button>
+            <button class="nav-link" id="tabGestion" data-bs-toggle="tab" data-bs-target="#areaGestion" type="button" role="tab" aria-controls="areaGestion" aria-selected="false"><i class="bi bi-tools me-1" aria-hidden="true"></i>Gestión operativa</button>
+            <button class="nav-link" id="tabSolicitudes" data-bs-toggle="tab" data-bs-target="#areaSolicitudes" type="button" role="tab" aria-controls="areaSolicitudes" aria-selected="false"><i class="bi bi-hand-index-thumb me-1" aria-hidden="true"></i>Solicitudes <span id="contadorSolicitudes" class="badge text-bg-danger ms-1" hidden></span></button>
         </div>
     </nav>
     <div class="tab-content movimientos-tab-content" id="contenidoMovimientos">
         <section class="tab-pane fade show active" id="areaOperar" role="tabpanel" aria-labelledby="tabOperar" tabindex="0">
-            @if (count(array_intersect($acciones, ['entregar', 'trasladar', 'asignar_responsable'])) === 0 && !in_array('prestar', $acciones, true))
+            @if (!$puedeDirecto && !$puedePedir)
             <p class="text-muted mb-0">No tiene operaciones de movimiento o préstamo disponibles.</p>
             @endif
-            @if (count(array_intersect($acciones, ['entregar', 'trasladar', 'asignar_responsable'])) > 0 || in_array('prestar', $acciones, true))
+            @if ($puedeDirecto && $puedePedir)
+            <div class="modo-operacion" role="group" aria-label="Forma de operar">
+                <button type="button" class="modo-operacion__opcion is-active" data-modo-operacion="directo" aria-pressed="true"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span><strong>Registrar ahora</strong><small>El bien está a su cargo o tiene permiso para moverlo.</small></span></button>
+                <button type="button" class="modo-operacion__opcion" data-modo-operacion="pedir" aria-pressed="false"><i class="bi bi-send" aria-hidden="true"></i><span><strong>Pedir a otra sala</strong><small>El encargado de la sala recibe un aviso y decide.</small></span></button>
+            </div>
+            @endif
+            @if ($puedeDirecto)
+            <div id="modoDirecto" class="modo-directo">
+                <div class="chips-operacion" role="group" aria-label="Tipo de operación">
+                    @if (in_array('trasladar', $acciones, true))<button type="button" class="chip-operacion is-active" data-operacion-directa="TRASLADO" aria-pressed="true"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Trasladar</button>@endif
+                    @if (in_array('entregar', $acciones, true))<button type="button" class="chip-operacion" data-operacion-directa="ENTREGA" aria-pressed="false"><i class="bi bi-person-check" aria-hidden="true"></i>Entregar</button>@endif
+                    @if (in_array('asignar_responsable', $acciones, true))<button type="button" class="chip-operacion" data-operacion-directa="CAMBIO_RESPONSABLE" aria-pressed="false"><i class="bi bi-person-gear" aria-hidden="true"></i>Cambiar responsable</button>@endif
+                    @if (in_array('prestar', $acciones, true))<button type="button" class="chip-operacion" data-operacion-directa="PRESTAMO" aria-pressed="false"><i class="bi bi-clock-history" aria-hidden="true"></i>Prestar</button>@endif
+                </div>
             <div class="row g-3">
                 @if (count(array_intersect($acciones, ['entregar', 'trasladar', 'asignar_responsable'])) > 0)
-                <div class="{{ in_array('prestar', $acciones, true) ? 'col-xxl-6' : 'col-12' }}">
+                <div class="col-12" id="panelOperacionMovimiento">
                     <section class="surface-card p-3 p-md-4 h-100 movimiento-panel">
                         <div class="movimiento-panel__heading"><span class="movimiento-panel__icon"><i class="fa-solid fa-right-left" aria-hidden="true"></i></span>
                             <div>
@@ -68,7 +93,7 @@
                             </div>
                         </div>
                         <form id="frmMovimientoBien" class="d-grid movimiento-form" aria-busy="true">
-                            <div><label for="tipoMovimientoBien" class="form-label">Movimiento</label><select id="tipoMovimientoBien" class="form-select" required>
+                            <div class="visually-hidden"><label for="tipoMovimientoBien" class="form-label">Movimiento</label><select id="tipoMovimientoBien" class="form-select" required>
                                     @if (in_array('trasladar', $acciones, true)) <option value="TRASLADO">Traslado</option> @endif
                                     @if (in_array('entregar', $acciones, true)) <option value="ENTREGA">Entrega</option> @endif
                                     @if (in_array('asignar_responsable', $acciones, true)) <option value="CAMBIO_RESPONSABLE">Cambio de responsable</option> @endif
@@ -125,7 +150,7 @@
                 </div>
                 @endif
                 @if (in_array('prestar', $acciones, true))
-                <div class="{{ count(array_intersect($acciones, ['entregar', 'trasladar', 'asignar_responsable'])) > 0 ? 'col-xxl-6' : 'col-12' }}">
+                <div class="col-12" id="panelOperacionPrestamo" hidden>
                     <section class="surface-card p-3 p-md-4 h-100 movimiento-panel">
                         <div class="movimiento-panel__heading"><span class="movimiento-panel__icon movimiento-panel__icon--loan"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i></span>
                             <div>
@@ -162,6 +187,12 @@
                     </section>
                 </div>
                 @endif
+            </div>
+            </div>
+            @endif
+            @if ($puedePedir)
+            <div id="modoPedir" @if ($puedeDirecto) hidden @endif>
+                @include('partials.solicitudesBienForm')
             </div>
             @endif
         </section>
@@ -313,8 +344,8 @@
                         <p>Filtre y consulte los eventos registrados dentro de su ámbito autorizado.</p>
                     </div>
                 </div>
-                <div class="movimiento-filtros-heading"><i class="fa-solid fa-filter" aria-hidden="true"></i><span>Filtros del historial</span></div>
-                <form id="frmFiltroMovimientosBien" class="row g-2 mb-3" role="search" aria-label="Filtros del historial de movimientos">
+                <div class="movimiento-filtros-heading"><i class="bi bi-funnel" aria-hidden="true"></i><span>Filtrar historial</span></div>
+                <form id="frmFiltroMovimientosBien" class="row g-2 mb-3 tabla-filtros tabla-filtros--formulario" role="search" aria-label="Filtros del historial de movimientos">
                     <div class="col-12 col-sm-6 col-xl-2"><label for="filtroMovimientoDesde" class="form-label">Desde</label><input id="filtroMovimientoDesde" type="date" class="form-control"></div>
                     <div class="col-12 col-sm-6 col-xl-2"><label for="filtroMovimientoHasta" class="form-label">Hasta</label><input id="filtroMovimientoHasta" type="date" class="form-control"></div>
                     <div class="col-12 col-sm-6 col-xl-2"><label for="filtroMovimientoTipo" class="form-label">Tipo</label><select id="filtroMovimientoTipo" class="form-select">

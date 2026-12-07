@@ -146,6 +146,7 @@
             $id('solMotivo').value = '';
             $id('solBien').value = '';
             await cargar();
+            window.bootstrap?.Tab.getOrCreateInstance($id('tabSolicitudes')).show();
         } catch (error) {
             avisar('error', error.message);
         } finally {

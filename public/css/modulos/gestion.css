@@ -107,3 +107,49 @@
 .seccion-formulario > legend { display: flex; float: none; width: max-content; max-width: 100%; align-items: center; gap: .4rem; margin: -1.75rem 0 .85rem .25rem; padding: 0 .45rem; color: var(--foreground); background: var(--card); font-size: .85rem; font-weight: 700; line-height: 1.35; }
 .seccion-formulario > legend i { margin-right: .4rem; color: var(--primary); }
 .badge-suave-azul { background: color-mix(in oklab, var(--primary) 16%, transparent); color: var(--foreground); border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent); }
+
+/* Movimientos: selector «Registrar ahora / Pedir a otra sala» */
+.modo-operacion { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.modo-operacion__opcion {
+    display: flex; align-items: center; gap: .75rem; text-align: left; min-width: 0;
+    padding: .75rem 1rem; color: var(--foreground); background: var(--card, transparent);
+    border: 1px solid var(--border); border-radius: .75rem; cursor: pointer;
+}
+.modo-operacion__opcion > i { font-size: 1.4rem; color: var(--primary); flex: none; }
+.modo-operacion__opcion strong, .modo-operacion__opcion small { display: block; }
+.modo-operacion__opcion small { color: var(--muted-foreground, var(--text-muted, #6c757d)); }
+.modo-operacion__opcion.is-active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); box-shadow: 0 0 0 1px var(--primary) inset; }
+.modo-operacion__opcion:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 2px; }
+@media (max-width: 575.98px) { .modo-operacion { grid-template-columns: 1fr; } }
+.solicitud-form { max-width: 46rem; }
+
+.chips-operacion { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip-operacion {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; font-weight: 600;
+    color: var(--foreground); background: transparent; border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+}
+.chip-operacion.is-active { color: var(--primary-foreground, #fff); background: var(--primary); border-color: var(--primary); }
+.chip-operacion:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 2px; }
+
+/* Movimientos: filtros del historial compactos y tablas sin scroll horizontal */
+.selector-bienes--filtro [data-selector-resultados] { max-height: 8rem; }
+.movimientos-page .movimiento-col-tipo .movimiento-badge, .movimientos-page .movimiento-col-estado .movimiento-badge { white-space: nowrap; }
+.movimientos-page .dt-container { max-width: 100%; }
+
+/* Movimientos: tablas sin scroll horizontal; el detalle expandible muestra el resto de datos */
+.movimientos-page .movimientos-table-shell #dtMovimientosBien,
+.movimientos-page .movimientos-table-shell #dtPrestamosBien {
+    min-width: 0 !important;
+    width: 100% !important;
+    table-layout: auto;
+}
+.movimientos-page .movimientos-table-shell #dtMovimientosBien td,
+.movimientos-page .movimientos-table-shell #dtPrestamosBien td { overflow-wrap: anywhere; }
+@media (max-width: 575.98px) {
+    .movimientos-page .movimientos-table-shell #dtMovimientosBien thead th,
+    .movimientos-page .movimientos-table-shell #dtPrestamosBien thead th { padding: .6rem .25rem; font-size: .68rem; letter-spacing: 0; }
+    .movimientos-page .movimientos-table-shell #dtPrestamosBien td, .movimientos-page .movimientos-table-shell #dtMovimientosBien td { padding-inline: .3rem; }
+    .movimientos-page .movimiento-col-estado .movimiento-badge { padding-inline: .4rem; font-size: .7rem; }
+}
+.modo-directo { display: grid; gap: 1rem; }
+.modo-directo[hidden], #modoPedir[hidden] { display: none !important; }

@@ -334,9 +334,10 @@ test('la navegación por áreas preserva paneles y reajusta ambas tablas al abri
     assert.match(view, /id="frmFiltroMovimientosBien"/);
 });
 
-test('las tablas de historial usan scroll interno y mantienen sus controles fuera del desplazamiento', () => {
-    assert.match(source, /crearDataTable\('#dtMovimientosBien',[\s\S]*?scrollX: true/);
-    assert.match(source, /crearDataTable\('#dtPrestamosBien',[\s\S]*?scrollX: true/);
+test('las tablas de historial no usan scroll horizontal: las columnas secundarias pasan al detalle expandible', () => {
+    assert.doesNotMatch(source, /scrollX:\s*true/);
+    assert.match(source, /columnasOcultablesMovimiento/);
+    assert.match(source, /window\.matchMedia\(regla\.media\)/);
     assert.match(view, /class="movimientos-table-shell"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtPrestamosBien"/);
     assert.match(view, /class="movimientos-table-shell"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtMovimientosBien"/);
     assert.doesNotMatch(view, /class="table-responsive"><table id="dt(?:Prestamos|Movimientos)Bien"/);
@@ -517,7 +518,7 @@ test('las tablas reajustan columnas al hacer visible Historial y al redimensiona
     assert.match(styles, /\.movimiento-col-tipo \.movimiento-badge[\s\S]*?white-space:\s*normal/);
 });
 
-test('las tablas con scroll horizontal conservan un ancho base por columna compatible con el scroll', () => {
+test('las tablas de Movimientos conservan un ancho base explícito por columna', () => {
     for (const id of ['dtMovimientosBien', 'dtPrestamosBien']) {
         const tableTag = view.match(new RegExp(`<table id="${id}"[^>]*>`))?.[0] || '';
         assert.ok(tableTag, `debe existir #${id}`);
@@ -528,7 +529,7 @@ test('las tablas con scroll horizontal conservan un ancho base por columna compa
         const bloque = source.slice(inicio, siguiente === -1 ? undefined : siguiente);
         const anchos = [...bloque.matchAll(/width: '(\d+)px'/g)].map(([, ancho]) => Number(ancho));
         assert.ok(anchos.length > 0, `debe haber anchos base explícitos para ${id}`);
-        assert.equal(anchos.reduce((total, ancho) => total + ancho, 0), id === 'dtMovimientosBien' ? 1064 : 896);
+        assert.equal(anchos.reduce((total, ancho) => total + ancho, 0), id === 'dtMovimientosBien' ? 1228 : 822);
     }
 });
 
@@ -568,11 +569,11 @@ test('encabezados Blade y columnas configuradas conservan una correspondencia ú
         assert.equal(configuracion.length, columnas, `Columnas configuradas de ${id}`);
         const anchos = configuracion.map(columna => columna.width);
         assert.ok(anchos.every(ancho => /^\d+px$/.test(ancho)), `Anchos base en píxeles para ${id}`);
-        assert.equal(anchos.reduce((total, ancho) => total + Number.parseInt(ancho, 10), 0), id === 'dtMovimientosBien' ? 1064 : 896,
+        assert.equal(anchos.reduce((total, ancho) => total + Number.parseInt(ancho, 10), 0), id === 'dtMovimientosBien' ? 1228 : 822,
             `El presupuesto de columnas debe coincidir con el ancho mínimo de ${id}`);
         assert.deepEqual(JSON.parse(JSON.stringify(anchos)), id === 'dtMovimientosBien'
-            ? ['50px', '60px', '120px', '80px', '124px', '116px', '96px', '136px', '156px', '126px']
-            : ['52px', '60px', '142px', '112px', '120px', '173px', '96px', '141px']);
+            ? ['50px', '60px', '120px', '130px', '170px', '170px', '96px', '150px', '156px', '126px']
+            : ['52px', '60px', '100px', '170px', '120px', '130px', '100px', '90px']);
     }
 });
 
@@ -742,18 +743,23 @@ test('Gestión operativa da una fila completa a cada selector y redistribuye los
     assert.match(view, /id="frmReactivarBien"[^>]*>[\s\S]*?col-12">\s*<fieldset class="selector-bienes"[^>]*data-selector-source="bienReactivar"[\s\S]*?col-12 col-md-8 col-xl-10[\s\S]*?col-12 col-md-4 col-xl-2/);
 });
 
-test('Operar conserva tarjetas amplias hasta escritorio grande y el filtro de Historial reparte doce columnas', () => {
-    assert.equal((view.match(/'col-xxl-6'/g) || []).length, 2);
+test('Operar unifica operaciones directas y solicitudes, y el filtro de Historial usa el estándar', () => {
+    assert.match(view, /data-modo-operacion="directo"/);
+    assert.match(view, /data-modo-operacion="pedir"/);
+    for (const operacion of ['TRASLADO', 'ENTREGA', 'CAMBIO_RESPONSABLE', 'PRESTAMO']) {
+        assert.match(view, new RegExp(`data-operacion-directa="${operacion}"`));
+    }
+    assert.match(view, /@include\('partials\.solicitudesBienForm'\)/);
+    assert.match(source, /operacion === 'pedir'/);
     for (const id of ['filtroMovimientoDependencia', 'filtroMovimientoSala']) {
         assert.match(view, new RegExp(`class="col-12 col-sm-6 col-xl-2"><label for="${id}"`));
     }
-    assert.match(view, /class="col-12">\s*<fieldset class="selector-bienes selector-bienes--filtro"/);
+    assert.match(view, /id="frmFiltroMovimientosBien" class="row g-2 mb-3 tabla-filtros/);
     assert.match(view, /id="filtroMovimientoPersonal"[^>]*class="form-select"/);
-    assert.equal((view.match(/col-12 col-sm-3 col-xl-2 d-flex align-items-end/g) || []).length, 2);
 });
 
 test('encabezados, filtros de Historial y buscador conservan espacio adaptable', () => {
-    assert.match(view, /movimiento-heading[^>]*>[\s\S]*?id="tituloAlertasBienes"[^>]*>Seguimiento operativo<\/h4>\s*<p[^>]*>Consulte alertas y el estado de los bienes/);
+    assert.match(view, /<header class="modulo-cabecera">[\s\S]*?<h4>Movimientos<\/h4>/);
     assert.match(styles, /\.movimiento-panel__heading > div\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-width:\s*0/);
     assert.match(styles, /#panelPrestamosHistorial > \.movimiento-panel__heading,[\s\S]*?margin-bottom:\s*var\(--movimientos-heading-gap\)/);
     for (const id of ['filtroMovimientoDesde', 'filtroMovimientoHasta', 'filtroMovimientoTipo']) {

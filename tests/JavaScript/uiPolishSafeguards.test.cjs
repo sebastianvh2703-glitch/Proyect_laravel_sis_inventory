@@ -127,7 +127,8 @@ test('las ayudas de gestiÃ³n describen el mÃ³dulo y se apilan en mÃ³vil', 
         'resources/views/paginas/Mcatalogo.blade.php',
         'resources/views/paginas/Mdependencia.blade.php',
         'resources/views/paginas/Mpersonal.blade.php',
-        'resources/views/paginas/Musuario.blade.php'
+        'resources/views/paginas/Musuario.blade.php',
+        'resources/views/paginas/Mmovimientos.blade.php'
     ]) {
         const vista = leer(ruta);
         assert.match(vista, /ayuda-breve--contextual/);
@@ -137,7 +138,6 @@ test('las ayudas de gestiÃ³n describen el mÃ³dulo y se apilan en mÃ³vil', 
     const css = leer('public/css/modulos/gestion.css');
     assert.match(css, /\.ayuda-breve--contextual \.ayuda-breve__contenido[\s\S]*?grid-template-columns/);
     assert.match(css, /@media \(max-width: 767\.98px\)[\s\S]*?\.ayuda-breve--contextual \.ayuda-breve__contenido[\s\S]*?grid-template-columns: minmax\(0, 1fr\)/);
-    assert.doesNotMatch(leer('resources/views/paginas/Mmovimientos.blade.php'), /ayuda-breve--contextual/);
 });
 
 test('el selector de cantidad de Reportes mantiene su etiqueta en una sola lÃ­nea', () => {

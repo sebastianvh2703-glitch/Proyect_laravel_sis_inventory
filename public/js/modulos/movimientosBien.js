@@ -19,7 +19,7 @@ function normalizarTextoOrdenMovimiento(valor) {
 function etiquetaTipoMovimiento(valor) {
     return ({
         ENTREGA: 'Entrega', TRASLADO: 'Traslado', CAMBIO_RESPONSABLE: 'Cambio de responsable',
-        PRESTAMO: 'Préstamo', DEVOLUCION: 'Devolución', CORRECCION: 'Corrección'
+        PRESTAMO: 'Préstamo', DEVOLUCION: 'Devolución', CORRECCION: 'Corrección', CAMBIO_ESTADO_OPERATIVO: 'Estado operativo'
     })[String(valor ?? '').toUpperCase()] || String(valor ?? 'Sin tipo registrado');
 }
 
@@ -27,7 +27,7 @@ function renderTipoMovimiento(valor, tipo) {
     const codigo = String(valor ?? '').toUpperCase();
     const iconos = {
         ENTREGA: 'fa-box-open', TRASLADO: 'fa-right-left', CAMBIO_RESPONSABLE: 'fa-user-gear',
-        PRESTAMO: 'fa-arrow-up-from-bracket', DEVOLUCION: 'fa-arrow-down-to-bracket', CORRECCION: 'fa-rotate-left'
+        PRESTAMO: 'fa-arrow-up-from-bracket', DEVOLUCION: 'fa-arrow-down-to-bracket', CORRECCION: 'fa-rotate-left', CAMBIO_ESTADO_OPERATIVO: 'fa-screwdriver-wrench'
     };
     const etiqueta = etiquetaTipoMovimiento(valor);
     if (tipo === 'sort' || tipo === 'type') return normalizarTextoOrdenMovimiento(valor);
@@ -251,13 +251,13 @@ function columnasHistorialMovimiento(escapar) {
         { data: 'idMovimientoBien', width: '50px', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'movimiento') : '' },
         { data: 'idMovimientoBien', width: '60px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
         { data: 'fechaMovimiento', width: '120px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'tipo', width: '80px', className: 'text-center movimiento-col-tipo', orderable: true, searchable: true, render: renderTipoMovimiento },
-        { data: 'detalles', width: '124px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
-        { data: 'detalles', width: '116px', className: 'movimiento-col-ubicacion', orderable: true, searchable: true, render: renderUbicacionMovimiento },
-        { data: 'detalles', width: '96px', className: 'movimiento-col-grupos', orderable: true, searchable: true, render: renderGruposMovimiento },
-        { data: 'detalles', width: '136px', className: 'movimiento-col-responsable', orderable: true, searchable: true, render: renderResponsablesMovimiento },
-        { data: 'nombreUsuario', width: '156px', className: 'movimiento-col-usuario', orderable: true, searchable: true, render: (v, type) => renderTextoMovimiento(v || 'Usuario no disponible', type) },
-        { data: 'referenciaDocumental', width: '126px', className: 'movimiento-col-referencia', orderable: true, searchable: true, render: renderReferenciaMovimiento }
+        { data: 'tipo', width: '130px', className: 'text-center movimiento-col-tipo', orderable: true, searchable: true, render: renderTipoMovimiento },
+        { data: 'detalles', width: '170px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
+        { data: 'detalles', width: '170px', className: 'movimiento-col-ubicacion', orderable: true, searchable: true, render: renderUbicacionMovimiento },
+        { data: 'detalles', width: '96px', className: 'movimiento-col-grupos', visible: false, orderable: true, searchable: true, render: renderGruposMovimiento },
+        { data: 'detalles', width: '150px', className: 'movimiento-col-responsable', orderable: true, searchable: true, render: renderResponsablesMovimiento },
+        { data: 'nombreUsuario', width: '156px', className: 'movimiento-col-usuario', visible: false, orderable: true, searchable: true, render: (v, type) => renderTextoMovimiento(v || 'Usuario no disponible', type) },
+        { data: 'referenciaDocumental', width: '126px', className: 'movimiento-col-referencia', visible: false, orderable: true, searchable: true, render: renderReferenciaMovimiento }
     ];
 }
 
@@ -265,12 +265,12 @@ function columnasPrestamosMovimiento(escapar, editar) {
     return [
         { data: 'idPrestamoBien', width: '52px', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'prestamo') : '' },
         { data: 'idPrestamoBien', width: '60px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
-        { data: null, width: '142px', className: 'movimiento-col-destinatario', orderable: true, searchable: true, render: (_v, type, p) => renderTextoMovimiento(destinatarioPrestamo(p), type) },
-        { data: 'detalles', width: '112px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
+        { data: null, width: '100px', className: 'movimiento-col-destinatario', orderable: true, searchable: true, render: (_v, type, p) => renderTextoMovimiento(destinatarioPrestamo(p), type) },
+        { data: 'detalles', width: '170px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
         { data: 'fechaPrestamo', width: '120px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'fechaPrevistaRetorno', width: '173px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'estado', width: '96px', className: 'text-center movimiento-col-estado', orderable: true, searchable: true, render: renderEstadoPrestamo },
-        { data: 'idPrestamoBien', width: '141px', className: 'text-center movimiento-col-acciones', orderable: false, searchable: false, render: (id, type, p) => {
+        { data: 'fechaPrevistaRetorno', width: '130px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
+        { data: 'estado', width: '100px', className: 'text-center movimiento-col-estado', orderable: true, searchable: true, render: renderEstadoPrestamo },
+        { data: 'idPrestamoBien', width: '90px', className: 'text-center movimiento-col-acciones', orderable: false, searchable: false, render: (id, type, p) => {
             if (type !== 'display' || !editar || p.estado !== 'VIGENTE') return '';
             const detalle = (p.detalles || []).find(d => !d.devolucion);
             if (!detalle) return '';
@@ -750,7 +750,6 @@ $(function () {
     const acciones = new Set(window.movimientosAcciones || []);
     const bienes = crearDataTable('#dtMovimientosBien', {
         order: [[2, 'desc']],
-        scrollX: true,
         autoWidth: false,
         language: { emptyTable: '', zeroRecords: 'No se encontraron movimientos.', search: 'Buscar:', searchPlaceholder: 'Buscar en el historial' },
         initComplete: function () { this.api().table().container().querySelector('.dt-search input')?.setAttribute('aria-label', 'Buscar en el historial de movimientos'); },
@@ -759,13 +758,30 @@ $(function () {
     });
     const prestamos = crearDataTable('#dtPrestamosBien', {
         order: [[1, 'desc']],
-        scrollX: true,
         autoWidth: false,
         language: { emptyTable: '', zeroRecords: 'No se encontraron préstamos.', search: 'Buscar:', searchPlaceholder: 'Buscar préstamos' },
         initComplete: function () { this.api().table().container().querySelector('.dt-search input')?.setAttribute('aria-label', 'Buscar en los préstamos'); },
         ordering: true,
         columns: columnasPrestamosMovimiento(escapar, editar)
     });
+
+    // Sin scroll horizontal: en pantallas angostas las columnas secundarias pasan al detalle expandible.
+    const columnasOcultablesMovimiento = [
+        { tabla: bienes, media: '(max-width: 991.98px)', columnas: [7] },
+        { tabla: bienes, media: '(max-width: 767.98px)', columnas: [1, 5] },
+        { tabla: prestamos, media: '(max-width: 991.98px)', columnas: [4] },
+        { tabla: prestamos, media: '(max-width: 767.98px)', columnas: [1, 3] },
+        { tabla: prestamos, media: '(max-width: 575.98px)', columnas: [5] },
+        { tabla: bienes, media: '(max-width: 575.98px)', columnas: [2] },
+    ].map(regla => ({ ...regla, consulta: window.matchMedia(regla.media) }));
+    function aplicarColumnasResponsivas() {
+        columnasOcultablesMovimiento.forEach(({ tabla, columnas, consulta }) => {
+            columnas.forEach(indice => tabla.column(indice).visible(!consulta.matches, false));
+        });
+        [bienes, prestamos].forEach(tabla => tabla.columns.adjust());
+    }
+    columnasOcultablesMovimiento.forEach(({ consulta }) => consulta.addEventListener('change', aplicarColumnasResponsivas));
+    aplicarColumnasResponsivas();
 
     function actualizarEstadoTablaMovimiento(tipo, estado, mensaje = '') {
         const $estado = tipo === 'movimientos' ? $('#estadoCargaMovimientos') : $('#estadoCargaPrestamos');
@@ -922,6 +938,7 @@ $(function () {
             poblarSelect('#filtroMovimientoPersonal', personales, 'idPersonal', 'nombre', 'Todos');
             const bienEnlace = new URLSearchParams(window.location.search).get('bien');
             if (bienEnlace) $('#filtroMovimientoBien').val(bienEnlace).trigger('change');
+            aplicarEnlaceOperacion(bienEnlace);
             actualizarSalasFiltro();
             poblarSelect('#personalRecibePrestamo', personales, 'idPersonal', 'nombre', 'Seleccione Personal');
             const $personal = $('#personalDestinoMovimiento, #personalPrestamo').empty();
@@ -938,6 +955,80 @@ $(function () {
             $('#frmMovimientoBien, #frmPrestamoBien').attr('aria-busy', 'false');
             notificarSeguro('error', xhr.responseJSON?.message || 'No se pudieron cargar los datos del módulo.');
         });
+    }
+    function elegirOperacionDirecta(operacion) {
+        const esPrestamo = operacion === 'PRESTAMO';
+        const panelMov = document.getElementById('panelOperacionMovimiento');
+        const panelPre = document.getElementById('panelOperacionPrestamo');
+        if (panelMov) panelMov.hidden = esPrestamo;
+        if (panelPre) panelPre.hidden = !esPrestamo;
+        document.querySelectorAll('[data-operacion-directa]').forEach(chip => {
+            const activo = chip.dataset.operacionDirecta === operacion;
+            chip.classList.toggle('is-active', activo);
+            chip.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        });
+        const selectorTipo = document.getElementById('tipoMovimientoBien');
+        if (!esPrestamo && selectorTipo && selectorTipo.value !== operacion) {
+            selectorTipo.value = operacion;
+            $(selectorTipo).trigger('change');
+        }
+    }
+    document.querySelectorAll('[data-operacion-directa]').forEach(chip => {
+        chip.addEventListener('click', () => elegirOperacionDirecta(chip.dataset.operacionDirecta));
+    });
+    (() => {
+        const primero = document.querySelector('[data-operacion-directa]');
+        if (primero) elegirOperacionDirecta(primero.dataset.operacionDirecta);
+    })();
+    function activarModoOperacion(modo) {
+        const directo = document.getElementById('modoDirecto');
+        const pedir = document.getElementById('modoPedir');
+        if (!directo || !pedir) return;
+        directo.hidden = modo !== 'directo';
+        pedir.hidden = modo !== 'pedir';
+        document.querySelectorAll('[data-modo-operacion]').forEach(boton => {
+            const activo = boton.dataset.modoOperacion === modo;
+            boton.classList.toggle('is-active', activo);
+            boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        });
+    }
+    document.querySelectorAll('[data-modo-operacion]').forEach(boton => {
+        boton.addEventListener('click', () => activarModoOperacion(boton.dataset.modoOperacion));
+    });
+    document.querySelectorAll('[data-ir-a-pedir]').forEach(boton => {
+        boton.addEventListener('click', () => {
+            mostrarPestana('tabOperar', () => {
+                activarModoOperacion('pedir');
+                document.getElementById('solBuscar')?.focus();
+            });
+        });
+    });
+    // Enlace desde Bienes: ?operacion=traslado&bien=ID abre Operar con el bien ya elegido.
+    let enlaceOperacionAplicado = false;
+    function aplicarEnlaceOperacion(idBien) {
+        if (enlaceOperacionAplicado) return;
+        const operacion = new URLSearchParams(window.location.search).get('operacion');
+        if (!operacion) return;
+        enlaceOperacionAplicado = true;
+        if (operacion === 'pedir') {
+            mostrarPestana('tabOperar', () => activarModoOperacion('pedir'));
+            return;
+        }
+        const tipo = { traslado: 'TRASLADO', entrega: 'ENTREGA', cambio_responsable: 'CAMBIO_RESPONSABLE' }[operacion];
+        const selectorTipo = document.getElementById('tipoMovimientoBien');
+        if (!tipo || !selectorTipo) return;
+        const permitido = [...selectorTipo.options].some(opcion => opcion.value === tipo);
+        if (!permitido) {
+            notificarSeguro('warning', 'Su rol no permite registrar esta operación directamente. Puede pedirla a la sala del bien.');
+            mostrarPestana('tabOperar', () => activarModoOperacion(document.getElementById('modoPedir') ? 'pedir' : 'directo'));
+            return;
+        }
+        activarModoOperacion('directo');
+        elegirOperacionDirecta(tipo);
+        if (idBien && !selectoresBienes.get('bienesMovimiento')?.seleccionar(idBien)) {
+            notificarSeguro('warning', 'El bien indicado no está disponible para esta operación en su ámbito.');
+        }
+        document.getElementById('salaDestinoMovimiento')?.focus();
     }
     function listar() {
         const solicitudMovimientos = ++solicitudesListado.movimientos;
