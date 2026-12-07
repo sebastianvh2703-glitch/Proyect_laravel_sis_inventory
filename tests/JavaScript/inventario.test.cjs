@@ -196,11 +196,11 @@ test('la tabla de inventarios pliega los campos secundarios en una fila de detal
     assert.match(inventario, /TablaEstandar\.plegable\(table, contenedorTablaInventario/);
     assert.match(inventario, /inventario-unidad-celda[\s\S]*?TablaEstandar\.flecha\(\)/);
     assert.match(inventario, /\[7, 112, 'Fecha de anulación'\][\s\S]*?\[4, 176, 'Responsables'\][\s\S]*?\[2, 104, 'Sala'\][\s\S]*?\[8, 84, 'Estado'\][\s\S]*?\[0, 64, 'ID'\]/);
-    assert.match(inventario, /anchosMinimos: \{ 0: 64, 1: 132, 2: 104, 3: 96, 4: 176, 5: 100, 6: 112, 7: 112, 8: 84, 9: 1, 10: 96 \}/);
+    assert.match(inventario, /anchosMinimos: \{ 0: 64, 1: 132, 2: 104, 3: 96, 4: 176, 5: 100, 6: 112, 7: 112, 8: 84, 9: 1, 10: 152 \}/);
     assert.match(estilos, /inventario-col-unidad \.dt-column-title[\s\S]*max-width: 8\.75rem/);
     assert.doesNotMatch(estilos, /dt-scroll-head|dt-scroll-body|\.dt-scroll\s*\{/);
     assert.match(estilos, /table#dtInventario > thead > tr > th[\s\S]*?white-space: normal[\s\S]*?overflow-wrap: anywhere/);
-    assert.match(estilos, /inventario-col-acciones \.acciones-fila\s*\{[^}]*grid-template-columns: repeat\(2/s);
+    assert.match(estilos, /inventario-col-acciones .acciones-fila\s*\{[^}]*flex-wrap: nowrap/s);
     assert.match(estilosTabla, /\.tabla-estandar div\.dt-container > \.dt-layout-table > div[\s\S]*border: 1px solid var\(--border\)/);
     assert.match(vista, /dataTables\.bootstrap5\.min\.css/);
     assert.match(vista, /id="btnLimpiarFiltrosInventario"[^>]*class="btn btn-sm btn-link"[^>]*><i class="bi bi-x-circle/);
@@ -218,7 +218,7 @@ test('DataTables recalcula una vez por cambio real del contenedor sin reiniciali
     assert.match(inventario, /pageshow',[\s\S]{0,180}observerContenedorTabla\?\.observe\(contenedorTablaInventario\)/);
     assert.match(inventario, /responsive: false/);
     assert.doesNotMatch(inventario, /\.destroy\(\)/);
-    assert.match(estilos, /\.inventario-col-acciones \.acciones-fila\s*\{[^}]*flex-wrap: wrap/s);
+    assert.match(estilos, /\.inventario-col-acciones \.acciones-fila\s*\{[^}]*flex-wrap: nowrap/s);
 });
 
 test('los filtros avanzados mantienen etiquetas y presentan placeholders breves', () => {

@@ -50,7 +50,7 @@ $(document).ready(function () {
     });
     TablaEstandar.plegable(detalleGrupos, document.querySelector('#dtGrupoDetalleBienes_wrapper'), [
         [5, 132, 'Marca / modelo'], [4, 108, 'Código patrimonial'], [3, 76, 'CBI'], [6, 92, 'Estado']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 132, 6: 92 } });
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 132, 6: 92 } });
     const parametrosGrupo = new URLSearchParams(window.location.search);
     let grupoQuerySala = parametrosGrupo.get('id_sala') || '';
     const filtroGrupoActivo = $('#listaGrupos [data-card-active-filter]');

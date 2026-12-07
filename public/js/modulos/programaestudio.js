@@ -76,7 +76,7 @@ $(document).ready(function () {
                 TablaEstandar.boton({ id, clase: 'btnEliminar', icono: activo ? 'x-circle' : 'check-circle', texto: `${activo ? 'Desactivar' : 'Reactivar'} programa ${id}`, variante: activo ? 'desactivar' : 'activar', datos: { activo: activo ? 1 : 0 } })
             ].filter(Boolean));
             return `<article class="organizacion-card" role="listitem">
-                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Programa de estudios · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(programa.nombre || 'Sin nombre')}</h5></div>${TablaEstandar.badgeEstado(activo ? 'Activo' : 'Inactivo')}</div>
+                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Programa · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(programa.nombre || 'Sin nombre')}</h5></div>${TablaEstandar.badgeEstado(activo ? 'Activo' : 'Inactivo')}</div>
                 <div class="organizacion-card__details">
                     <div class="organizacion-card__detail"><i class="bi bi-bank" aria-hidden="true"></i><span><small>Institución</small><br>${escaparHtml(programa.institucion?.nombre || 'No asignada')}</span></div>
                     <div class="organizacion-card__detail"><i class="bi bi-person-badge" aria-hidden="true"></i><span><small>Coordinador</small><br>${escaparHtml(nombrePersona(coordinador))}</span></div>

@@ -256,7 +256,7 @@ $(document).ready(function () {
         [2, 104, 'Sala'],
         [8, 84, 'Estado'],
         [0, 64, 'ID']
-    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 64, 1: 132, 2: 104, 3: 96, 4: 176, 5: 100, 6: 112, 7: 112, 8: 84, 9: 1, 10: 96 } });
+    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 64, 1: 132, 2: 104, 3: 96, 4: 176, 5: 100, 6: 112, 7: 112, 8: 84, 9: 1, 10: 152 } });
     window.configurarDetalleAccesibleTabla?.(table, 'inventarios');
     let cuadroAjusteColumnas = 0;
     let anchoContenedorTabla = contenedorTablaInventario?.getBoundingClientRect().width || 0;
@@ -761,7 +761,7 @@ $(document).ready(function () {
             [14, 100, 'Estado operativo'], [12, 88, 'Sala'], [11, 110, 'Unidad'], [10, 68, 'Color'],
             [9, 88, 'Serie / Medida'], [8, 88, 'N.º DRELM'], [7, 90, 'Estado'], [6, 114, 'Marca / Modelo'],
             [5, 78, 'Tipo'], [4, 108, 'Código patrimonial'], [3, 76, 'CBI']
-        ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 78, 6: 114, 7: 90, 8: 88, 9: 88, 10: 68, 11: 110, 12: 88, 13: 100, 14: 100, 15: 120, 16: 140 } });
+        ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 78, 6: 114, 7: 90, 8: 88, 9: 88, 10: 68, 11: 110, 12: 88, 13: 100, 14: 100, 15: 120, 16: 140 } });
 
         return tablaDetalleBienes;
     }

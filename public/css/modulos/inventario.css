@@ -1536,9 +1536,13 @@
     background: color-mix(in oklab, var(--primary) 5%, var(--card));
 }
 
+.inventario-page .inventario-col-acciones {
+    white-space: nowrap;
+}
+
 .inventario-page .inventario-col-acciones .acciones-fila {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
     gap: 0.3rem;
 }
@@ -1552,14 +1556,14 @@
 
 @media (max-width: 767.98px) {
     .inventario-page .inventario-table-shell #dtInventario .inventario-col-acciones {
-        width: 6rem;
-        min-width: 6rem;
+        width: 8.6rem;
+        min-width: 8.6rem;
     }
 
     .inventario-page .inventario-table-shell .inventario-col-acciones .acciones-fila {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(1.75rem, 1fr));
-        justify-items: center;
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: center;
         gap: 0.2rem;
     }
 

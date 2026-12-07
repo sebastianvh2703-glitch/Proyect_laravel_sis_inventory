@@ -85,7 +85,7 @@ $(document).ready(function () {
             { extend: 'pdfHtml5', text: 'PDF', exportOptions: exportOptionsBienes }
         ] : [],
         columns: [
-            { data: 'idBien', width: '4rem', className: 'col-centro col-id bien-col-id', render: function (data, type) {
+            { data: 'idBien', width: '4.5rem', className: 'col-centro col-id bien-col-id', render: function (data, type) {
                 return type === 'display' ? '<span class="tabla-id">#' + formatearTexto(data) + '</span>' : data;
             } },
             { data: 'sala', width: '6.875rem', className: 'bien-col-sala', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'No asignada'; } },
@@ -93,7 +93,7 @@ $(document).ready(function () {
             { data: 'tipo', width: '5.625rem', className: 'bien-col-tipo', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin tipo'; } },
             { data: 'estado', width: '6.25rem', className: 'bien-col-estado-fisico', render: function (data) { return data?.nombre ? escaparTexto(data.nombre) : 'Sin estado'; } },
             { data: 'cbi', width: '5rem', className: 'bien-col-cbi', render: function (data) { return formatearTexto(data, 'S/N'); } },
-            { data: 'codigoPatrimonial', width: '7.5rem', className: 'bien-col-codigo columna-codigo-patrimonial', render: function (data) { return formatearTexto(data, 'S/N'); } },
+            { data: 'codigoPatrimonial', width: '8.5rem', className: 'bien-col-codigo columna-codigo-patrimonial', render: function (data) { return formatearTexto(data, 'S/N'); } },
             { data: 'color', width: '5rem', className: 'bien-col-color', render: function (data) { return formatearTexto(data, 'S/N'); } },
             { data: 'descripcion', width: '8rem', className: 'col-principal bien-col-descripcion', render: function (data, type) {
                 if (type !== 'display') return data || '';
@@ -105,7 +105,7 @@ $(document).ready(function () {
                 if (type !== 'display' && type !== 'filter') return data ? 0 : 1;
                 return data ? '<span class="status-pill status-pill--success">Activo</span>' : '<span class="status-pill status-pill--danger">Inactivo</span>';
             } },
-            { data: 'idBien', width: '6rem', className: 'col-centro col-acciones bien-col-acciones', orderable: false, render: function (id, type, row) {
+            { data: 'idBien', width: '7.75rem', className: 'col-centro col-acciones bien-col-acciones', orderable: false, render: function (id, type, row) {
                 const idSeguro = escaparTexto(id);
                 const verBtn = TablaEstandar.boton({ id: idSeguro, clase: 'btnVer', icono: 'eye', texto: `Ver detalle del bien ${idSeguro}`, variante: 'ver' });
                 if (!puedeEditar) {
@@ -122,10 +122,10 @@ $(document).ready(function () {
         ]
     });
     TablaEstandar.plegable(table, $contenedorBienes[0], [
-        [2, 90, 'Grupos'], [3, 82, 'Tipo'], [4, 90, 'Estado físico'], [7, 70, 'Color'],
-        [5, 72, 'CBI'], [6, 120, 'Código patrimonial'], [9, 120, 'Estado operativo'],
+        [7, 70, 'Color'], [2, 90, 'Grupos'], [3, 82, 'Tipo'], [4, 90, 'Estado físico'],
+        [6, 120, 'Código patrimonial'], [5, 72, 'CBI'], [9, 120, 'Estado operativo'],
         [1, 96, 'Sala'], [10, 80, 'Estado'], [0, 64, 'ID']
-    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 64, 1: 96, 2: 90, 3: 82, 4: 90, 5: 72, 6: 120, 7: 70, 8: 128, 9: 120, 10: 80, 11: 96 } });
+    ], { escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 72, 1: 112, 2: 112, 3: 96, 4: 104, 5: 104, 6: 128, 7: 88, 8: 168, 9: 132, 10: 92, 11: 124 } });
     window.configurarDetalleAccesibleTabla?.(table, 'bienes');
     const parametrosBienes = new URLSearchParams(window.location.search);
     let bienQuerySala = parametrosBienes.get('idSala') || '';
@@ -640,7 +640,7 @@ $(document).ready(function () {
                 poblarFiltroBienes('#filtroBienSala', salas, 'Todas las salas', bienQuerySala);
                 poblarFiltroBienes('#filtroBienGrupo', grupos, 'Todos los grupos', bienQueryGrupo);
                 poblarFiltroBienes('#filtroBienTipo', tipos, 'Todos los tipos');
-                poblarFiltroBienes('#filtroBienEstado', estados, 'Todos los estados');
+                poblarFiltroBienes('#filtroBienEstado', estados, 'Todos los estados físicos');
                 poblarFiltroBienes('#filtroBienEstadoOperativo', estadosOperativos, 'Todos los estados operativos');
                 if (!controladorCarga.completar(idSolicitud, filas.length > 0)) return;
                 table.clear().rows.add(filas).draw(false);
@@ -841,7 +841,7 @@ $(document).ready(function () {
     const contenedorReferencias = document.querySelector('#dtBienReferenciasHistoricas_wrapper');
     TablaEstandar.plegable(tablaReferenciasHistoricas, contenedorReferencias, [
         [4, 72, 'Fila origen'], [3, 96, 'Hoja origen'], [2, 140, 'Valor original']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 64, 2: 140, 3: 96, 4: 72 } });
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 64, 2: 140, 3: 96, 4: 72 } });
     $('#detalleBien').on('shown.bs.modal', function () {
         requestAnimationFrame(function () {
             tablaReferenciasHistoricas.columns.adjust();

@@ -1598,6 +1598,27 @@ html.dark .table-hover>tbody>tr:hover>* {
     }
 }
 
+/* Celular: fichas de detalle en dos columnas; las largas ocupan todo el ancho. */
+@media (max-width: 575.98px) {
+    .organizacion-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .55rem;
+    }
+
+    .organizacion-detail-item {
+        padding: .7rem .8rem;
+    }
+
+    .organizacion-detail-item--wide,
+    .organizacion-detail-item--full {
+        grid-column: 1 / -1;
+    }
+
+    #detalleCatalogo .organizacion-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 390px) {
     .organizacion-card {
         padding: .45rem;
@@ -1797,7 +1818,7 @@ html.dark .app-layout {
 }
 
 .app-shell {
-    --sidebar-width: 242px;
+    --sidebar-width: 256px;
     display: grid;
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     min-height: 100vh;
@@ -1815,8 +1836,8 @@ html[data-sidebar-collapsed="true"] .app-shell {
 }
 
 .app-sidebar {
-    width: 242px;
-    min-width: 242px;
+    width: 256px;
+    min-width: 256px;
     background: linear-gradient(180deg, #0f172a 0%, #141d32 100%);
     color: #edf2ff;
     border-right: 1px solid var(--border);
@@ -2855,18 +2876,18 @@ div.dataTables_wrapper div.dataTables_filter input {
     table-layout: fixed !important;
 }
 
-.bien-datatable-shell #dtBien .bien-col-id { width: 4rem !important; }
-.bien-datatable-shell #dtBien .bien-col-sala { width: 6.875rem !important; }
-.bien-datatable-shell #dtBien .bien-col-grupos { width: 6.25rem !important; }
-.bien-datatable-shell #dtBien .bien-col-tipo { width: 5.625rem !important; }
-.bien-datatable-shell #dtBien .bien-col-estado-fisico { width: 6.25rem !important; }
-.bien-datatable-shell #dtBien .bien-col-cbi { width: 5rem !important; }
-.bien-datatable-shell #dtBien .bien-col-codigo { width: 7.5rem !important; max-width: 7.5rem; }
-.bien-datatable-shell #dtBien .bien-col-color { width: 5rem !important; }
-.bien-datatable-shell #dtBien .bien-col-descripcion { width: 8rem !important; }
-.bien-datatable-shell #dtBien .bien-col-operativo { width: 8.125rem !important; }
-.bien-datatable-shell #dtBien .bien-col-estado { width: 5.625rem !important; }
-.bien-datatable-shell #dtBien .bien-col-acciones { width: 6rem !important; }
+.bien-datatable-shell #dtBien .bien-col-id { width: 4.5rem !important; }
+.bien-datatable-shell #dtBien .bien-col-sala { width: 7rem !important; }
+.bien-datatable-shell #dtBien .bien-col-grupos { width: 7.5rem !important; }
+.bien-datatable-shell #dtBien .bien-col-tipo { width: 6.5rem !important; }
+.bien-datatable-shell #dtBien .bien-col-estado-fisico { width: 7rem !important; }
+.bien-datatable-shell #dtBien .bien-col-cbi { width: 7rem !important; white-space: nowrap; }
+.bien-datatable-shell #dtBien .bien-col-codigo { width: 8.5rem !important; max-width: 8.5rem; white-space: nowrap; }
+.bien-datatable-shell #dtBien .bien-col-color { width: 6rem !important; }
+.bien-datatable-shell #dtBien .bien-col-descripcion { width: 10.5rem !important; }
+.bien-datatable-shell #dtBien .bien-col-operativo { width: 8.5rem !important; }
+.bien-datatable-shell #dtBien .bien-col-estado { width: 6.25rem !important; }
+.bien-datatable-shell #dtBien .bien-col-acciones { width: 7.75rem !important; white-space: nowrap; }
 
 @media (max-width: 419.98px) {
     .bien-datatable-shell #dtBien > thead > tr > th.bien-col-acciones,
@@ -2877,7 +2898,7 @@ div.dataTables_wrapper div.dataTables_filter input {
 
 .bien-datatable-shell #dtBien th,
 .bien-datatable-shell #dtBien td {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .bien-datatable-shell #dtBien th.bien-col-codigo .dt-column-title,
@@ -2893,7 +2914,7 @@ div.dataTables_wrapper div.dataTables_filter input {
 .bien-datatable-shell #dtBien th.bien-col-operativo .dt-column-title { max-width: 8.125rem; }
 
 .bien-datatable-shell #dtBien .acciones-fila {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 .bien-datatable-shell .dt-scroll-body td {
@@ -5332,3 +5353,75 @@ html.dark .btn-outline-primary.active {
 }
 .notification-item__icon.notification-icon--clave { background: #b45309; }
 html.dark .notification-item__icon.notification-icon--clave { background: #92400e; }
+
+
+/* ===== Menú lateral: fijo en pantalla, con scroll propio solo si no cabe ===== */
+.sidebar-header,
+.sidebar-footer {
+    flex: 0 0 auto;
+}
+
+.sidebar-nav {
+    min-height: 0;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.nav-item {
+    gap: 0.7rem;
+    padding-inline: 0.75rem;
+    font-size: 0.95rem;
+}
+
+.sidebar-nav {
+    padding-inline: 0.65rem;
+}
+
+@media (min-width: 992px) {
+    .app-sidebar {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        height: 100dvh;
+    }
+}
+
+/* Replegado: solo iconos. No muestra barra, pero permite rueda si la ventana es muy baja. */
+html[data-sidebar-collapsed="true"] .app-sidebar .sidebar-nav,
+.app-sidebar.is-collapsed .sidebar-nav {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+html[data-sidebar-collapsed="true"] .app-sidebar .sidebar-nav::-webkit-scrollbar,
+.app-sidebar.is-collapsed .sidebar-nav::-webkit-scrollbar {
+    display: none;
+}
+
+@media (max-width: 991.98px) {
+    .app-sidebar {
+        height: 100vh;
+        height: 100dvh;
+    }
+
+    html.sidebar-movil-abierto {
+        overflow: hidden;
+    }
+}

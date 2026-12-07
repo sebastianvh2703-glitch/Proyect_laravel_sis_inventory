@@ -16,7 +16,7 @@
         <header class="modulo-cabecera">
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-mortarboard" aria-hidden="true"></i></span>
-                <div><h4>PROGRAMAS DE ESTUDIO</h4><p>Administre programas y consulte sus salas, responsables y bienes asociados.</p></div>
+                <div><h4>Programas de estudio</h4><p>Administre programas y consulte sus salas, responsables y bienes asociados.</p></div>
             </div>
             <div class="modulo-acciones">
             @if (\App\Helpers\Permisos::esAdmin())

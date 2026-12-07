@@ -17,7 +17,7 @@
         <header class="modulo-cabecera">
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-box-seam" aria-hidden="true"></i></span>
-                <div><h4>BIENES</h4><p>Localice bienes por ubicación, grupo o estado y revise su información antes de realizar una acción.</p></div>
+                <div><h4>Bienes</h4><p>Consulte y mantenga los bienes institucionales.</p></div>
             </div>
             <div class="modulo-acciones">
                 @if (\App\Helpers\Permisos::puedeEditar() || \App\Helpers\Permisos::esAsistente())
@@ -36,15 +36,15 @@
                 <p class="ayuda-breve__bloque"><span class="ayuda-breve__etiqueta">Acciones por fila:</span> <i class="bi bi-eye" aria-hidden="true"></i> detalle; según permisos, <i class="bi bi-pencil" aria-hidden="true"></i> editar y <i class="bi bi-x-circle" aria-hidden="true"></i>/<i class="bi bi-check-circle" aria-hidden="true"></i> desactivar o activar. El detalle expandible aparece cuando se ocultan columnas.</p>
             </div>
         </div>
-        <div class="tabla-filtros__titulo mb-2"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar bienes</div>
-        <div class="bien-filtros row g-2 mb-3" aria-label="Filtros de bienes">
-            <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="filtroBienPrograma">Programa</label><select id="filtroBienPrograma" class="form-select"><option value="">Todos los programas</option></select></div>
-            <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="filtroBienSala">Sala</label><select id="filtroBienSala" class="form-select"><option value="">Todas las salas</option></select></div>
-            <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="filtroBienGrupo">Grupo</label><select id="filtroBienGrupo" class="form-select"><option value="">Todos los grupos</option></select></div>
-            <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="filtroBienTipo">Tipo</label><select id="filtroBienTipo" class="form-select"><option value="">Todos los tipos</option></select></div>
-            <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="filtroBienEstado">Estado físico</label><select id="filtroBienEstado" class="form-select"><option value="">Todos los estados</option></select></div>
-            <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="filtroBienEstadoOperativo">Estado operativo</label><select id="filtroBienEstadoOperativo" class="form-select"><option value="">Todos los estados operativos</option></select></div>
-            <div class="col-12 col-sm-6 col-lg-3 d-flex align-items-end"><button type="button" id="limpiarFiltrosBienes" class="btn btn-outline-secondary w-100" hidden><i class="bi bi-funnel me-1" aria-hidden="true"></i>Limpiar filtros</button></div>
+        <div class="tabla-filtros" role="group" aria-label="Filtros de bienes">
+            <span class="tabla-filtros__titulo"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</span>
+            <select id="filtroBienPrograma" class="form-select" aria-label="Filtrar por programa"><option value="">Todos los programas</option></select>
+            <select id="filtroBienSala" class="form-select" aria-label="Filtrar por sala"><option value="">Todas las salas</option></select>
+            <select id="filtroBienGrupo" class="form-select" aria-label="Filtrar por grupo"><option value="">Todos los grupos</option></select>
+            <select id="filtroBienTipo" class="form-select" aria-label="Filtrar por tipo"><option value="">Todos los tipos</option></select>
+            <select id="filtroBienEstado" class="form-select" aria-label="Filtrar por estado físico"><option value="">Todos los estados físicos</option></select>
+            <select id="filtroBienEstadoOperativo" class="form-select" aria-label="Filtrar por estado operativo"><option value="">Todos los estados operativos</option></select>
+            <button type="button" id="limpiarFiltrosBienes" class="btn btn-sm btn-link" hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar</button>
         </div>
         <div id="bienFiltroActivo" class="organizacion-card-list__active-filter" role="status" hidden><span id="bienFiltroActivoTexto"></span><button type="button" id="quitarFiltroBien" class="btn btn-sm btn-outline-secondary">Quitar filtro</button></div>
         <div id="bienDataTableShell" class="bien-datatable-shell" aria-busy="false">

@@ -15,7 +15,7 @@
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></span>
                 <div>
-                    <h4>IMPORTACIÓN DE BIENES</h4>
+                    <h4>Importación de bienes</h4>
                     <p>Revise las filas del archivo, corrija los datos y confirme sus destinos antes de iniciar la importación.</p>
                 </div>
             </div>

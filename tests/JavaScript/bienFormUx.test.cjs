@@ -42,11 +42,11 @@ test('el ámbito informativo de Bienes usa las salas devueltas por el endpoint y
 });
 
 test('la tabla de Bienes mantiene el ID prioritario y limita el ancho de Código patrimonial', () => {
-    assert.match(bienJs, /data: 'idBien', width: '4rem', className: 'col-centro col-id bien-col-id'/);
-    assert.match(bienJs, /data: 'codigoPatrimonial', width: '7\.5rem', className: 'bien-col-codigo columna-codigo-patrimonial'/);
-    assert.match(bienJs, /\[2, 90, 'Grupos'\][\s\S]*?\[0, 64, 'ID'\]/);
-    assert.match(bienJs, /anchosMinimos: \{ 0: 64, 1: 96, 2: 90, 3: 82, 4: 90, 5: 72, 6: 120/);
-    assert.match(estilosBienes, /#dtBien \.bien-col-codigo \{ width: 7\.5rem !important; max-width: 7\.5rem; \}/);
+    assert.match(bienJs, /data: 'idBien', width: '4.5rem', className: 'col-centro col-id bien-col-id'/);
+    assert.match(bienJs, /data: 'codigoPatrimonial', width: '8\.5rem', className: 'bien-col-codigo columna-codigo-patrimonial'/);
+    assert.match(bienJs, /\[7, 70, 'Color'\][\s\S]*?\[0, 64, 'ID'\]/);
+    assert.match(bienJs, /anchosMinimos: \{ 0: 72, 1: 112, 2: 112, 3: 96, 4: 104, 5: 104, 6: 128/);
+    assert.match(estilosBienes, /#dtBien \.bien-col-codigo \{ width: 8\.5rem !important; max-width: 8\.5rem; white-space: nowrap; \}/);
     assert.match(estilosBienes, /th\.bien-col-codigo \.dt-column-title \{ max-width: 7\.5rem; \}/);
     assert.match(estilosTablas, /th\.columna-codigo-patrimonial \.dt-column-title[\s\S]*max-width: 7rem/);
 });

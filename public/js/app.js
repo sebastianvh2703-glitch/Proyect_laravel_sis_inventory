@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cerrarSidebarMovil = () => {
         if (!sidebar) return;
         sidebar.classList.remove('mobile-show');
+        document.documentElement.classList.remove('sidebar-movil-abierto');
         if (sidebarOverlay) {
             sidebarOverlay.classList.remove('is-visible');
         }
@@ -58,6 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const abrirSidebarMovil = () => {
         if (!sidebar) return;
         sidebar.classList.add('mobile-show');
+        document.documentElement.classList.add('sidebar-movil-abierto');
         if (sidebarOverlay) {
             sidebarOverlay.classList.add('is-visible');
         }

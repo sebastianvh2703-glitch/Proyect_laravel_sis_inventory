@@ -16,7 +16,7 @@
         <header class="modulo-cabecera">
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-bank" aria-hidden="true"></i></span>
-                <div><h4>INSTITUCIONES</h4><p>Mantenga los datos que organizan los programas y dependencias vinculados a la institución.</p></div>
+                <div><h4>Instituciones</h4><p>Mantenga los datos que organizan los programas y dependencias vinculados a la institución.</p></div>
             </div>
             <div class="modulo-acciones">
             @if (\App\Helpers\Permisos::esAdmin())

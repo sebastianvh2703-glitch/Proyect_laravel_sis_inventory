@@ -1,7 +1,7 @@
 @extends('plantillas.app')
 
 @section('titulo', 'Salas')
-@section('titulo_modulo', 'Salas')
+@section('titulo_modulo', 'Salas y ambientes')
 @section('seccion', 'Organización')
 
 @push('styles')
@@ -17,7 +17,7 @@
         <header class="modulo-cabecera">
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-door-open" aria-hidden="true"></i></span>
-                <div><h4>SALAS</h4><p>Organice las salas por unidad y revise los bienes y grupos asociados.</p></div>
+                <div><h4>Salas y ambientes</h4><p>Organice las salas por unidad y revise los bienes y grupos asociados.</p></div>
             </div>
             <div class="modulo-acciones">
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#agregarSala">

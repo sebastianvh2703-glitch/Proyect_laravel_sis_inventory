@@ -22,7 +22,7 @@
             <div class="modulo-titulo">
                 <span class="modulo-icono"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
                 <div>
-                    <h4>INVENTARIOS</h4>
+                    <h4>Inventarios</h4>
                     <p>Consulte inventarios por unidad, sala y periodo; abra un registro para revisar sus bienes y responsables.</p>
                 </div>
             </div>
@@ -43,34 +43,24 @@
             </div>
         </div>
 
-        <div class="row g-3 mb-3 align-items-end inventario-filtros-principales">
-            <div class="col-md-3">
-                <label for="filtroProgramaInventario" class="form-label">Programa</label>
-                <select id="filtroProgramaInventario" class="form-select">
-                    <option value="">Todos los programas autorizados</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label for="filtroDependenciaInventario" class="form-label">Dependencia</label>
-                <select id="filtroDependenciaInventario" class="form-select">
-                    <option value="">Todas las dependencias autorizadas</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label for="filtroSalaInventario" class="form-label">Sala</label>
-                <select id="filtroSalaInventario" class="form-select">
-                    <option value="">Todas las salas autorizadas</option>
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label for="filtroEstadoInventario" class="form-label">Filtrar por estado</label>
-                <select id="filtroEstadoInventario" class="form-select">
-                    <option value="">Todos</option>
-                    <option value="ABIERTO">Abiertos</option>
-                    <option value="CERRADO">Cerrados</option>
-                    <option value="ANULADO">Anulados</option>
-                </select>
-            </div>
+        <div class="tabla-filtros inventario-filtros-principales" role="group" aria-label="Filtros de inventarios">
+            <span class="tabla-filtros__titulo"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</span>
+            <select id="filtroProgramaInventario" class="form-select" aria-label="Filtrar por programa">
+                <option value="">Todos los programas autorizados</option>
+            </select>
+            <select id="filtroDependenciaInventario" class="form-select" aria-label="Filtrar por dependencia">
+                <option value="">Todas las dependencias autorizadas</option>
+            </select>
+            <select id="filtroSalaInventario" class="form-select" aria-label="Filtrar por sala">
+                <option value="">Todas las salas autorizadas</option>
+            </select>
+            <select id="filtroEstadoInventario" class="form-select" aria-label="Filtrar por estado">
+                <option value="">Todos los estados</option>
+                <option value="ABIERTO">Abiertos</option>
+                <option value="CERRADO">Cerrados</option>
+                <option value="ANULADO">Anulados</option>
+            </select>
+            <button id="btnLimpiarFiltrosInventario" type="button" class="btn btn-sm btn-link" hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar</button>
         </div>
 
         <details class="inventario-filtros-avanzados mb-3">
@@ -99,9 +89,8 @@
             </div>
         </details>
 
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3 inventario-filtros-acciones">
-            <button id="btnLimpiarFiltrosInventario" type="button" class="btn btn-sm btn-link" hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar</button>
-            <div class="form-check form-switch">
+        <div class="tabla-filtros inventario-filtros-acciones">
+            <div class="form-check form-switch mb-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="mostrarAnuladosInventario" @checked(session('inventarios.mostrar_anulados', false))>
                 <label class="form-check-label" for="mostrarAnuladosInventario">Mostrar inventarios anulados</label>
             </div>

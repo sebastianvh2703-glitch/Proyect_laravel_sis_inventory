@@ -182,7 +182,7 @@ $(document).ready(function () {
     const table = crearDataTable('#dtPersonal', {
         order: [[4, 'asc'], [0, 'desc']],
         autoWidth: false,
-        initComplete: function () { document.querySelector('#personalDataTableShell .dt-search input')?.setAttribute('placeholder', 'Buscar por nombre, documento o correo'); },
+        initComplete: function () { document.querySelector('#personalDataTableShell .dt-search input')?.setAttribute('placeholder', 'Buscar personal'); },
         language: { emptyTable: '' },
         exportacion: {
             formatos: ['copyHtml5', 'excelHtml5', 'pdfHtml5'],

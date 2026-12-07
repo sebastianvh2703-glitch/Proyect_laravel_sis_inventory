@@ -50,7 +50,7 @@ $(document).ready(function () {
     });
     TablaEstandar.plegable(detalleSalas, document.querySelector('#dtSalaDetalleBienes_wrapper'), [
         [5, 132, 'Marca / modelo'], [4, 108, 'Código patrimonial'], [3, 76, 'CBI'], [6, 92, 'Estado']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 132, 6: 92 } });
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 64, 2: 136, 3: 76, 4: 108, 5: 132, 6: 92 } });
     const detalleGruposSala = crearDataTable('#dtSalaDetalleGrupos', {
         pageLength: 5,
         lengthMenu: [[5, 10, 25], [5, 10, 25]],
@@ -72,7 +72,7 @@ $(document).ready(function () {
     });
     TablaEstandar.plegable(detalleGruposSala, document.querySelector('#dtSalaDetalleGrupos_wrapper'), [
         [2, 84, 'Bienes activos'], [3, 92, 'Estado']
-    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, ajustarAnchoAlContenido: true, anchosMinimos: { 0: 44, 1: 176, 2: 84, 3: 92 } });
+    ], { columnaControl: 0, escucharResizeVentana: true, adaptarAlDibujar: true, usarLayoutAuto: true, limitarPorAnchoReal: true, anchosMinimos: { 0: 44, 1: 176, 2: 84, 3: 92 } });
 
     const parametrosSala = new URLSearchParams(window.location.search);
     let salaQueryPrograma = parametrosSala.get('id_programa_estudio') || '';
@@ -87,7 +87,7 @@ $(document).ready(function () {
             const label = campoId === 'idProgramaEstudio' ? programa?.nombre : sala.dependencia?.nombre;
             if (id && label) opciones.set(String(id), label);
         });
-        $select.empty().append($('<option>', { value: '', text: `Todos los ${nombre}` }));
+        $select.empty().append($('<option>', { value: '', text: (nombre === 'dependencias' ? 'Todas las ' : 'Todos los ') + nombre }));
         opciones.forEach((label, id) => $select.append($('<option>', { value: id, text: label })));
         if (seleccionado && !opciones.has(String(seleccionado))) $select.append($('<option>', { value: seleccionado, text: `${nombre} seleccionado` }));
         $select.val(seleccionado || '');

@@ -82,10 +82,10 @@ test('Inventarios prioriza unidad y acciones legibles antes de plegar columnas s
     assert.match(tablaEstandarCss, /table\.tabla-estandar__tabla > thead > tr > th[\s\S]*?white-space:\s*nowrap/);
     assert.match(inventarioCss, /\.inventario-page \.inventario-table-shell #dtInventario_wrapper table#dtInventario > tbody > tr > td\s*\{[\s\S]*?white-space:\s*normal[\s\S]*?overflow-wrap:\s*anywhere/);
     assert.doesNotMatch(inventarioCss, /\.dt-scroll-head/);
-    assert.match(inventarioCss, /\.inventario-col-acciones \.acciones-fila\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2/);
+    assert.match(inventarioCss, /\.inventario-col-acciones \.acciones-fila\s*\{[\s\S]*?flex-wrap:\s*nowrap/);
     assert.doesNotMatch(inventarioCss, /dt-scroll col:nth-child\(\d+\)/);
     assert.match(inventario, /\[2, 104, 'Sala'\][\s\S]*\[8, 84, 'Estado'\][\s\S]*\[0, 64, 'ID'\]/);
-    assert.match(inventario, /anchosMinimos: \{ 0: 64,[\s\S]*1: 132,[\s\S]*10: 96 \}/);
+    assert.match(inventario, /anchosMinimos: \{ 0: 64,[\s\S]*1: 132,[\s\S]*10: 152 \}/);
     assert.match(inventario, /adaptarAlDibujar: true/);
 });
 

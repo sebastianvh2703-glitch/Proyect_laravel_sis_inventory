@@ -9,7 +9,7 @@
     <header class="modulo-cabecera">
         <div class="modulo-titulo">
             <span class="modulo-icono"><i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i></span>
-                <div><h4>REPORTES</h4><p>Seleccione un inventario y su ámbito para revisar resultados o descargar el informe correspondiente.</p></div>
+                <div><h4>Reportes</h4><p>Seleccione un inventario y su ámbito para revisar resultados o descargar el informe correspondiente.</p></div>
         </div>
     </header>
     <div class="ayuda-breve ayuda-breve--contextual mb-3">
@@ -46,28 +46,18 @@
             </div>
         </div>
 
-        <div class="row g-3 mb-3 align-items-end">
-            <div class="col-md-4">
-                <label for="programaReporte" class="form-label">Programa de estudios</label>
-                <select id="programaReporte" class="form-select">
-                    <option value="">Todos los programas</option>
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label for="dependenciaReporte" class="form-label">Dependencia</label>
-                <select id="dependenciaReporte" class="form-select"><option value="">Todas las dependencias</option></select>
-            </div>
-            <div class="col-md-4">
-                <label for="salaReporte" class="form-label">Sala</label>
-                <select id="salaReporte" class="form-select">
-                    <option value="">Todas las salas</option>
-                </select>
-            </div>
-            <div class="col-12 col-md-4 d-flex align-items-end">
-                <button id="limpiarFiltrosReporte" type="button" class="btn btn-outline-secondary w-100" hidden>
-                    <i class="bi bi-funnel me-1" aria-hidden="true"></i>Limpiar filtros
-                </button>
-            </div>
+        <div class="tabla-filtros" role="group" aria-label="Filtros del reporte">
+            <span class="tabla-filtros__titulo"><i class="bi bi-funnel" aria-hidden="true"></i>Filtrar</span>
+            <select id="programaReporte" class="form-select" aria-label="Filtrar por programa de estudio">
+                <option value="">Todos los programas</option>
+            </select>
+            <select id="dependenciaReporte" class="form-select" aria-label="Filtrar por dependencia"><option value="">Todas las dependencias</option></select>
+            <select id="salaReporte" class="form-select" aria-label="Filtrar por sala">
+                <option value="">Todas las salas</option>
+            </select>
+            <button id="limpiarFiltrosReporte" type="button" class="btn btn-sm btn-link" hidden>
+                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar
+            </button>
         </div>
 
         <div class="table-responsive" id="reporteTablaShell" aria-busy="true">
