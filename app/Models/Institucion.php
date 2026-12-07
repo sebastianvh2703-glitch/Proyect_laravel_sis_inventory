@@ -24,8 +24,6 @@ class Institucion extends Model
         'telefono',
         'email',
         'director',
-        'mision',
-        'vision',
         'st_registro',
         'idUsuarioCrea',
         'fechaCrea',
@@ -40,6 +38,29 @@ class Institucion extends Model
         'fechaCrea' => 'datetime',
         'fechaModifica' => 'datetime',
     ];
+
+    /**
+     * Institución que se usa por defecto para un usuario: la que eligió (si sigue activa)
+     * o, si solo existe una activa, esa. Devuelve null cuando no hay una opción clara.
+     */
+    public static function predeterminadaDelUsuario(?int $idUsuario): ?self
+    {
+        $activas = static::query()->where('st_registro', true);
+
+        if ($idUsuario) {
+            $elegida = (int) Usuario::query()->whereKey($idUsuario)->value('idInstitucionPredeterminada');
+            if ($elegida > 0) {
+                $institucion = (clone $activas)->whereKey($elegida)->first();
+                if ($institucion) {
+                    return $institucion;
+                }
+            }
+        }
+
+        $unica = (clone $activas)->orderBy('idInstitucion')->limit(2)->get();
+
+        return $unica->count() === 1 ? $unica->first() : null;
+    }
 
     // Relaciones
     public function programaEstudios()

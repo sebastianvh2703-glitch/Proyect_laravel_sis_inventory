@@ -123,3 +123,4 @@ html.dark .tabla-estandar table.tabla-estandar__tabla > thead > tr > th { backgr
 .tabla-estandar__tabla td.col-acciones { white-space: nowrap; }
 .tabla-estandar__tabla td.col-email { min-width: 11rem; overflow-wrap: anywhere; }
 .tabla-estandar .acciones-fila { flex-wrap: nowrap; }
+.accion-fila--predeterminar { --tono: var(--warning); }

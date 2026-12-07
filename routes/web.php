@@ -226,6 +226,7 @@ Route::middleware('sesion')->group(function () {
         Route::post('institucion/agregar', 'guardarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.agregar');
         Route::get('institucion/obtener', 'obtenerInstitucionPorId')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('obtener.institucion');
         Route::post('institucion/editar', 'actualizarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.editar');
+        Route::post('institucion/predeterminar', 'predeterminarInstitucion')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('institucion.predeterminar');
         Route::post('institucion/eliminar', 'eliminarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.eliminar');
         Route::get('modulo/instituciones', function () {
             return view('paginas.Minstitucion');

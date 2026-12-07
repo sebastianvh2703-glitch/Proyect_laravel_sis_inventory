@@ -29,14 +29,17 @@ test('Programas usa tarjetas institucionales con filtros, estados de carga y acc
     assert.doesNotMatch(vistaPrograma, /id="dtProgramaEstudio"/);
 });
 
-test('Instituciones conserva DataTables, columnas, orden, carga protegida y exportaciones deshabilitadas', () => {
-    assert.match(institucion, /crearDataTable\('#dtInstitucion'/);
-    assert.match(institucion, /order: \[\[4, 'asc'\], \[0, 'desc'\]\]/);
-    assert.equal((institucion.match(/\{ data:/g) || []).length, 6);
-    assert.match(institucion, /crearControladorCargaDataTable\(/);
-    assert.match(institucion, /requestAnimationFrame/);
-    assert.doesNotMatch(institucion, /buttons:|exportacion:/);
-    assert.match(vistaInstitucion, /class="estructura-datatable-shell"/);
+test('Instituciones usa tarjetas con filtro de estado, predeterminada y carga protegida', () => {
+    assert.match(institucion, /crearListadoTarjetas\('#listaInstituciones'/);
+    assert.match(institucion, /mensajeErrorConDatos/);
+    assert.match(institucion, /listaInstituciones\.recargar\(\)/);
+    assert.match(institucion, /esPredeterminada/);
+    assert.match(institucion, /btnPredeterminar/);
+    assert.match(institucion, /btnQuitarPredeterminada/);
+    assert.match(vistaInstitucion, /partials\.listado-tarjetas/);
+    assert.match(vistaInstitucion, /'campo' => 'st_registro'/);
+    assert.doesNotMatch(vistaInstitucion, /id="dtInstitucion"/);
+    assert.doesNotMatch(institucion, /crearDataTable\(/);
 });
 
 test('Programas conserva formulario, responsables, navegación a salas, detalle y acciones', () => {
@@ -51,13 +54,24 @@ test('Programas conserva formulario, responsables, navegación a salas, detalle 
 });
 
 test('Instituciones conserva campos, edición, desactivación y respuestas JSON existentes', () => {
-    for (const campo of ['ruc', 'nombre', 'fundadoEn', 'director', 'telefono', 'email', 'direccion', 'sitioWeb', 'mision', 'vision']) {
+    for (const campo of ['ruc', 'nombre', 'fundadoEn', 'director', 'telefono', 'email', 'direccion', 'sitioWeb']) {
         assert.ok(institucion.includes(campo), `se conserva el campo ${campo}`);
     }
     assert.match(institucion, /\$\.get\(window\.urlListar\)/);
     assert.match(institucion, /\$\.get\(window\.urlObtenerId, \{ id_institucion: id \}/);
     assert.match(institucion, /window\.urlEditar/);
     assert.match(institucion, /window\.urlEliminar/);
+    assert.doesNotMatch(institucion, /mision|vision/i);
+});
+
+test('Instituciones prepara la búsqueda por RUC sin llamar a ninguna API todavía', () => {
+    const modal = fs.readFileSync('resources/views/modales/modalInstitucion.blade.php', 'utf8');
+    assert.match(modal, /id="btnBuscarRucInstitucion"[^>]*disabled/);
+    assert.match(modal, /id="btnSincronizarRucInstitucion"[^>]*hidden[^>]*disabled/);
+    assert.doesNotMatch(modal, /misionInstitucion|visionInstitucion/);
+    assert.match(institucion, /window\.consultaRucDisponible/);
+    assert.match(institucion, /aplicarDatosRucInstitucion/);
+    assert.doesNotMatch(institucion, /\$\.(get|ajax)\([^)]*[Rr]uc/);
 });
 
 test('las acciones globales de alta quedan reservadas al Administrador sin quitar edición asignada', () => {
@@ -69,7 +83,7 @@ test('las acciones globales de alta quedan reservadas al Administrador sin quita
 
     assert.match(vistaInstitucion, /window\.puedeAdministrarInstituciones = @json\(\\App\\Helpers\\Permisos::esAdmin\(\)\)/);
     assert.match(vistaInstitucion, /@if \(\\App\\Helpers\\Permisos::esAdmin\(\)\)[\s\S]*data-bs-target="#agregarInstitucion"/);
-    assert.match(institucion, /if \(!puedeAdministrarInstituciones\) return ''/);
+    assert.match(institucion, /const admin = puedeAdministrarInstituciones \?/);
     assert.match(institucion, /if \(!puedeAdministrarInstituciones\) return;/);
 });
 

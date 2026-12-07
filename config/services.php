@@ -49,4 +49,9 @@ return [
         ],
     ],
 
+    // Búsqueda de instituciones por RUC: la interfaz está lista, falta conectar el proveedor.
+    'consulta_ruc' => [
+        'activo' => (bool) env('CONSULTA_RUC_ACTIVO', false),
+    ],
+
 ];

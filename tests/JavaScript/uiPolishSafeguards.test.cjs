@@ -71,7 +71,6 @@ test('los detalles plegables enlazan el control con el panel para tecnologÃ­as
     assert.match(detalleAccesible, /removeAttribute\('aria-controls'\)/);
     for (const vista of [
         'resources/views/paginas/Mbien.blade.php',
-        'resources/views/paginas/Minstitucion.blade.php',
         'resources/views/paginas/Minventario.blade.php',
         'resources/views/paginas/Mreporte.blade.php'
     ]) assert.match(leer(vista), /js\/modulos\/detalle-tabla-accesible\.js/);
@@ -95,15 +94,13 @@ test('las acciones por fila mantienen la misma iconografÃ­a sin cambiar sus se
         ['public/js/modulos/inventario.js', 'btnEditar'],
         ['public/js/modulos/programaestudio.js', 'btnEditar'],
         ['public/js/modulos/sala.js', 'btnEditar'],
-        ['public/js/modulos/grupo.js', 'btnEditar']
+        ['public/js/modulos/grupo.js', 'btnEditar'],
+        ['public/js/modulos/institucion.js', 'btnEditar']
     ]) {
         const codigo = leer(ruta);
         assert.match(codigo, new RegExp(`clase: '${selector}', icono: 'pencil'`));
         assert.match(codigo, /TablaEstandar\.grupo\(/);
     }
-    const institucion = leer('public/js/modulos/institucion.js');
-    assert.match(institucion, /accion-fila--editar btnEditar[\s\S]*?bi bi-pencil/);
-    assert.match(institucion, /accion-fila--desactivar btnEliminar[\s\S]*?bi bi-x-circle/);
     for (const ruta of [
         'public/js/modulos/bien.js', 'public/js/modulos/programaestudio.js',
         'public/js/modulos/sala.js', 'public/js/modulos/grupo.js'

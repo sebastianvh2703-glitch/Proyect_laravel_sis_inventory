@@ -13,8 +13,14 @@ class InstitucionController extends Controller
 {
     public function listarInstituciones(Request $request)
     {
-        $instituciones = Institucion::orderBy('nombre')->get();
-        return response()->json(['listar' => $instituciones]);
+        $predeterminada = Institucion::predeterminadaDelUsuario((int) session('idUsuario', 0))?->idInstitucion;
+        $instituciones = Institucion::withCount('programaEstudios')->orderBy('nombre')->get()
+            ->each(fn (Institucion $institucion) => $institucion->setAttribute(
+                'esPredeterminada',
+                $predeterminada !== null && (int) $institucion->idInstitucion === (int) $predeterminada,
+            ));
+
+        return response()->json(['listar' => $instituciones, 'idPredeterminada' => $predeterminada]);
     }
 
     public function guardarInstitucion(StoreInstitucionRequest $request)
@@ -30,8 +36,6 @@ class InstitucionController extends Controller
             'telefono' => trim($request->telefono ?? ''),
             'email' => trim($request->email ?? ''),
             'director' => trim($request->director ?? ''),
-            'mision' => trim($request->mision ?? ''),
-            'vision' => trim($request->vision ?? ''),
             'st_registro' => true,
         ]);
 
@@ -58,19 +62,50 @@ class InstitucionController extends Controller
             'telefono' => trim($request->telefono ?? ''),
             'email' => trim($request->email ?? ''),
             'director' => trim($request->director ?? ''),
-            'mision' => trim($request->mision ?? ''),
-            'vision' => trim($request->vision ?? ''),
         ]);
 
         return response()->json(['men' => 'Institución actualizada con éxito.']);
     }
 
+    /** Cada usuario elige su propia institución predeterminada (null la quita). */
+    public function predeterminarInstitucion(Request $request)
+    {
+        $idInstitucion = $request->input('id_institucion');
+        $usuario = Usuario::findOrFail((int) session('idUsuario', 0));
+
+        if ($idInstitucion === null || $idInstitucion === '') {
+            $usuario->update(['idInstitucionPredeterminada' => null]);
+
+            return response()->json(['men' => 'Se quitó la institución predeterminada.', 'idPredeterminada' => null]);
+        }
+
+        $institucion = Institucion::where('st_registro', true)->find((int) $idInstitucion);
+        abort_unless($institucion, 422, 'Solo se puede predeterminar una institución activa.');
+
+        $usuario->update(['idInstitucionPredeterminada' => $institucion->idInstitucion]);
+
+        return response()->json([
+            'men' => "«{$institucion->nombre}» es ahora su institución predeterminada.",
+            'idPredeterminada' => $institucion->idInstitucion,
+        ]);
+    }
+
+    /** Desactiva (o reactiva con activar=1) una institución; al desactivar deja de ser predeterminada de todos. */
     public function eliminarInstitucion(Request $request)
     {
         $this->asegurarAdministrador();
 
         $institucion = Institucion::findOrFail($request->id_institucion);
+
+        if ($request->boolean('activar')) {
+            $institucion->update(['st_registro' => true]);
+
+            return response()->json(['men' => 'Institución reactivada con éxito.']);
+        }
+
         $institucion->update(['st_registro' => false]);
+        Usuario::where('idInstitucionPredeterminada', $institucion->idInstitucion)
+            ->update(['idInstitucionPredeterminada' => null]);
 
         return response()->json(['men' => 'Institución desactivada con éxito.']);
     }

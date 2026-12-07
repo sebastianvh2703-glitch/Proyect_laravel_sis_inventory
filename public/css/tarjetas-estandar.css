@@ -35,3 +35,7 @@
 .organizacion-card__actions .btn-outline-secondary, .organizacion-card__actions .btn-outline-warning { --tono: var(--warning); }
 .organizacion-card__actions .btn:not(.accion-fila):hover { background: color-mix(in oklab, var(--tono, var(--primary)) 22%, transparent); }
 .organizacion-card__actions .accion-fila { min-width: 0; min-height: 0; }
+.organizacion-card__estados { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; }
+.pill-predeterminada { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .7rem; border-radius: 999px; font-size: .75rem; font-weight: 700; color: var(--foreground);
+    background: color-mix(in oklab, var(--warning) 18%, transparent); border: 1px solid color-mix(in oklab, var(--warning) 50%, transparent); }
+.pill-predeterminada i { color: var(--warning); }

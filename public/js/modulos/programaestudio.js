@@ -148,6 +148,12 @@ $(document).ready(function () {
         programaDetalleActual = null;
     });
 
+    // Un programa nuevo nace con la institución predeterminada del usuario (si existe y está en la lista).
+    function institucionPredeterminada() {
+        const id = String(window.idInstitucionPredeterminada || '');
+        return id && $('#idInstitucionProgramaEstudio option').toArray().some(o => o.value === id) ? id : '';
+    }
+
     function llenarSelectInstituciones() {
         return $.get(window.urlListarInstituciones, function (response) {
             const select = $('#idInstitucionProgramaEstudio');
@@ -155,6 +161,7 @@ $(document).ready(function () {
             (response.listar || []).forEach(function (institucion) {
                 select.append(`<option value="${institucion.idInstitucion}">${institucion.nombre}</option>`);
             });
+            if (!$('#idProgramaEstudio').val()) select.val(institucionPredeterminada());
         });
     }
 
@@ -192,7 +199,7 @@ $(document).ready(function () {
 
     function limpiarFormulario() {
         $('#idProgramaEstudio').val('');
-        $('#idInstitucionProgramaEstudio').val('');
+        $('#idInstitucionProgramaEstudio').val(institucionPredeterminada());
         $('#nombreProgramaEstudio').val('');
         $('#descripcionProgramaEstudio').val('');
         $('#observacionProgramaEstudio').val('');

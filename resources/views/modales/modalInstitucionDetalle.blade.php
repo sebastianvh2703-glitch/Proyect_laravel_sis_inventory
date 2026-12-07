@@ -18,8 +18,6 @@
                     <article class="organizacion-detail-item"><span><i class="bi bi-envelope" aria-hidden="true"></i>Correo</span><strong id="detalleInstitucionEmail">—</strong></article>
                     <article class="organizacion-detail-item organizacion-detail-item--wide"><span><i class="bi bi-geo-alt" aria-hidden="true"></i>Dirección</span><strong id="detalleInstitucionDireccion">—</strong></article>
                     <article class="organizacion-detail-item organizacion-detail-item--wide"><span><i class="bi bi-globe2" aria-hidden="true"></i>Sitio web</span><strong id="detalleInstitucionWeb">—</strong></article>
-                    <article class="organizacion-detail-item organizacion-detail-item--wide"><span><i class="bi bi-bullseye" aria-hidden="true"></i>Misión</span><p id="detalleInstitucionMision" class="mb-0">—</p></article>
-                    <article class="organizacion-detail-item organizacion-detail-item--wide"><span><i class="bi bi-eye" aria-hidden="true"></i>Visión</span><p id="detalleInstitucionVision" class="mb-0">—</p></article>
                     <article class="organizacion-detail-item"><span><i class="bi bi-check-circle" aria-hidden="true"></i>Estado</span><strong id="detalleInstitucionEstado">—</strong></article>
                 </div>
             </div>

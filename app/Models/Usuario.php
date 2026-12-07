@@ -28,6 +28,7 @@ class Usuario extends Authenticatable
         'password',
         'idPersonal',
         'idRol',
+        'idInstitucionPredeterminada',
         'st_registro',
         'debe_cambiar_password',
         'limite_altas_mensual',

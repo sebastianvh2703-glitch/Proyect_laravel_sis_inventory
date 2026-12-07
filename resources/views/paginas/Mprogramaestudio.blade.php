@@ -63,6 +63,7 @@
         window.urlEliminar = "{{ route('programaestudio.eliminar') }}";
         window.urlListarInstituciones = "{{ route('institucion.lista') }}";
         window.urlListarPersonales = "{{ route('personal.lista') }}";
+        window.idInstitucionPredeterminada = @json(\App\Models\Institucion::predeterminadaDelUsuario((int) session('idUsuario', 0))?->idInstitucion);
         window.urlSalasPrograma = "{{ route('sala.index') }}";
     </script>
     <script src="{{ asset('js/tabla-estandar.js') }}"></script>

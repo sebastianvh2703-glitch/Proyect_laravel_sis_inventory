@@ -24,8 +24,6 @@ class UpdateInstitucionRequest extends FormRequest
             'telefono' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:100', Rule::unique('instituciones', 'email')->ignore($this->id)],
             'director' => ['nullable', 'string', 'max:150'],
-            'mision' => ['nullable', 'string'],
-            'vision' => ['nullable', 'string'],
         ];
     }
 

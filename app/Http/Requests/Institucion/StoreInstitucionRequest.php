@@ -23,8 +23,6 @@ class StoreInstitucionRequest extends FormRequest
             'telefono' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:100', 'unique:instituciones,email'],
             'director' => ['nullable', 'string', 'max:150'],
-            'mision' => ['nullable', 'string'],
-            'vision' => ['nullable', 'string'],
         ];
     }
 

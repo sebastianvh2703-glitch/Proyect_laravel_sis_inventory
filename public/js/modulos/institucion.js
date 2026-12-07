@@ -7,120 +7,107 @@ $(document).ready(function () {
     };
     const modalInstitucion = new bootstrap.Modal(document.getElementById('agregarInstitucion'));
     const modalDetalleInstitucion = new bootstrap.Modal(document.getElementById('detalleInstitucion'));
-    const $contenedorInstituciones = $('#institucionDataTableShell');
-    const $estadoListaInstituciones = $('#estadoTablaInstituciones');
-    const $mensajeListaInstituciones = $('#mensajeTablaInstituciones');
-    const $reintentarListaInstituciones = $('#reintentarTablaInstituciones');
-    const $filtroEstadoInstitucion = $('#filtroEstadoInstitucion');
-    const $limpiarFiltroInstitucion = $('#limpiarFiltroInstitucion');
+    const raizLista = document.getElementById('listaInstituciones');
 
     function escaparHtml(valor) {
         const elemento = document.createElement('span');
         elemento.textContent = valor == null ? '' : String(valor);
         return elemento.innerHTML;
     }
+    const estaActiva = institucion => institucion.st_registro === true || institucion.st_registro === 1 || institucion.st_registro === '1';
 
-    function actualizarEstadoListaInstituciones(estado, contexto = {}) {
-        $estadoListaInstituciones.removeClass('is-loading is-error is-empty').prop('hidden', false);
-        $estadoListaInstituciones.find('.estructura-table-status__spinner').prop('hidden', estado !== 'loading');
-        $reintentarListaInstituciones.prop('hidden', estado !== 'error');
-        $contenedorInstituciones.attr('aria-busy', estado === 'loading' ? 'true' : 'false');
-
-        if (estado === 'loading') {
-            $estadoListaInstituciones.addClass('is-loading');
-            $mensajeListaInstituciones.text(contexto.tieneFilas ? 'Actualizando instituciones…' : 'Cargando instituciones…');
-        } else if (estado === 'empty') {
-            $estadoListaInstituciones.addClass('is-empty');
-            $mensajeListaInstituciones.text('No hay instituciones disponibles.');
-        } else if (estado === 'error') {
-            $estadoListaInstituciones.addClass('is-error');
-            $mensajeListaInstituciones.text(contexto.tieneFilas
-                ? 'No se pudieron actualizar las instituciones. Se conservan los datos anteriores.'
-                : 'No se pudieron cargar las instituciones. Compruebe la conexión e inténtelo nuevamente.');
-        } else {
-            $estadoListaInstituciones.prop('hidden', true);
-            $mensajeListaInstituciones.text('');
+    const listaInstituciones = crearListadoTarjetas('#listaInstituciones', {
+        cargar: () => $.get(window.urlListar),
+        extraer: respuesta => respuesta?.listar,
+        mensajeCarga: 'Cargando instituciones…',
+        mensajeActualizacion: 'Actualizando instituciones…',
+        mensajeError: 'No se pudieron cargar las instituciones. Compruebe la conexión e inténtelo nuevamente.',
+        mensajeErrorConDatos: 'No se pudieron actualizar las instituciones. Se conservan los registros anteriores.',
+        textoBusqueda: i => [i.idInstitucion, i.nombre, i.ruc, i.director, i.telefono, i.email, i.direccion,
+            estaActiva(i) ? 'activo' : 'inactivo', i.esPredeterminada ? 'predeterminada' : ''].join(' '),
+        despuesDeCargar: () => {
+            const filtro = $('#listaInstitucionesFiltro0');
+            const seleccionado = filtro.val() || '';
+            filtro.empty()
+                .append($('<option>', { value: '', text: 'Todos los estados' }))
+                .append($('<option>', { value: 'true', text: 'Activas' }))
+                .append($('<option>', { value: 'false', text: 'Inactivas' }))
+                .val(seleccionado);
+        },
+        renderizar: institucion => {
+            const id = Number(institucion.idInstitucion);
+            const activa = estaActiva(institucion);
+            const total = Number(institucion.programa_estudios_count || 0);
+            const ver = TablaEstandar.boton({ id, clase: 'btnVerInstitucion', icono: 'eye', texto: `Ver detalle de la institución ${id}`, variante: 'ver' });
+            const predeterminar = institucion.esPredeterminada
+                ? TablaEstandar.boton({ id, clase: 'btnQuitarPredeterminada', icono: 'star-fill', texto: `Quitar institución ${id} como predeterminada`, variante: 'predeterminar' })
+                : TablaEstandar.boton({ id, clase: 'btnPredeterminar', icono: 'star', texto: `Usar institución ${id} como predeterminada`, variante: 'predeterminar', motivo: activa ? '' : 'Reactive la institución para poder predeterminarla' });
+            const admin = puedeAdministrarInstituciones ? [
+                activa ? TablaEstandar.boton({ id, clase: 'btnEditar', icono: 'pencil', texto: `Editar institución ${id}`, variante: 'editar' }) : '',
+                TablaEstandar.boton({ id, clase: 'btnEliminar', icono: activa ? 'x-circle' : 'check-circle', texto: `${activa ? 'Desactivar' : 'Reactivar'} institución ${id}`, variante: activa ? 'desactivar' : 'activar', datos: { activo: activa ? 1 : 0 } })
+            ].filter(Boolean) : [];
+            const contacto = [institucion.telefono, institucion.email].filter(Boolean).join(' · ');
+            return `<article class="organizacion-card" role="listitem">
+                <div class="organizacion-card__heading"><div><p class="organizacion-card__eyebrow">Institución · #${id}</p><h5 class="organizacion-card__title">${escaparHtml(institucion.nombre || 'Sin nombre')}</h5></div><div class="organizacion-card__estados">${institucion.esPredeterminada ? '<span class="pill-predeterminada"><i class="bi bi-star-fill" aria-hidden="true"></i>Predeterminada</span>' : ''}${TablaEstandar.badgeEstado(activa ? 'Activo' : 'Inactivo')}</div></div>
+                <div class="organizacion-card__details">
+                    <div class="organizacion-card__detail"><i class="bi bi-card-text" aria-hidden="true"></i><span><small>RUC</small><br>${escaparHtml(institucion.ruc || 'Sin RUC')}</span></div>
+                    <div class="organizacion-card__detail"><i class="bi bi-person-badge" aria-hidden="true"></i><span><small>Director</small><br>${escaparHtml(institucion.director || 'Sin director')}</span></div>
+                    <div class="organizacion-card__detail"><i class="bi bi-telephone" aria-hidden="true"></i><span><small>Contacto</small><br>${escaparHtml(contacto || 'Sin datos de contacto')}</span></div>
+                </div>
+                <div class="organizacion-card__footer"><div class="organizacion-card__counts" aria-label="Recursos relacionados de la institución"><span class="organizacion-card__count"><i class="bi bi-mortarboard" aria-hidden="true"></i>${total} ${total === 1 ? 'programa' : 'programas'}</span></div><div class="organizacion-card__actions" aria-label="Acciones de la institución">${TablaEstandar.grupo([ver, predeterminar, ...admin])}</div></div>
+            </article>`;
         }
+    });
+
+    // "Limpiar" solo aparece cuando hay un filtro o una búsqueda activa (igual que en Programas).
+    function actualizarLimpieza() {
+        const filtros = Array.from(raizLista.querySelectorAll('[data-card-filter]')).some(filtro => Boolean(filtro.value));
+        const boton = raizLista.querySelector('[data-card-clear-filters]');
+        if (boton) boton.hidden = !filtros;
     }
+    raizLista.addEventListener('change', actualizarLimpieza);
+    raizLista.addEventListener('click', evento => {
+        const boton = evento.target.closest('[data-card-clear-filters]');
+        if (!boton) return;
+        evento.preventDefault();
+        evento.stopImmediatePropagation();
+        raizLista.querySelectorAll('[data-card-filter]').forEach(filtro => { filtro.value = ''; });
+        listaInstituciones.filtrar(raizLista.querySelector('[data-card-search]')?.value || '');
+        actualizarLimpieza();
+    }, true);
+    actualizarLimpieza();
 
-    const controladorCargaInstituciones = crearControladorCargaDataTable(actualizarEstadoListaInstituciones);
-    const table = crearDataTable('#dtInstitucion', {
-        autoWidth: false,
-        order: [[4, 'asc'], [0, 'desc']],
-        language: { emptyTable: '' },
-        columns: [
-            { data: 'idInstitucion', className: 'col-centro col-id', render: function (data, type) {
-                return type === 'display' ? '<span class="tabla-id">#' + escaparHtml(data) + '</span>' : data;
-            } },
-            { data: 'ruc', render: function (data) { return escaparHtml(data || 'Sin RUC'); } },
-            { data: 'nombre', className: 'col-principal', render: function (data, type) {
-                if (type !== 'display') return data || '';
-                return '<span class="usuario-celda">' + TablaEstandar.flecha() + '<span class="tabla-texto">' + escaparHtml(data || 'Sin nombre') + '</span></span>';
-            } },
-            { data: 'director', render: function (data) { return escaparHtml(data || 'Sin director'); } },
-            { data: 'st_registro', className: 'col-centro col-estado', render: function (data, type) {
-                const activo = data === true || data === 1 || data === '1';
-                if (type === 'filter') return activo ? 'Activo' : 'Inactivo';
-                if (type !== 'display') return activo ? 0 : 1;
-                return TablaEstandar.badgeEstado(activo ? 'Activo' : 'Inactivo');
-            } },
-            { data: 'idInstitucion', className: 'col-centro col-acciones', orderable: false, render: function (id) {
-                if (!puedeAdministrarInstituciones) return '';
-                return `
-                    <div class="acciones-fila">
-                        <button type="button" class="btn accion-fila accion-fila--ver btnVerInstitucion" data-id="${escaparHtml(id)}" title="Ver detalle" aria-label="Ver detalle de institución ${escaparHtml(id)}"><i class="bi bi-eye" aria-hidden="true"></i></button>
-                        <button type="button" class="btn accion-fila accion-fila--editar btnEditar" data-id="${escaparHtml(id)}" title="Editar" aria-label="Editar institución ${escaparHtml(id)}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                        <button type="button" class="btn accion-fila accion-fila--desactivar btnEliminar" data-id="${escaparHtml(id)}" title="Desactivar" aria-label="Desactivar institución ${escaparHtml(id)}"><i class="bi bi-x-circle" aria-hidden="true"></i></button>
-                    </div>`;
-            } }
-        ]
-    });
+    const listarInstituciones = () => listaInstituciones.recargar();
 
-    TablaEstandar.plegable(table, $contenedorInstituciones[0], [
-        [0, 70, 'ID'], [1, 105, 'RUC'], [3, 125, 'Director'], [4, 88, 'Estado']
-    ], { anchosMinimos: { 2: 180, 5: 110 } });
-    window.configurarDetalleAccesibleTabla?.(table, 'instituciones');
-
-    $filtroEstadoInstitucion.on('change', function () {
-        const valor = $(this).val();
-        const filtro = valor ? '^' + $.fn.dataTable.util.escapeRegex(valor) + '$' : '';
-        table.column(4).search(filtro, true, false).draw();
-        $limpiarFiltroInstitucion.prop('hidden', !$(this).val());
-    });
-
-    $limpiarFiltroInstitucion.on('click', function () {
-        $filtroEstadoInstitucion.val('');
-        table.column(4).search('').draw();
-        $(this).prop('hidden', true);
-    });
-
-    function listarInstituciones() {
-        const tieneFilasAnteriores = table.rows().count() > 0;
-        const idSolicitud = controladorCargaInstituciones.iniciar({ tieneFilas: tieneFilasAnteriores });
-
-        $.get(window.urlListar)
-            .done(function (response) {
-                if (!Array.isArray(response?.listar)) {
-                    controladorCargaInstituciones.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
-                    return;
-                }
-
-                const filas = response.listar;
-                if (!controladorCargaInstituciones.completar(idSolicitud, filas.length > 0)) return;
-                table.clear().rows.add(filas).draw(false);
-                window.requestAnimationFrame(function () {
-                    table.columns.adjust().draw(false);
-                });
-            })
-            .fail(function (_xhr, estado) {
-                if (estado === 'abort') return;
-                controladorCargaInstituciones.fallar(idSolicitud, { tieneFilas: tieneFilasAnteriores });
-            });
+    // --- Búsqueda por RUC (preparada) ---
+    // Mientras no haya proveedor conectado, los botones quedan desactivados y todo se ingresa a mano.
+    // Cuando se conecte, basta con definir window.consultaRucDisponible y llamar a aplicarDatosRuc(datos).
+    const $btnBuscarRuc = $('#btnBuscarRucInstitucion');
+    const $btnSincronizarRuc = $('#btnSincronizarRucInstitucion');
+    function actualizarAyudaRuc(editando) {
+        const disponible = !!window.consultaRucDisponible;
+        $btnBuscarRuc.prop('disabled', !disponible || editando);
+        $btnSincronizarRuc.prop('hidden', !editando).prop('disabled', !disponible);
+        $('#textoAyudaRucInstitucion').text(disponible
+            ? 'Escriba el RUC y use Buscar para completar los datos; podrá corregirlos antes de guardar.'
+            : 'La búsqueda por RUC estará disponible próximamente y completará los datos por usted. Mientras tanto, ingréselos manualmente.');
     }
-
-    $reintentarListaInstituciones.on('click', listarInstituciones);
+    // Rellena solo campos vacíos (o todos al sincronizar) y deja todo editable.
+    function aplicarDatosRuc(datos, { sobrescribir = false } = {}) {
+        const campos = { nombre: '#nombreInstitucion', direccion: '#direccionInstitucion', telefono: '#telefonoInstitucion', email: '#emailInstitucion' };
+        Object.entries(campos).forEach(([clave, selector]) => {
+            const valor = datos?.[clave];
+            if (!valor) return;
+            if (sobrescribir || !$(selector).val().trim()) $(selector).val(valor);
+        });
+    }
+    window.aplicarDatosRucInstitucion = aplicarDatosRuc;
+    $('#rucInstitucion').on('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 11);
+    });
 
     function limpiarFormulario() {
+        actualizarAyudaRuc(false);
         $('#idInstitucion').val('');
         $('#rucInstitucion').val('');
         $('#nombreInstitucion').val('');
@@ -130,8 +117,6 @@ $(document).ready(function () {
         $('#emailInstitucion').val('');
         $('#direccionInstitucion').val('');
         $('#sitioWebInstitucion').val('');
-        $('#misionInstitucion').val('');
-        $('#visionInstitucion').val('');
         actualizarEtiquetaGuardar('Guardar');
         $('#agregarInstitucionLabel').text('Nueva institución');
         $('#subtituloInstitucionModal').text('Registre la identificación y los datos de contacto institucionales.');
@@ -152,11 +137,9 @@ $(document).ready(function () {
         const email = $('#emailInstitucion').val().trim();
         const direccion = $('#direccionInstitucion').val().trim();
         const sitioWeb = $('#sitioWebInstitucion').val().trim();
-        const mision = $('#misionInstitucion').val().trim();
-        const vision = $('#visionInstitucion').val().trim();
 
-        if (!ruc) {
-            mostrarNotyf('warning', 'El RUC es obligatorio.');
+        if (!/^\d{11}$/.test(ruc)) {
+            mostrarNotyf('warning', 'El RUC debe tener 11 dígitos.');
             return;
         }
 
@@ -174,8 +157,6 @@ $(document).ready(function () {
             email: email || null,
             direccion: direccion || null,
             sitioWeb: sitioWeb || null,
-            mision: mision || null,
-            vision: vision || null
         };
 
         const url = id ? window.urlEditar : window.urlAgregar;
@@ -198,7 +179,7 @@ $(document).ready(function () {
         });
     });
 
-    $('#dtInstitucion tbody').on('click', '.btnEditar', function () {
+    $('#listaInstituciones').on('click', '.btnEditar', function () {
         if (!puedeAdministrarInstituciones) return;
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_institucion: id }, function (response) {
@@ -212,16 +193,15 @@ $(document).ready(function () {
             $('#emailInstitucion').val(institucion.email || '');
             $('#direccionInstitucion').val(institucion.direccion || '');
             $('#sitioWebInstitucion').val(institucion.sitioWeb || '');
-            $('#misionInstitucion').val(institucion.mision || '');
-            $('#visionInstitucion').val(institucion.vision || '');
             actualizarEtiquetaGuardar('Actualizar');
+            actualizarAyudaRuc(true);
             $('#agregarInstitucionLabel').text('Editar institución');
             $('#subtituloInstitucionModal').text('Revise y actualice los datos institucionales.');
             modalInstitucion.show();
         });
     });
 
-    $('#dtInstitucion tbody').on('click', '.btnVerInstitucion', function () {
+    $('#listaInstituciones').on('click', '.btnVerInstitucion', function () {
         const id = $(this).data('id');
         $.get(window.urlObtenerId, { id_institucion: id })
             .done(function (response) {
@@ -239,8 +219,6 @@ $(document).ready(function () {
                 mostrar('#detalleInstitucionEmail', institucion.email);
                 mostrar('#detalleInstitucionDireccion', institucion.direccion);
                 mostrar('#detalleInstitucionWeb', institucion.sitioWeb);
-                mostrar('#detalleInstitucionMision', institucion.mision);
-                mostrar('#detalleInstitucionVision', institucion.vision);
                 $('#detalleInstitucionEstado').html(TablaEstandar.badgeEstado(institucion.st_registro === true || institucion.st_registro === 1 || institucion.st_registro === '1' ? 'Activo' : 'Inactivo'));
                 modalDetalleInstitucion.show();
             })
@@ -249,25 +227,48 @@ $(document).ready(function () {
             });
     });
 
-    $('#dtInstitucion tbody').on('click', '.btnEliminar', function () {
+    $('#listaInstituciones').on('click', '.btnEliminar', function () {
         if (!puedeAdministrarInstituciones) return;
         const id = $(this).data('id');
-        Mconfirmar('Eliminar institución', '¿Deseas desactivar esta institución?', function () {
-            $.ajax({
-                type: 'POST',
-                url: window.urlEliminar,
-                data: { id_institucion: id },
-                success: function (response) {
-                    mostrarNotyf('success', response.men || 'Institución desactivada.');
-                    listarInstituciones();
-                },
-                error: function (xhr) {
-                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
-                }
-            });
-        });
+        const activa = Number($(this).data('activo')) === 1;
+        Mconfirmar(
+            activa ? 'Desactivar institución' : 'Reactivar institución',
+            activa ? '¿Deseas desactivar esta institución? Si era tu predeterminada, dejará de serlo.' : '¿Deseas reactivar esta institución?',
+            function () {
+                $.ajax({
+                    type: 'POST',
+                    url: window.urlEliminar,
+                    data: { id_institucion: id, activar: activa ? 0 : 1 },
+                    success: function (response) {
+                        mostrarNotyf('success', response.men || 'Operación exitosa.');
+                        listarInstituciones();
+                    },
+                    error: function (xhr) {
+                        mostrarNotyf('error', xhr.responseJSON?.men || xhr.responseJSON?.message || 'No se pudo completar la operación.');
+                    }
+                });
+            }
+        );
     });
 
+    function guardarPredeterminada(idInstitucion) {
+        $.ajax({
+            type: 'POST',
+            url: window.urlPredeterminarInstitucion,
+            data: { id_institucion: idInstitucion },
+            success: function (response) {
+                mostrarNotyf('success', response.men || 'Preferencia guardada.');
+                listarInstituciones();
+            },
+            error: function (xhr) {
+                mostrarNotyf('error', xhr.responseJSON?.message || xhr.responseJSON?.men || 'No se pudo guardar la preferencia.');
+            }
+        });
+    }
+    $('#listaInstituciones').on('click', '.btnPredeterminar', function () { guardarPredeterminada($(this).data('id')); });
+    $('#listaInstituciones').on('click', '.btnQuitarPredeterminada', function () { guardarPredeterminada(''); });
+
     $('#agregarInstitucion').on('hidden.bs.modal', limpiarFormulario);
+    actualizarAyudaRuc(false);
     listarInstituciones();
 });

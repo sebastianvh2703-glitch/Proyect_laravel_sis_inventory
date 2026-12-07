@@ -341,7 +341,7 @@ class ReporteController extends Controller
             $sheet->getColumnDimension($columna)->setWidth($ancho);
         }
 
-        $institucion = Institucion::query()->first();
+        $institucion = Institucion::predeterminadaDelUsuario((int) session('idUsuario', 0)) ?? Institucion::query()->first();
         $nombreInstitucion = $institucion?->nombre ?? 'INSTITUCIÓN';
         $nombreSala = $inventario['nombreSalaSnapshot'] ?? $inventario['sala']['nombre'] ?? 'No asignada';
         $programa = $inventario['nombreUnidadSnapshot']

@@ -16,12 +16,19 @@
                     <div class="row g-3">
                         <fieldset class="col-12 seccion-formulario">
                             <legend><i class="bi bi-bank" aria-hidden="true"></i>Identificación institucional</legend>
+                            <div id="ayudaRucInstitucion" class="ayuda-breve mb-3" role="note">
+                                <i class="bi bi-stars" aria-hidden="true"></i>
+                                <span id="textoAyudaRucInstitucion">La búsqueda por RUC estará disponible próximamente y completará los datos por usted. Mientras tanto, ingréselos manualmente.</span>
+                                <button type="button" class="btn btn-sm btn-outline-primary ms-auto" id="btnSincronizarRucInstitucion" hidden disabled title="Próximamente: actualizar los datos desde el RUC"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Sincronizar</button>
+                            </div>
                             <div class="row g-3">
-                        <div class="col-md-4">
+                        <div class="col-md-5">
                             <label for="rucInstitucion" class="form-label">RUC</label>
-                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-card-text" aria-hidden="true"></i></span><input type="text" id="rucInstitucion" name="ruc" class="form-control" maxlength="11" placeholder="Ingrese el RUC institucional" required></div>
+                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-card-text" aria-hidden="true"></i></span><input type="text" id="rucInstitucion" name="ruc" class="form-control" maxlength="11" inputmode="numeric" pattern="[0-9]{11}" placeholder="11 dígitos" required aria-describedby="ayudaRucInstitucion">
+                                <button type="button" class="btn btn-outline-primary" id="btnBuscarRucInstitucion" disabled title="Próximamente: completar los datos automáticamente con el RUC"><i class="bi bi-search" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Buscar</span></button>
+                            </div>
                         </div>
-                        <div class="col-md-8">
+                        <div class="col-md-7">
                             <label for="nombreInstitucion" class="form-label">Nombre</label>
                             <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-bank" aria-hidden="true"></i></span><input type="text" id="nombreInstitucion" name="nombre" class="form-control" maxlength="150" placeholder="Ingrese el nombre oficial" required></div>
                         </div>
@@ -53,19 +60,6 @@
                         <div class="col-md-12">
                             <label for="sitioWebInstitucion" class="form-label">Sitio web</label>
                             <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-globe2" aria-hidden="true"></i></span><input type="url" id="sitioWebInstitucion" name="sitioWeb" class="form-control" maxlength="150" placeholder="Ingrese la URL institucional"></div>
-                        </div>
-                            </div>
-                        </fieldset>
-                        <fieldset class="col-12 seccion-formulario">
-                            <legend><i class="bi bi-bullseye" aria-hidden="true"></i>Identidad institucional</legend>
-                            <div class="row g-3">
-                        <div class="col-md-12">
-                            <label for="misionInstitucion" class="form-label">Misión</label>
-                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-bullseye" aria-hidden="true"></i></span><textarea id="misionInstitucion" name="mision" class="form-control" rows="3" placeholder="Describa la misión institucional (opcional)"></textarea></div>
-                        </div>
-                        <div class="col-md-12">
-                            <label for="visionInstitucion" class="form-label">Visión</label>
-                            <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-eye" aria-hidden="true"></i></span><textarea id="visionInstitucion" name="vision" class="form-control" rows="3" placeholder="Describa la visión institucional (opcional)"></textarea></div>
                         </div>
                             </div>
                         </fieldset>
