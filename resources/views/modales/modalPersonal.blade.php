@@ -20,7 +20,7 @@
                         <fieldset class="col-12 seccion-formulario">
                             <legend><i class="bi bi-person-vcard" aria-hidden="true"></i>Identidad</legend>
                             <div class="row g-3">
-                                <div class="col-md-4">
+                                <div class="col-lg-3">
                                     <label for="tipoDocumentoPersonal" class="form-label">Tipo de documento</label>
                                     <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-card-heading" aria-hidden="true"></i></span><select id="tipoDocumentoPersonal" name="idTipoDocumento" class="form-select">
                                         <option value="">Sin documento</option>
@@ -29,23 +29,25 @@
                                         @endforeach
                                     </select></div>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-lg-5">
                                     <label for="numeroDocumentoPersonal" class="form-label">Número de documento</label>
-                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-hash" aria-hidden="true"></i></span><input type="text" id="numeroDocumentoPersonal" name="numeroDocumento" class="form-control" maxlength="30" autocomplete="off" placeholder="Ingrese el número de documento"></div><div class="form-text">DNI: 8 dígitos.</div>
-                                </div>
-                                <div class="col-md-4 d-flex align-items-end gap-2 flex-wrap">
+                                    <div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-hash" aria-hidden="true"></i></span><input type="text" id="numeroDocumentoPersonal" name="numeroDocumento" class="form-control consulta-documento-control" maxlength="30" autocomplete="off" placeholder="Documento">
                                     @if ($consultaIdentidadDisponible)
-                                        <button type="button" class="btn btn-outline-primary" id="btnConsultarIdentidad" hidden>
+                                        <button type="button" class="btn btn-outline-primary consulta-documento-boton" id="btnConsultarIdentidad" hidden aria-label="Consultar documento">
                                             <span class="spinner-border spinner-border-sm me-1" aria-hidden="true" hidden></span>
-                                            Consultar sugerencia
+                                            <i class="bi bi-search" aria-hidden="true" data-consulta-icon></i>
+                                            <span class="d-none d-sm-inline ms-1" data-consulta-label>Buscar</span>
                                         </button>
                                     @endif
                                     @if ($puedeSincronizarIdentidad)
-                                        <button type="button" class="btn btn-outline-primary" id="btnSincronizarIdentidad" hidden>
+                                        <button type="button" class="btn btn-outline-primary consulta-documento-boton" id="btnSincronizarIdentidad" hidden aria-label="Sincronizar identidad">
                                             <span class="spinner-border spinner-border-sm me-1" aria-hidden="true" hidden></span>
-                                            Sincronizar API
+                                            <i class="bi bi-arrow-repeat" aria-hidden="true" data-consulta-icon></i>
+                                            <span class="d-none d-sm-inline ms-1" data-consulta-label>Sincronizar</span>
                                         </button>
                                     @endif
+                                    </div>
+                                    <div id="ayudaFormatoDocumentoPersonal" class="form-text" aria-live="polite">Seleccione un tipo de documento para ver el formato admitido.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="apellidoPersonal" class="form-label">Apellidos</label>
@@ -62,6 +64,18 @@
                                     @endif
                                     <span id="estadoProteccionIdentidad" class="small texto-suave" role="status" aria-live="polite"></span>
                                 </div>
+                                <div class="col-12">
+                                    <div id="avisoDocumentoManual" class="ayuda-breve" role="note" hidden></div>
+                                    <p id="estadoConsumoConsulta" class="small texto-suave mb-0" role="status" aria-live="polite"></p>
+                                </div>
+                                <div class="col-12">
+                                    <div id="duplicadoDocumentoPersonal" class="consulta-documento-alerta" role="status" aria-live="polite" hidden>
+                                        <div><strong id="tituloDuplicadoDocumentoPersonal">Documento ya registrado</strong><p id="mensajeDuplicadoDocumentoPersonal" class="mb-0"></p></div>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" id="abrirRegistroDuplicadoPersonal" hidden>
+                                            <i class="bi bi-pencil-square" aria-hidden="true"></i><span class="ms-1">Abrir para sincronizar</span>
+                                        </button>
+                                    </div>
+                                </div>
                                 @if ($consultaIdentidadDisponible)
                                     <div class="col-12" id="consultaIdentidadPanel">
                                         @if ($esCoordinador && $programasConsultaIdentidad->count() > 1)
@@ -77,10 +91,18 @@
                                         <div class="ayuda-breve ayuda-breve--alerta" id="avisoSimulacionIdentidad" role="note" hidden>
                                             Simulación local: las sugerencias son ficticias y no verifican identidades.
                                         </div>
-                                        <div class="ayuda-breve" id="sugerenciaIdentidad" hidden>
-                                            <p class="mb-2"><span id="etiquetaSugerenciaIdentidad"></span><strong id="textoSugerenciaIdentidad"></strong></p>
-                                            <button type="button" class="btn btn-sm btn-primary" id="btnAplicarSugerenciaIdentidad">Aplicar nombres</button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnDescartarSugerenciaIdentidad">Descartar</button>
+                                        <div class="consulta-documento-preview" id="sugerenciaIdentidad" hidden>
+                                            <div class="consulta-documento-preview__header"><i class="bi bi-person-vcard" aria-hidden="true"></i><div><strong>Identidad consultada</strong><p class="mb-0">Revise la sugerencia antes de aplicarla al formulario.</p></div></div>
+                                            <div class="consulta-documento-preview__datos">
+                                                <div><span>Documento</span><strong id="documentoSugeridoIdentidad"></strong></div>
+                                                <div><span>Nombres</span><strong id="textoSugerenciaIdentidad"></strong></div>
+                                                <div><span>Apellidos</span><strong id="apellidosSugeridosIdentidad"></strong></div>
+                                            </div>
+                                            <span id="etiquetaSugerenciaIdentidad" class="visually-hidden"></span>
+                                            <div class="consulta-documento-preview__acciones">
+                                                <button type="button" class="btn btn-sm btn-primary" id="btnAplicarSugerenciaIdentidad">Aplicar sugerencia</button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnDescartarSugerenciaIdentidad">Descartar</button>
+                                            </div>
                                         </div>
                                     </div>
                                 @endif

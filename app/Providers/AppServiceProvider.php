@@ -7,6 +7,7 @@ use App\Models\Usuario;
 use App\Services\AlcanceOrganizacional;
 use App\Services\ConsultaIdentidadService;
 use App\Services\ProveedorIdentidadDecolectaDni;
+use App\Services\ProveedorIdentidadDecolectaRuc;
 use App\Services\ProveedorIdentidadSimuladoLocal;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\View;
@@ -31,6 +32,13 @@ class AppServiceProvider extends ServiceProvider
                 && $tokenDecolecta !== ''
                 && $entornoDecolectaPermitido;
 
+            $tokenRuc = trim((string) $configuracion->get('services.decolecta.ruc.api_token', ''));
+            $rucSolicitado = (bool) $configuracion->get('services.decolecta.ruc.enabled', false);
+            $rucProduccionPermitido = (bool) $configuracion->get('services.decolecta.ruc.production_enabled', false);
+            $entornoRucPermitido = $app->environment('local', 'testing')
+                || ($esProduccion && $rucProduccionPermitido);
+            $rucHabilitado = $rucSolicitado && $tokenRuc !== '' && $entornoRucPermitido;
+
             $proveedores = [];
             $habilitados = [];
 
@@ -41,6 +49,15 @@ class AppServiceProvider extends ServiceProvider
                     (int) $configuracion->get('services.decolecta.dni.timeout', 8)
                 );
                 $habilitados['DNI'] = true;
+            }
+
+            if ($rucHabilitado) {
+                $proveedores['RUC'] = new ProveedorIdentidadDecolectaRuc(
+                    $tokenRuc,
+                    (int) $configuracion->get('services.decolecta.ruc.connect_timeout', 3),
+                    (int) $configuracion->get('services.decolecta.ruc.timeout', 8)
+                );
+                $habilitados['RUC'] = true;
             }
 
             $simulacionPermitida = !$esProduccion

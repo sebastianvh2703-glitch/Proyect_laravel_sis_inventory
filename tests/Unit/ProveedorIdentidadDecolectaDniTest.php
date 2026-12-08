@@ -26,6 +26,7 @@ class ProveedorIdentidadDecolectaDniTest extends TestCase
             'first_name' => 'NOMBRE FICTICIO',
             'first_last_name' => 'APELLIDO UNO',
             'second_last_name' => 'APELLIDO DOS',
+            'full_name' => 'APELLIDO UNO APELLIDO DOS NOMBRE FICTICIO',
             'document_number' => '12345678',
             'extra_private' => 'no debe propagarse',
         ], 200)]);
@@ -53,11 +54,14 @@ class ProveedorIdentidadDecolectaDniTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_acepta_respuesta_sin_segundo_apellido(): void
+    public function test_acepta_segundo_apellido_vacio_y_exige_el_documento_consultado(): void
     {
         Http::fake(['https://api.decolecta.com/*' => Http::response([
             'first_name' => 'NOMBRE FICTICIO',
             'first_last_name' => 'APELLIDO UNO',
+            'second_last_name' => '',
+            'full_name' => 'APELLIDO UNO NOMBRE FICTICIO',
+            'document_number' => '12345678',
         ], 200)]);
 
         $resultado = $this->proveedor()->consultar('12345678');
@@ -74,7 +78,21 @@ class ProveedorIdentidadDecolectaDniTest extends TestCase
             [[
                 'first_name' => 'NOMBRE',
                 'first_last_name' => 'APELLIDO',
+                'second_last_name' => 'APELLIDO DOS',
+                'full_name' => 'APELLIDO APELLIDO DOS NOMBRE',
+            ], 200],
+            [[
+                'first_name' => 'NOMBRE',
+                'first_last_name' => 'APELLIDO',
+                'second_last_name' => 'APELLIDO DOS',
+                'full_name' => 'APELLIDO APELLIDO DOS NOMBRE',
                 'document_number' => '87654321',
+            ], 200],
+            [[
+                'first_name' => 'NOMBRE',
+                'first_last_name' => 'APELLIDO',
+                'full_name' => 'APELLIDO NOMBRE',
+                'document_number' => '12345678',
             ], 200],
         ];
 
@@ -106,9 +124,10 @@ class ProveedorIdentidadDecolectaDniTest extends TestCase
     {
         $casos = [
             404 => ResultadoConsultaIdentidad::NO_ENCONTRADO,
-            401 => ResultadoConsultaIdentidad::NO_HABILITADO,
-            403 => ResultadoConsultaIdentidad::NO_HABILITADO,
-            400 => ResultadoConsultaIdentidad::INDISPONIBLE,
+            401 => ResultadoConsultaIdentidad::CREDENCIALES_RECHAZADAS,
+            403 => ResultadoConsultaIdentidad::ACCESO_DENEGADO,
+            400 => ResultadoConsultaIdentidad::SOLICITUD_RECHAZADA,
+            422 => ResultadoConsultaIdentidad::SOLICITUD_RECHAZADA,
             429 => ResultadoConsultaIdentidad::INDISPONIBLE,
             500 => ResultadoConsultaIdentidad::INDISPONIBLE,
         ];

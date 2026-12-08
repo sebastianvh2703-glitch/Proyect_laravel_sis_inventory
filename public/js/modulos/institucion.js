@@ -79,34 +79,352 @@ $(document).ready(function () {
 
     const listarInstituciones = () => listaInstituciones.recargar();
 
-    // --- Búsqueda por RUC (preparada) ---
-    // Mientras no haya proveedor conectado, los botones quedan desactivados y todo se ingresa a mano.
-    // Cuando se conecte, basta con definir window.consultaRucDisponible y llamar a aplicarDatosRuc(datos).
+    // --- Consulta controlada de RUC ---
     const $btnBuscarRuc = $('#btnBuscarRucInstitucion');
     const $btnSincronizarRuc = $('#btnSincronizarRucInstitucion');
-    function actualizarAyudaRuc(editando) {
+    const $estadoRuc = $('#estadoConsultaRuc');
+    const $vistaPreviaRuc = $('#vistaPreviaRuc');
+    let consultaRucXhr = null;
+    let versionConsultaRuc = 0;
+    let sugerenciaRuc = null;
+    let edicionRuc = false;
+    let botonConsultaRucActual = null;
+    let htmlOriginalConsultaRuc = null;
+    let verificacionRucXhr = null;
+    let verificacionRucTimer = null;
+    let verificacionRucVersion = 0;
+    let verificacionRucClave = null;
+    let resultadoVerificacionRuc = null;
+    let idInstitucionDuplicada = null;
+
+    function actualizarAyudaRuc(editando = edicionRuc) {
+        edicionRuc = !!editando;
         const disponible = !!window.consultaRucDisponible;
-        $btnBuscarRuc.prop('disabled', !disponible || editando);
-        $btnSincronizarRuc.prop('hidden', !editando).prop('disabled', !disponible);
+        const valido = /^\d{11}$/.test($('#rucInstitucion').val().trim());
+        const pendiente = !!consultaRucXhr || !!verificacionRucXhr;
+        const duplicado = resultadoVerificacionRuc?.clave === claveRucLocal()
+            && resultadoVerificacionRuc?.respuesta?.estado === 'registro_existente';
+        const verificacionNoConcluida = valido && resultadoVerificacionRuc?.clave !== claveRucLocal();
+        const verificacionFallida = resultadoVerificacionRuc?.clave === claveRucLocal()
+            && resultadoVerificacionRuc?.respuesta?.estado !== 'no_registrado';
+        const deshabilitado = !disponible || !valido || pendiente || !puedeAdministrarInstituciones || duplicado || verificacionNoConcluida || verificacionFallida;
+        $btnBuscarRuc.prop('hidden', edicionRuc).prop('disabled', deshabilitado);
+        $btnSincronizarRuc.prop('hidden', !edicionRuc).prop('disabled', deshabilitado);
         $('#textoAyudaRucInstitucion').text(disponible
-            ? 'Escriba el RUC y use Buscar para completar los datos; podrá corregirlos antes de guardar.'
-            : 'La búsqueda por RUC estará disponible próximamente y completará los datos por usted. Mientras tanto, ingréselos manualmente.');
+            ? 'Consulte la información registral disponible. Revísela y corríjala antes de guardar.'
+            : 'La consulta automática no está configurada. Complete los datos institucionales manualmente.');
+        if (!disponible) $estadoRuc.text('La consulta por RUC no está disponible; puede registrar o editar la institución manualmente.');
     }
-    // Rellena solo campos vacíos (o todos al sincronizar) y deja todo editable.
+
+    function claveRucLocal() {
+        return [$('#rucInstitucion').val().trim(), $('#idInstitucion').val() || ''].join('|');
+    }
+
+    function ocultarDuplicadoRuc() {
+        idInstitucionDuplicada = null;
+        $('#duplicadoRucInstitucion').prop('hidden', true);
+        $('#abrirInstitucionDuplicada').prop('hidden', true).removeData('id');
+    }
+
+    function presentarDuplicadoRuc(respuesta) {
+        const registro = respuesta?.registro;
+        idInstitucionDuplicada = registro?.idInstitucion || null;
+        $('#mensajeDuplicadoRucInstitucion').text(registro?.nombre
+            ? `${respuesta.mensaje} Institución: ${registro.nombre}.`
+            : (respuesta?.mensaje || 'Este RUC ya está asociado a un registro.'));
+        $('#abrirInstitucionDuplicada')
+            .prop('hidden', !idInstitucionDuplicada || !puedeAdministrarInstituciones)
+            .data('id', idInstitucionDuplicada || '');
+        $('#duplicadoRucInstitucion').prop('hidden', false);
+        $vistaPreviaRuc.prop('hidden', true);
+        $('#btnAplicarDatosRuc').prop('hidden', true);
+        sugerenciaRuc = null;
+        $estadoRuc.text('');
+    }
+
+    function comprobarRucLocal({ forzar = false, silencioso = false } = {}) {
+        const ruc = $('#rucInstitucion').val().trim();
+        if (!/^\d{11}$/.test(ruc) || !window.urlComprobarRucInstitucion) {
+            verificacionRucVersion++;
+            if (verificacionRucTimer) window.clearTimeout(verificacionRucTimer);
+            verificacionRucXhr?.abort();
+            verificacionRucXhr = null;
+            verificacionRucClave = null;
+            resultadoVerificacionRuc = null;
+            ocultarDuplicadoRuc();
+            actualizarAyudaRuc(edicionRuc);
+            return $.Deferred().resolve({ estado: 'ruc_invalido' }).promise();
+        }
+
+        const clave = claveRucLocal();
+        if (!forzar && resultadoVerificacionRuc?.clave === clave) {
+            return $.Deferred().resolve(resultadoVerificacionRuc.respuesta).promise();
+        }
+        if (verificacionRucXhr && verificacionRucClave === clave) return verificacionRucXhr;
+
+        verificacionRucXhr?.abort();
+        const version = ++verificacionRucVersion;
+        verificacionRucClave = clave;
+        resultadoVerificacionRuc = null;
+        ocultarDuplicadoRuc();
+        if (!silencioso) $estadoRuc.text('Comprobando el RUC en los registros locales…');
+        actualizarAyudaRuc(edicionRuc);
+        const datos = { ruc };
+        if ($('#idInstitucion').val()) datos.idInstitucion = $('#idInstitucion').val();
+
+        const xhr = $.ajax({
+            type: 'POST',
+            url: window.urlComprobarRucInstitucion,
+            dataType: 'json',
+            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            data: datos
+        }).done(function (respuesta) {
+            if (version !== verificacionRucVersion || clave !== claveRucLocal()) return;
+            resultadoVerificacionRuc = { clave, respuesta };
+            if (respuesta?.estado === 'registro_existente') presentarDuplicadoRuc(respuesta);
+            else if (!silencioso) $estadoRuc.text('RUC disponible para continuar.');
+        }).fail(function (xhr, estado) {
+            if (estado === 'abort' || version !== verificacionRucVersion) return;
+            resultadoVerificacionRuc = { clave, respuesta: { estado: 'error' } };
+            if (!silencioso) $estadoRuc.text(xhr.responseJSON?.message || 'No se pudo verificar el RUC localmente. La consulta externa no se iniciará.');
+        }).always(function () {
+            if (version !== verificacionRucVersion) return;
+            verificacionRucXhr = null;
+            actualizarAyudaRuc(edicionRuc);
+        });
+        verificacionRucXhr = xhr;
+        actualizarAyudaRuc(edicionRuc);
+        return xhr;
+    }
+
+    function programarComprobacionRucLocal() {
+        if (verificacionRucTimer) window.clearTimeout(verificacionRucTimer);
+        if (!/^\d{11}$/.test($('#rucInstitucion').val().trim())) {
+            comprobarRucLocal({ silencioso: true });
+            return;
+        }
+        verificacionRucTimer = window.setTimeout(() => comprobarRucLocal({ silencioso: true }), 300);
+    }
+
+    function pintarConsumoRuc(consumo) {
+        if (!consumo) return '';
+        const total = Number(consumo.consultas_proveedor || 0);
+        if (consumo.limite_interno > 0) {
+            const aviso = consumo.advertencia ? ' Se está acercando al límite interno configurado.' : '';
+            return ` Uso interno: ${total} intentos enviados al proveedor este mes; quedan ${Number(consumo.restantes_internos || 0)} del límite interno configurado.${aviso}`;
+        }
+        return ` Uso interno: ${total} intentos enviados al proveedor este mes.`;
+    }
+
+    function mostrarDatoRuc(selector, valor) {
+        const $dato = $(selector);
+        const disponible = typeof valor === 'boolean'
+            || (valor !== null && valor !== undefined && String(valor).trim() !== '');
+        const texto = typeof valor === 'boolean' ? (valor ? 'Sí' : 'No') : (disponible ? String(valor).trim() : '');
+        $dato.text(texto).closest('[data-ruc-field]').prop('hidden', !disponible);
+        return disponible;
+    }
+
+    function ocultarSeccionesRucVacias() {
+        document.querySelectorAll('#vistaPreviaRuc .ruc-preview__section').forEach(seccion => {
+            const tieneDatos = seccion.querySelector(':scope > .ruc-preview__items .ruc-preview__item:not([hidden])')
+                || seccion.querySelector(':scope > .ruc-preview__details:not([hidden])');
+            seccion.hidden = !tieneDatos;
+        });
+    }
+
+    function limpiarEstadoRuc(cancelar = true) {
+        versionConsultaRuc++;
+        if (verificacionRucTimer) window.clearTimeout(verificacionRucTimer);
+        verificacionRucVersion++;
+        if (cancelar && verificacionRucXhr) verificacionRucXhr.abort();
+        verificacionRucXhr = null;
+        verificacionRucClave = null;
+        resultadoVerificacionRuc = null;
+        ocultarDuplicadoRuc();
+        if (botonConsultaRucActual && htmlOriginalConsultaRuc !== null) botonConsultaRucActual.html(htmlOriginalConsultaRuc);
+        if (cancelar && consultaRucXhr) consultaRucXhr.abort();
+        consultaRucXhr = null;
+        botonConsultaRucActual = null;
+        htmlOriginalConsultaRuc = null;
+        sugerenciaRuc = null;
+        $estadoRuc.text('');
+        $vistaPreviaRuc.prop('hidden', true);
+        $('#btnAplicarDatosRuc').prop('hidden', true);
+        $('#detalleDireccionDesglosadaRuc').prop('hidden', true).prop('open', false);
+        $('#detalleLocalesAnexosRuc').prop('hidden', true);
+        $('#datosLocalesAnexosRuc').text('');
+        actualizarAyudaRuc(edicionRuc);
+    }
+
     function aplicarDatosRuc(datos, { sobrescribir = false } = {}) {
-        const campos = { nombre: '#nombreInstitucion', direccion: '#direccionInstitucion', telefono: '#telefonoInstitucion', email: '#emailInstitucion' };
+        const campos = { nombre: '#nombreInstitucion', direccion: '#direccionInstitucion' };
         Object.entries(campos).forEach(([clave, selector]) => {
             const valor = datos?.[clave];
-            if (!valor) return;
-            if (sobrescribir || !$(selector).val().trim()) $(selector).val(valor);
+            if (typeof valor !== 'string' || !valor.trim()) return;
+            const campo = $(selector);
+            if (sobrescribir || !campo.val().trim()) campo.val(valor);
         });
     }
     window.aplicarDatosRucInstitucion = aplicarDatosRuc;
-    $('#rucInstitucion').on('input', function () {
-        this.value = this.value.replace(/\D/g, '').slice(0, 11);
+
+    function consultarRuc(forzar = false) {
+        if (!puedeAdministrarInstituciones || !window.consultaRucDisponible || consultaRucXhr) return;
+        const ruc = $('#rucInstitucion').val().trim();
+        if (!/^\d{11}$/.test(ruc)) {
+            $estadoRuc.text('Ingrese un RUC de 11 dígitos para habilitar la consulta.');
+            actualizarAyudaRuc(edicionRuc);
+            return;
+        }
+
+        const version = ++versionConsultaRuc;
+        sugerenciaRuc = null;
+        $vistaPreviaRuc.prop('hidden', true);
+        $('#btnAplicarDatosRuc').prop('hidden', true);
+        $('#detalleLocalesAnexosRuc').prop('hidden', true);
+        $estadoRuc.text('Consultando RUC…');
+        $btnBuscarRuc.prop('disabled', true);
+        $btnSincronizarRuc.prop('disabled', true);
+        const boton = edicionRuc ? $btnSincronizarRuc : $btnBuscarRuc;
+        const htmlOriginal = boton.html();
+        botonConsultaRucActual = boton;
+        htmlOriginalConsultaRuc = htmlOriginal;
+        boton.html('<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Consultando…');
+
+        consultaRucXhr = $.ajax({
+            type: 'POST',
+            url: window.urlConsultarRucInstitucion,
+            dataType: 'json',
+            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            data: {
+                ruc,
+                forzar_actualizacion: forzar ? 1 : 0,
+                ...(edicionRuc && $('#idInstitucion').val() ? { idInstitucion: $('#idInstitucion').val() } : {})
+            }
+        }).done(function (respuesta) {
+            if (version !== versionConsultaRuc) return;
+            if (respuesta?.estado === 'registro_existente') {
+                resultadoVerificacionRuc = { clave: claveRucLocal(), respuesta };
+                presentarDuplicadoRuc(respuesta);
+                return;
+            }
+            if (respuesta?.estado !== 'encontrado' || !respuesta.datos) {
+                $estadoRuc.text(`${respuesta?.mensaje || 'No se encontraron datos para este RUC.'}${pintarConsumoRuc(respuesta?.consumo)}`);
+                return;
+            }
+
+            sugerenciaRuc = respuesta.datos;
+            const datos = sugerenciaRuc;
+            ocultarDuplicadoRuc();
+            mostrarDatoRuc('#datoRucConsultado', datos.ruc || $('#rucInstitucion').val().trim());
+            mostrarDatoRuc('#datoRazonSocialRuc', datos.nombre);
+            mostrarDatoRuc('#datoTipoRuc', datos.tipo);
+            mostrarDatoRuc('#datoEstadoRuc', datos.estado);
+            mostrarDatoRuc('#datoCondicionRuc', datos.condicion);
+            mostrarDatoRuc('#datoAgenteRetencionRuc', datos.esAgenteRetencion);
+            mostrarDatoRuc('#datoBuenContribuyenteRuc', datos.esBuenContribuyente);
+            mostrarDatoRuc('#datoDireccionRuc', datos.direccion);
+            mostrarDatoRuc('#datoUbicacionRuc', [datos.distrito, datos.provincia, datos.departamento].filter(Boolean).join(', '));
+            mostrarDatoRuc('#datoActividadEconomicaRuc', datos.actividadEconomica);
+            mostrarDatoRuc('#datoNumeroTrabajadoresRuc', datos.numeroTrabajadores);
+            mostrarDatoRuc('#datoTipoFacturacionRuc', datos.tipoFacturacion);
+            mostrarDatoRuc('#datoTipoContabilidadRuc', datos.tipoContabilidad);
+            mostrarDatoRuc('#datoComercioExteriorRuc', datos.comercioExterior);
+            const camposDireccion = {
+                ubigeo: '#datoUbigeoRuc', viaTipo: '#datoViaTipoRuc', viaNombre: '#datoViaNombreRuc',
+                zonaCodigo: '#datoZonaCodigoRuc', zonaTipo: '#datoZonaTipoRuc', numero: '#datoNumeroRuc',
+                interior: '#datoInteriorRuc', lote: '#datoLoteRuc', dpto: '#datoDptoRuc',
+                manzana: '#datoManzanaRuc', kilometro: '#datoKilometroRuc'
+            };
+            const hayDetalleDireccion = Object.entries(camposDireccion)
+                .map(([campo, selector]) => mostrarDatoRuc(selector, datos[campo]))
+                .some(Boolean);
+            $('#detalleDireccionDesglosadaRuc')
+                .prop('hidden', !hayDetalleDireccion)
+                .prop('open', false);
+            const locales = Array.isArray(datos.localesAnexos) ? datos.localesAnexos : null;
+            $('#detalleLocalesAnexosRuc').prop('hidden', !locales || locales.length === 0);
+            if (locales && locales.length > 0) {
+                $('#resumenLocalesAnexosRuc').text(`Locales anexos (${locales.length})`);
+                $('#datosLocalesAnexosRuc').text(JSON.stringify(locales, null, 2));
+            }
+            ocultarSeccionesRucVacias();
+            $vistaPreviaRuc.prop('hidden', false);
+            const conflictos = ['nombre', 'direccion'].some(campo => {
+                const actual = $(`#${campo}Institucion`).val()?.trim() || '';
+                const nuevo = typeof datos[campo] === 'string' ? datos[campo].trim() : '';
+                return !!actual && !!nuevo && actual !== nuevo;
+            });
+            $('#btnAplicarDatosRuc').prop('hidden', false);
+            $estadoRuc.text(`${conflictos ? 'La consulta encontró datos distintos a los del formulario. Revise y confirme antes de reemplazarlos.' : 'Revise la vista previa y acepte aplicar nombre y dirección si desea usarlos.'}${pintarConsumoRuc(respuesta.consumo)}`);
+        }).fail(function (xhr, estado) {
+            if (estado === 'abort' || version !== versionConsultaRuc) return;
+            const respuesta = xhr.responseJSON || {};
+            const mensajes = {
+                401: 'La sesión no está habilitada. Inicie sesión nuevamente.',
+                403: 'No está autorizado para consultar este RUC.',
+                419: 'La solicitud expiró. Recargue la página e inténtelo de nuevo.',
+                422: 'Revise que el RUC tenga exactamente 11 dígitos.',
+                429: 'Se alcanzó un límite de consultas. Puede continuar manualmente.',
+                502: 'El servicio devolvió información incompleta. Puede continuar manualmente.',
+                503: 'El servicio no está disponible o no está configurado. Puede continuar manualmente.',
+                500: 'No se pudo completar la consulta. Puede continuar manualmente.'
+            };
+            $estadoRuc.text(`${respuesta.mensaje || mensajes[xhr.status] || 'No se pudo consultar el RUC. Puede continuar manualmente.'}${pintarConsumoRuc(respuesta.consumo)}`);
+        }).always(function () {
+            if (version !== versionConsultaRuc) return;
+            consultaRucXhr = null;
+            boton.html(htmlOriginal);
+            botonConsultaRucActual = null;
+            htmlOriginalConsultaRuc = null;
+            actualizarAyudaRuc(edicionRuc);
+        });
+    }
+
+    function iniciarConsultaRuc(forzar = false) {
+        comprobarRucLocal({ forzar: true }).done(function (comprobacion) {
+            if (comprobacion?.estado === 'registro_existente') {
+                presentarDuplicadoRuc(comprobacion);
+                return;
+            }
+            if (comprobacion?.estado !== 'no_registrado') return;
+            consultarRuc(forzar);
+        });
+    }
+
+    $btnBuscarRuc.on('click', () => iniciarConsultaRuc(!!sugerenciaRuc));
+    $btnSincronizarRuc.on('click', () => iniciarConsultaRuc(true));
+
+    $('#abrirInstitucionDuplicada').on('click', function () {
+        const id = $(this).data('id');
+        if (!id || !puedeAdministrarInstituciones) return;
+        const hayCambios = ['#nombreInstitucion', '#direccionInstitucion', '#directorInstitucion', '#telefonoInstitucion', '#emailInstitucion', '#sitioWebInstitucion']
+            .some(selector => $(selector).val().trim() !== '');
+        if (hayCambios && !window.confirm('Se abrirá la institución existente. Se descartarán los datos ingresados en este formulario. ¿Desea continuar?')) return;
+        abrirEdicionInstitucion(id);
+    });
+    $('#btnAplicarDatosRuc').on('click', function () {
+        if (!sugerenciaRuc) return;
+        const conflictos = ['nombre', 'direccion'].some(campo => {
+            const actual = $(`#${campo}Institucion`).val()?.trim() || '';
+            const nuevo = typeof sugerenciaRuc[campo] === 'string' ? sugerenciaRuc[campo].trim() : '';
+            return !!actual && !!nuevo && actual !== nuevo;
+        });
+        if (conflictos && !window.confirm('Los campos con información distinta se reemplazarán por los datos consultados. ¿Desea continuar?')) return;
+        aplicarDatosRuc(sugerenciaRuc, { sobrescribir: true });
+        $(this).prop('hidden', true);
+        $estadoRuc.text('Se aplicaron los datos consultados. Revise el formulario antes de guardar.');
     });
 
+    $('#rucInstitucion').on('input', function () {
+        const valor = this.value.replace(/\D/g, '').slice(0, 11);
+        if (this.value !== valor) this.value = valor;
+        limpiarEstadoRuc();
+        programarComprobacionRucLocal();
+    });
     function limpiarFormulario() {
+        edicionRuc = false;
+        limpiarEstadoRuc();
         actualizarAyudaRuc(false);
         $('#idInstitucion').val('');
         $('#rucInstitucion').val('');
@@ -117,6 +435,7 @@ $(document).ready(function () {
         $('#emailInstitucion').val('');
         $('#direccionInstitucion').val('');
         $('#sitioWebInstitucion').val('');
+        actualizarAyudaRuc(false);
         actualizarEtiquetaGuardar('Guardar');
         $('#agregarInstitucionLabel').text('Nueva institución');
         $('#subtituloInstitucionModal').text('Registre la identificación y los datos de contacto institucionales.');
@@ -179,11 +498,12 @@ $(document).ready(function () {
         });
     });
 
-    $('#listaInstituciones').on('click', '.btnEditar', function () {
-        if (!puedeAdministrarInstituciones) return;
-        const id = $(this).data('id');
+    function abrirEdicionInstitucion(id) {
+        if (!puedeAdministrarInstituciones || !id) return;
         $.get(window.urlObtenerId, { id_institucion: id }, function (response) {
             const institucion = response.institucion;
+            edicionRuc = true;
+            limpiarEstadoRuc();
             $('#idInstitucion').val(institucion.idInstitucion);
             $('#rucInstitucion').val(institucion.ruc || '');
             $('#nombreInstitucion').val(institucion.nombre || '');
@@ -198,8 +518,13 @@ $(document).ready(function () {
             $('#agregarInstitucionLabel').text('Editar institución');
             $('#subtituloInstitucionModal').text('Revise y actualice los datos institucionales.');
             modalInstitucion.show();
+            programarComprobacionRucLocal();
+        }).fail(function () {
+            mostrarNotyf('error', 'No se pudo abrir la institución para actualizarla.');
         });
-    });
+    }
+
+    $('#listaInstituciones').on('click', '.btnEditar', function () { abrirEdicionInstitucion($(this).data('id')); });
 
     $('#listaInstituciones').on('click', '.btnVerInstitucion', function () {
         const id = $(this).data('id');

@@ -33,9 +33,18 @@ Route::controller(UsuarioController::class)->group(function () {
 });
 
 Route::middleware(NoStorePrivateResponse::class)->group(function () {
+    Route::post('personal/comprobar-documento', [PersonalController::class, 'comprobarDocumento'])
+        ->middleware(['sesion', 'rol:ADMINISTRADOR,COORDINADOR DE AREA'])
+        ->name('personal.comprobar-documento');
+    Route::post('institucion/comprobar-ruc', [InstitucionController::class, 'comprobarRuc'])
+        ->middleware(['sesion', 'rol:ADMINISTRADOR'])
+        ->name('institucion.comprobar-ruc');
     Route::post('personal/consultar-identidad', [PersonalController::class, 'consultarIdentidad'])
         ->middleware(ProtegerConsultaIdentidad::class)
         ->name('personal.consultar-identidad');
+    Route::post('institucion/consultar-ruc', [InstitucionController::class, 'consultarRuc'])
+        ->middleware(ProtegerConsultaIdentidad::class)
+        ->name('institucion.consultar-ruc');
 
     Route::middleware('sesion')->controller(UsuarioController::class)->group(function () {
         Route::get('perfil/contacto', 'obtenerPerfilContacto')->name('perfil.contacto');
@@ -228,9 +237,7 @@ Route::middleware('sesion')->group(function () {
         Route::post('institucion/editar', 'actualizarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.editar');
         Route::post('institucion/predeterminar', 'predeterminarInstitucion')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('institucion.predeterminar');
         Route::post('institucion/eliminar', 'eliminarInstitucion')->middleware('rol:ADMINISTRADOR')->name('institucion.eliminar');
-        Route::get('modulo/instituciones', function () {
-            return view('paginas.Minstitucion');
-        })->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('institucion.index');
+        Route::get('modulo/instituciones', 'index')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('institucion.index');
     });
 
     Route::controller(PersonalController::class)->group(function () {

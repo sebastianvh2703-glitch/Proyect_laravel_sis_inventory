@@ -7,6 +7,7 @@ use App\Models\Personal;
 use App\Models\TipoDocumento;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Tests\TestCase;
@@ -102,6 +103,42 @@ class PersonalDocumentosTest extends TestCase
             'numeroDocumento' => 'P-00123',
         ]);
         $this->assertNull($personal->fresh()->dni);
+    }
+
+    public function test_alta_y_edicion_manual_de_personal_no_dependen_de_decolecta(): void
+    {
+        Http::fake();
+        config(['services.decolecta.dni.enabled' => false]);
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $tipoDni = TipoDocumento::where('codigo', 'DNI')->firstOrFail();
+
+        $this->postJson('/personal/agregar', [
+            'apellido' => 'APELLIDO MANUAL',
+            'nombre' => 'NOMBRE MANUAL',
+            'idTipoDocumento' => $tipoDni->idTipoDocumento,
+            'numeroDocumento' => '12345678',
+        ])->assertOk();
+
+        $personal = Personal::query()->where('apellido', 'APELLIDO MANUAL')->where('nombre', 'NOMBRE MANUAL')->firstOrFail();
+        $this->postJson('/personal/editar', [
+            'id' => $personal->idPersonal,
+            'apellido' => 'APELLIDO ACTUALIZADO',
+            'nombre' => 'NOMBRE ACTUALIZADO',
+            'idTipoDocumento' => $tipoDni->idTipoDocumento,
+            'numeroDocumento' => '12345678',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('personales', [
+            'idPersonal' => $personal->idPersonal,
+            'apellido' => 'APELLIDO ACTUALIZADO',
+            'nombre' => 'NOMBRE ACTUALIZADO',
+        ]);
+        $this->assertDatabaseHas('documentos_personal', [
+            'idPersonal' => $personal->idPersonal,
+            'idTipoDocumento' => $tipoDni->idTipoDocumento,
+            'numeroDocumento' => '12345678',
+        ]);
+        Http::assertNothingSent();
     }
 
     public function test_actualizacion_no_permite_tomar_documento_de_otra_persona(): void

@@ -47,9 +47,21 @@ return [
             'connect_timeout' => 3,
             'timeout' => 8,
         ],
+        'ruc' => [
+            'enabled' => env('DECOLECTA_RUC_ENABLED', false),
+            'api_token' => env('DECOLECTA_API_TOKEN'),
+            'production_enabled' => env('DECOLECTA_RUC_PRODUCTION_ENABLED', false),
+            'connect_timeout' => 3,
+            'timeout' => 8,
+        ],
+        // LÃ­mite interno configurable; no representa la cuota ni facturaciÃ³n del proveedor.
+        'limite_mensual_interno' => env('DECOLECTA_LIMITE_MENSUAL_INTERNO', 100),
+        'umbral_advertencia' => env('DECOLECTA_UMBRAL_ADVERTENCIA', 80),
+        'cache_segundos' => env('DECOLECTA_CACHE_SEGUNDOS', 86400),
+        'limite_por_minuto' => env('DECOLECTA_LIMITE_POR_MINUTO', 5),
     ],
 
-    // Búsqueda de instituciones por RUC: la interfaz está lista, falta conectar el proveedor.
+    // Compatibilidad con configuraciones antiguas; ConsultaIdentidadService usa decolecta.ruc.
     'consulta_ruc' => [
         'activo' => (bool) env('CONSULTA_RUC_ACTIVO', false),
     ],

@@ -28,14 +28,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // no-store también en el rechazo de este endpoint, sin afectar otras rutas.
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
             $esConsultaIdentidad = $request->is('personal/consultar-identidad');
+            $esConsultaRuc = $request->is('institucion/consultar-ruc');
             $esNotificacion = $request->is('notificaciones/*');
             if ($exception->getStatusCode() !== 419
                 || !$request->isMethod('POST')
-                || (!$esConsultaIdentidad && !$esNotificacion)) {
+                || (!$esConsultaIdentidad && !$esConsultaRuc && !$esNotificacion)) {
                 return null;
             }
 
-            $respuesta = $esConsultaIdentidad
+            $respuesta = ($esConsultaIdentidad || $esConsultaRuc)
                 ? response()->json([
                     'estado' => 'csrf_invalido',
                     'mensaje' => 'La solicitud expiró. Recargue e inténtelo de nuevo.',

@@ -116,6 +116,7 @@
         window.urlEditar = "{{ route('personal.editar') }}";
         window.urlEliminar = "{{ route('personal.eliminar') }}";
         window.urlConsultarIdentidad = "{{ route('personal.consultar-identidad') }}";
+        window.urlComprobarDocumentoPersonal = "{{ route('personal.comprobar-documento') }}";
         window.consultaIdentidadDisponible = @json($consultaIdentidadDisponible);
         window.codigosConsultaIdentidad = @json($codigosConsultaIdentidad);
         window.modosConsultaIdentidad = @json($modosConsultaIdentidad);

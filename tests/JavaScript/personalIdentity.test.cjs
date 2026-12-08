@@ -132,4 +132,59 @@ test('la interfaz protege identidad y separa consulta de alta y sincronizacion',
     assert.match(blade, /type="button"[^>]*id="btnAplicarSugerenciaIdentidad"/);
     assert.doesNotMatch(js, /\.val\(respuesta\.sugerencia\.(?:nombre|apellido)\)/);
     assert.doesNotMatch(js, /id="btnConsultarIdentidad"[^>]*type="submit"/);
+    assert.match(js, /actualizarAyudaTipoDocumento/);
+    assert.match(js, /replace\(\/\\D\/g, ''\)\.slice\(0, 8\)/);
+    assert.match(blade, /id="avisoDocumentoManual"/);
+    assert.match(js, /sugerenciaAplicada/);
+    assert.match(js, /forzar_actualizacion: 1/);
+});
+
+test('los campos DNI filtran a ocho digitos y los otros documentos conservan captura manual', () => {
+    const js = fs.readFileSync('public/js/modulos/personal.js', 'utf8');
+    const blade = fs.readFileSync('resources/views/modales/modalPersonal.blade.php', 'utf8');
+    assert.match(js, /attr\('maxlength', esDni \? '8' : '30'\)/);
+    assert.match(js, /1–30 caracteres; A–Z y 0–9, empezando con letra o número/);
+    assert.match(js, /No hay consulta automática para \$\{nombreTipo\}/);
+    assert.match(js, /La consulta automática de DNI no está disponible ahora/);
+    assert.match(blade, /id="avisoDocumentoManual"/);
+    assert.match(js, /\$\('#nombrePersonal, #apellidoPersonal'\)\.val\(''\)/);
+});
+
+test('el campo documento conserva la unión visual cuando no hay un botón de consulta visible', () => {
+    const js = fs.readFileSync('public/js/modulos/personal.js', 'utf8');
+    const css = fs.readFileSync('public/css/modulos/gestion.css', 'utf8');
+
+    assert.match(js, /campo-icono--consulta-visible/);
+    assert.match(js, /\.toggleClass\('campo-icono--consulta-visible', accionVisible\)/);
+    assert.match(css, /\.input-group:not\(\.has-validation\)\.campo-icono:not\(\.campo-icono--consulta-visible\) > \.form-control\.consulta-documento-control/);
+    assert.match(css, /border-top-right-radius: var\(--bs-border-radius\)/);
+    assert.match(css, /border-bottom-right-radius: var\(--bs-border-radius\)/);
+});
+
+test('Personal presenta duplicados y comprueba el registro local antes de iniciar DNI', () => {
+    const js = fs.readFileSync('public/js/modulos/personal.js', 'utf8');
+    const blade = fs.readFileSync('resources/views/modales/modalPersonal.blade.php', 'utf8');
+    const inicioAlta = js.indexOf("$btnConsultarIdentidad.on('click'");
+    const finAlta = js.indexOf("$btnSincronizarIdentidad.on('click'", inicioAlta);
+    const alta = js.slice(inicioAlta, finAlta);
+    const inicioEdicion = finAlta;
+    const finEdicion = js.indexOf("$('#abrirRegistroDuplicadoPersonal').on('click'", inicioEdicion);
+    const edicion = js.slice(inicioEdicion, finEdicion);
+
+    assert.match(blade, /id="duplicadoDocumentoPersonal"[^>]*role="status"/);
+    assert.match(blade, /id="abrirRegistroDuplicadoPersonal"[^>]*hidden/);
+    assert.match(blade, /id="sugerenciaIdentidad"[^>]*hidden/);
+    assert.match(blade, /id="documentoSugeridoIdentidad"/);
+    assert.match(blade, /id="textoSugerenciaIdentidad"/);
+    assert.match(blade, /id="apellidosSugeridosIdentidad"/);
+    assert.match(blade, /<button[^>]*class="[^"]*consulta-documento-boton"[^>]*id="btnConsultarIdentidad"/);
+    assert.match(blade, /<button[^>]*class="[^"]*consulta-documento-boton"[^>]*id="btnSincronizarIdentidad"/);
+    assert.match(alta, /comprobarDocumentoLocal\(\{ forzar: true \}\)/);
+    assert.match(alta, /estado !== 'no_registrado'/);
+    assert.match(alta, /flujoConsultaIdentidad\.consultar\(datos\)/);
+    assert.ok(alta.indexOf("estado !== 'no_registrado'") < alta.indexOf('flujoConsultaIdentidad.consultar(datos)'));
+    assert.match(edicion, /comprobarDocumentoLocal\(\{ forzar: true \}\)/);
+    assert.match(edicion, /idPersonal: \$\('#idPersonal'\)\.val\(\)/);
+    assert.match(edicion, /flujoConsultaIdentidad\.consultar\(/);
+    assert.match(js, /abrirEdicionPersonal\(id\)/);
 });

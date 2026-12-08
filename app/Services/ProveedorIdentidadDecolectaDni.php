@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use App\Contracts\ProveedorIdentidad;
+use App\Contracts\ProveedorIdentidadExterno;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 /** Adaptador de Decolecta para consultas DNI, sin persistencia ni logging de datos. */
-final class ProveedorIdentidadDecolectaDni implements ProveedorIdentidad
+final class ProveedorIdentidadDecolectaDni implements ProveedorIdentidadExterno
 {
     private const URL = 'https://api.decolecta.com/v1/reniec/dni';
     private const MAX_RESPUESTA_BYTES = 65536;
@@ -48,8 +48,16 @@ final class ProveedorIdentidadDecolectaDni implements ProveedorIdentidad
             return ResultadoConsultaIdentidad::noEncontrado();
         }
 
-        if (in_array($respuesta->status(), [401, 403], true)) {
-            return ResultadoConsultaIdentidad::noHabilitado();
+        if ($respuesta->status() === 401) {
+            return ResultadoConsultaIdentidad::credencialesRechazadas();
+        }
+
+        if ($respuesta->status() === 403) {
+            return ResultadoConsultaIdentidad::accesoDenegado();
+        }
+
+        if (in_array($respuesta->status(), [400, 422], true)) {
+            return ResultadoConsultaIdentidad::solicitudRechazada();
         }
 
         if ($respuesta->status() === 429 || $respuesta->serverError() || !$respuesta->successful()) {
@@ -84,8 +92,12 @@ final class ProveedorIdentidadDecolectaDni implements ProveedorIdentidad
             return ResultadoConsultaIdentidad::respuestaIncompleta();
         }
 
-        if (array_key_exists('document_number', $datos)
-            && (!is_string($datos['document_number']) || $datos['document_number'] !== $numeroDocumento)) {
+        if (!is_string($datos['document_number'] ?? null)
+            || $datos['document_number'] !== $numeroDocumento
+            || !is_string($datos['full_name'] ?? null)
+            || trim($datos['full_name']) === ''
+            || !array_key_exists('second_last_name', $datos)
+            || !is_string($datos['second_last_name'])) {
             return ResultadoConsultaIdentidad::respuestaIncompleta();
         }
 
@@ -98,12 +110,8 @@ final class ProveedorIdentidadDecolectaDni implements ProveedorIdentidad
             return ResultadoConsultaIdentidad::respuestaIncompleta();
         }
 
-        if ($segundoApellido !== null && !is_string($segundoApellido)) {
-            return ResultadoConsultaIdentidad::respuestaIncompleta();
-        }
-
         $apellido = trim($primerApellido);
-        if (is_string($segundoApellido) && trim($segundoApellido) !== '') {
+        if (trim($segundoApellido) !== '') {
             $apellido .= ' ' . trim($segundoApellido);
         }
 

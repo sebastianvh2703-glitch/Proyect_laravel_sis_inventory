@@ -61,7 +61,9 @@
         window.urlObtenerId = "{{ route('obtener.institucion') }}";
         window.urlEditar = "{{ route('institucion.editar') }}";
         window.urlEliminar = "{{ route('institucion.eliminar') }}";
-        window.consultaRucDisponible = @json((bool) config('services.consulta_ruc.activo', false));
+        window.consultaRucDisponible = @json((bool) ($consultaRucDisponible ?? false));
+        window.urlConsultarRucInstitucion = "{{ route('institucion.consultar-ruc') }}";
+        window.urlComprobarRucInstitucion = "{{ route('institucion.comprobar-ruc') }}";
         window.urlPredeterminarInstitucion = "{{ route('institucion.predeterminar') }}";
     </script>
     <script src="{{ asset('js/modulos/institucion.js') }}"></script>

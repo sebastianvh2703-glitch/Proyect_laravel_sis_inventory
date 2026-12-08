@@ -17,6 +17,12 @@ class ConsultaIdentidadLocalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config([
+            'services.decolecta.dni.enabled' => false,
+            'services.decolecta.ruc.enabled' => false,
+            'services.decolecta.dni.api_token' => '',
+            'services.decolecta.ruc.api_token' => '',
+        ]);
         Http::preventStrayRequests();
     }
 
@@ -48,7 +54,7 @@ class ConsultaIdentidadLocalTest extends TestCase
             ->assertOk()
             ->assertSee('btnConsultarIdentidad', false)
             ->assertSee('Simulación local: las sugerencias son ficticias y no verifican identidades.')
-            ->assertSee('Aplicar nombres');
+            ->assertSee('Aplicar sugerencia');
 
         $servicio = app(ConsultaIdentidadService::class);
         foreach (['DNI', 'CE', 'PASAPORTE'] as $codigo) {

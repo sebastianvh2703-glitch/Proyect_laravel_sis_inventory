@@ -54,6 +54,37 @@ class ConsultaIdentidadDecolectaConfiguracionTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_decolecta_ruc_requiere_flag_token_y_autorizacion_de_produccion(): void
+    {
+        config([
+            'services.decolecta.ruc.enabled' => true,
+            'services.decolecta.ruc.api_token' => self::TOKEN,
+            'services.decolecta.ruc.production_enabled' => false,
+        ]);
+        $this->app->forgetInstance(ConsultaIdentidadService::class);
+        $this->assertTrue(app(ConsultaIdentidadService::class)->estaHabilitadoPara('RUC'));
+
+        config(['services.decolecta.ruc.enabled' => false]);
+        $this->app->forgetInstance(ConsultaIdentidadService::class);
+        $this->assertFalse(app(ConsultaIdentidadService::class)->estaHabilitadoPara('RUC'));
+
+        $entornoAnterior = $this->app->environment();
+        try {
+            $this->app->detectEnvironment(static fn () => 'production');
+            config(['services.decolecta.ruc.enabled' => true, 'services.decolecta.ruc.production_enabled' => false]);
+            $this->app->forgetInstance(ConsultaIdentidadService::class);
+            $this->assertFalse(app(ConsultaIdentidadService::class)->estaHabilitadoPara('RUC'));
+
+            config(['services.decolecta.ruc.production_enabled' => true]);
+            $this->app->forgetInstance(ConsultaIdentidadService::class);
+            $this->assertTrue(app(ConsultaIdentidadService::class)->estaHabilitadoPara('RUC'));
+        } finally {
+            $this->app->detectEnvironment(static fn () => $entornoAnterior);
+            $this->app->forgetInstance(ConsultaIdentidadService::class);
+        }
+        Http::assertNothingSent();
+    }
+
     public function test_token_sin_habilitacion_y_habilitacion_sin_token_no_realizan_consultas(): void
     {
         config([
@@ -144,6 +175,7 @@ class ConsultaIdentidadDecolectaConfiguracionTest extends TestCase
             'first_name' => 'NOMBRE FICTICIO',
             'first_last_name' => 'APELLIDO UNO',
             'second_last_name' => 'APELLIDO DOS',
+            'full_name' => 'APELLIDO UNO APELLIDO DOS NOMBRE FICTICIO',
             'document_number' => '12345678',
             'remote_secret_field' => 'no propagar',
         ], 200)]);
@@ -188,6 +220,8 @@ class ConsultaIdentidadDecolectaConfiguracionTest extends TestCase
         Http::fake(['https://api.decolecta.com/*' => Http::response([
             'first_name' => 'NOMBRE SUGERIDO',
             'first_last_name' => 'APELLIDO SUGERIDO',
+            'second_last_name' => 'APELLIDO MATERNO',
+            'full_name' => 'APELLIDO SUGERIDO APELLIDO MATERNO NOMBRE SUGERIDO',
             'document_number' => '12345678',
         ], 200)]);
         $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
@@ -200,7 +234,7 @@ class ConsultaIdentidadDecolectaConfiguracionTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('estado', 'sugerencia_disponible')
             ->assertJsonPath('sugerencia.nombre', 'NOMBRE SUGERIDO')
-            ->assertJsonPath('sugerencia.apellido', 'APELLIDO SUGERIDO');
+            ->assertJsonPath('sugerencia.apellido', 'APELLIDO SUGERIDO APELLIDO MATERNO');
 
         $this->assertStringNotContainsString('12345678', $respuesta->getContent());
         $this->assertDatabaseHas('personales', [
@@ -265,7 +299,7 @@ class ConsultaIdentidadDecolectaConfiguracionTest extends TestCase
             $this->postJson(route('personal.consultar-identidad'), [
                 'idTipoDocumento' => $this->tipo($codigo),
                 'numeroDocumento' => $numero,
-            ])->assertOk()->assertJsonPath('estado', 'sin_sugerencia');
+            ])->assertOk()->assertJsonPath('estado', 'consulta_no_disponible');
         }
 
         Http::assertNothingSent();

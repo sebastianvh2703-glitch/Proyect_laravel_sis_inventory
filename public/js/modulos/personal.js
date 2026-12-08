@@ -17,6 +17,15 @@ $(document).ready(function () {
     let flujoConsultaIdentidad = null;
     let botonConsultaEnCurso = null;
     let identidadConsultada = false;
+    let sugerenciaAplicada = false;
+    let forzarActualizacionIdentidad = false;
+    let codigoDocumentoAnterior = null;
+    let verificacionDocumentoXhr = null;
+    let verificacionDocumentoTimer = null;
+    let verificacionDocumentoVersion = 0;
+    let verificacionDocumentoClave = null;
+    let resultadoVerificacionDocumento = null;
+    let idRegistroDuplicadoPersonal = null;
 
     if (($btnConsultarIdentidad.length || $btnSincronizarIdentidad.length)
         && window.consultaIdentidadDisponible
@@ -34,23 +43,36 @@ $(document).ready(function () {
             alCambiarEstado: function (estado) {
                 const $boton = botonConsultaEnCurso === 'sincronizar' ? $btnSincronizarIdentidad : $btnConsultarIdentidad;
                 const $spinner = $boton.find('.spinner-border');
+                const $icono = $boton.find('[data-consulta-icon]');
+                const $etiqueta = $boton.find('[data-consulta-label]');
                 if (estado.tipo === 'cargando') {
                     $boton.prop('disabled', true);
                     $spinner.prop('hidden', false);
+                    $icono.prop('hidden', true);
+                    $etiqueta.text('Consultando…');
+                    $boton.attr('aria-label', 'Consultando documento');
                     $estadoConsultaIdentidad.text(documentoEnModoSimulado() ? 'Ejecutando simulación local…' : 'Consultando proveedor…');
                     return;
                 }
 
                 if (estado.tipo === 'respuesta') {
                     const respuesta = estado.respuesta || {};
+                    actualizarAvisoConsumoIdentidad(respuesta.consumo);
                     if (respuesta.estado === 'sugerencia_disponible' && respuesta.sugerencia) {
+                        ocultarDuplicadoDocumento();
                         sugerenciaPendiente = respuesta.sugerencia;
-                        $('#textoSugerenciaIdentidad').text(`${sugerenciaPendiente.nombre} ${sugerenciaPendiente.apellido}`.trim());
+                        forzarActualizacionIdentidad = true;
+                        $('#documentoSugeridoIdentidad').text($('#numeroDocumentoPersonal').val().trim());
+                        $('#textoSugerenciaIdentidad').text(sugerenciaPendiente.nombre || '—');
+                        $('#apellidosSugeridosIdentidad').text(sugerenciaPendiente.apellido || '—');
                         $('#etiquetaSugerenciaIdentidad').text(documentoEnModoSimulado()
                             ? 'Sugerencia ficticia (simulación local): '
                             : 'Sugerencia de Decolecta: ');
                         $sugerenciaIdentidad.prop('hidden', false);
                         $estadoConsultaIdentidad.text('Revise los datos antes de aplicarlos. No se guardarán hasta que envíe el formulario.');
+                    } else if (respuesta.estado === 'documento_existente') {
+                        resultadoVerificacionDocumento = { clave: claveDocumentoLocal(), respuesta };
+                        presentarDuplicadoDocumento(respuesta);
                     } else {
                         sugerenciaPendiente = null;
                         $sugerenciaIdentidad.prop('hidden', true);
@@ -60,15 +82,19 @@ $(document).ready(function () {
                     sugerenciaPendiente = null;
                     $sugerenciaIdentidad.prop('hidden', true);
                     const xhr = estado.error;
+                    const respuesta = xhr?.responseJSON || {};
+                    actualizarAvisoConsumoIdentidad(respuesta.consumo);
                     const status = xhr?.status;
                     const mensajes = {
                         401: 'La sesión ya no está habilitada. Inicie sesión nuevamente.',
                         403: 'No está autorizado para realizar esta consulta.',
                         422: 'Revise el documento y el contexto del programa. Puede continuar manualmente.',
                         429: 'Se alcanzó el límite de consultas. Puede continuar manualmente.',
-                        500: 'El servicio no está disponible. Puede continuar manualmente.'
+                        500: 'No se pudo completar la consulta. Puede continuar manualmente.',
+                        502: 'El servicio devolvió información incompleta. Puede continuar manualmente.',
+                        503: 'El servicio no está disponible o no está configurado. Puede continuar manualmente.'
                     };
-                    $estadoConsultaIdentidad.text(mensajes[status] || 'No se pudo consultar. Puede continuar manualmente.');
+                    $estadoConsultaIdentidad.text(respuesta.mensaje || mensajes[status] || 'No se pudo consultar. Puede continuar manualmente.');
                 } else if (estado.tipo === 'invalidada') {
                     sugerenciaPendiente = null;
                     $sugerenciaIdentidad.prop('hidden', true);
@@ -76,7 +102,11 @@ $(document).ready(function () {
                 }
 
                 if (estado.tipo === 'finalizada' || estado.tipo === 'invalidada') {
+                    const sincronizando = botonConsultaEnCurso === 'sincronizar';
                     $spinner.prop('hidden', true);
+                    $icono.prop('hidden', false);
+                    $etiqueta.text(sincronizando ? 'Sincronizar' : 'Buscar');
+                    $boton.attr('aria-label', sincronizando ? 'Sincronizar identidad' : 'Consultar documento');
                     botonConsultaEnCurso = null;
                     actualizarBotonesConsultaIdentidad();
                 }
@@ -91,6 +121,104 @@ $(document).ready(function () {
         const codigo = $('#tipoDocumentoPersonal option:selected').data('codigo');
         if (!Array.isArray(window.codigosConsultaIdentidad) || !window.codigosConsultaIdentidad.includes(codigo)) return false;
         return codigo !== 'DNI' || /^[0-9]{8}$/.test(numero);
+    }
+
+    function documentoLocalValido() {
+        const codigo = $('#tipoDocumentoPersonal option:selected').data('codigo');
+        const numero = $('#numeroDocumentoPersonal').val().trim().toUpperCase();
+        if (!codigo || !numero) return false;
+        return codigo === 'DNI' ? /^[0-9]{8}$/.test(numero) : /^[A-Z0-9][A-Z0-9.\/-]{0,29}$/.test(numero);
+    }
+
+    function claveDocumentoLocal() {
+        return [$('#tipoDocumentoPersonal').val(), $('#numeroDocumentoPersonal').val().trim().toUpperCase(), $('#idPersonal').val() || ''].join('|');
+    }
+
+    function ocultarDuplicadoDocumento() {
+        idRegistroDuplicadoPersonal = null;
+        $('#duplicadoDocumentoPersonal').prop('hidden', true);
+        $('#abrirRegistroDuplicadoPersonal').prop('hidden', true).removeData('id');
+    }
+
+    function presentarDuplicadoDocumento(respuesta) {
+        const registro = respuesta?.registro;
+        idRegistroDuplicadoPersonal = registro?.idPersonal || null;
+        $('#mensajeDuplicadoDocumentoPersonal').text(registro?.etiqueta
+            ? `${respuesta.mensaje} Registro: ${registro.etiqueta}.`
+            : (respuesta?.mensaje || 'Este documento ya está registrado.'));
+        $('#abrirRegistroDuplicadoPersonal')
+            .prop('hidden', !idRegistroDuplicadoPersonal || !window.puedeEditarIdentidad)
+            .data('id', idRegistroDuplicadoPersonal || '');
+        $('#duplicadoDocumentoPersonal').prop('hidden', false);
+        $estadoConsultaIdentidad.text('');
+        $sugerenciaIdentidad.prop('hidden', true);
+        sugerenciaPendiente = null;
+    }
+
+    function comprobarDocumentoLocal({ forzar = false, silencioso = false } = {}) {
+        if (!documentoLocalValido() || !window.urlComprobarDocumentoPersonal) {
+            verificacionDocumentoVersion++;
+            if (verificacionDocumentoTimer) window.clearTimeout(verificacionDocumentoTimer);
+            verificacionDocumentoXhr?.abort();
+            verificacionDocumentoXhr = null;
+            verificacionDocumentoClave = null;
+            resultadoVerificacionDocumento = null;
+            ocultarDuplicadoDocumento();
+            actualizarBotonesConsultaIdentidad();
+            return $.Deferred().resolve({ estado: 'documento_invalido' }).promise();
+        }
+
+        const clave = claveDocumentoLocal();
+        if (!forzar && resultadoVerificacionDocumento?.clave === clave) {
+            return $.Deferred().resolve(resultadoVerificacionDocumento.respuesta).promise();
+        }
+        if (verificacionDocumentoXhr && verificacionDocumentoClave === clave) return verificacionDocumentoXhr;
+
+        verificacionDocumentoXhr?.abort();
+        const version = ++verificacionDocumentoVersion;
+        verificacionDocumentoClave = clave;
+        resultadoVerificacionDocumento = null;
+        ocultarDuplicadoDocumento();
+        if (!silencioso) $estadoConsultaIdentidad.text('Comprobando el documento en los registros locales…');
+        actualizarBotonesConsultaIdentidad();
+
+        const datos = {
+            idTipoDocumento: $('#tipoDocumentoPersonal').val(),
+            numeroDocumento: $('#numeroDocumentoPersonal').val().trim().toUpperCase()
+        };
+        if ($('#idPersonal').val() && window.puedeEditarIdentidad) datos.idPersonal = $('#idPersonal').val();
+
+        const xhr = $.ajax({
+            type: 'POST',
+            url: window.urlComprobarDocumentoPersonal,
+            dataType: 'json',
+            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+            data: datos
+        }).done(function (respuesta) {
+            if (version !== verificacionDocumentoVersion || clave !== claveDocumentoLocal()) return;
+            resultadoVerificacionDocumento = { clave, respuesta };
+            if (respuesta?.estado === 'documento_existente') presentarDuplicadoDocumento(respuesta);
+            else if (!silencioso) $estadoConsultaIdentidad.text('Documento disponible para continuar.');
+        }).fail(function (xhr, estado) {
+            if (estado === 'abort' || version !== verificacionDocumentoVersion) return;
+            resultadoVerificacionDocumento = { clave, respuesta: { estado: 'error' } };
+            if (!silencioso) $estadoConsultaIdentidad.text(xhr.responseJSON?.message || 'No se pudo verificar el documento localmente. La consulta externa no se iniciará.');
+        }).always(function () {
+            if (version !== verificacionDocumentoVersion) return;
+            verificacionDocumentoXhr = null;
+            actualizarBotonesConsultaIdentidad();
+        });
+        verificacionDocumentoXhr = xhr;
+        return xhr;
+    }
+
+    function programarComprobacionDocumentoLocal() {
+        if (verificacionDocumentoTimer) window.clearTimeout(verificacionDocumentoTimer);
+        if (!documentoLocalValido()) {
+            comprobarDocumentoLocal({ silencioso: true });
+            return;
+        }
+        verificacionDocumentoTimer = window.setTimeout(() => comprobarDocumentoLocal({ silencioso: true }), 300);
     }
 
     function documentoEnModoSimulado() {
@@ -127,13 +255,86 @@ $(document).ready(function () {
         const disponibleEdicion = !!window.puedeSincronizarIdentidad && !esAlta;
         const consultaPendiente = !!flujoConsultaIdentidad?.estaPendiente();
         const esDni = $('#tipoDocumentoPersonal option:selected').data('codigo') === 'DNI';
+        const verificacionPendiente = !!verificacionDocumentoXhr;
+        const duplicado = resultadoVerificacionDocumento?.clave === claveDocumentoLocal()
+            && resultadoVerificacionDocumento?.respuesta?.estado === 'documento_existente';
+        const verificacionNoConcluida = documentoLocalValido()
+            && resultadoVerificacionDocumento?.clave !== claveDocumentoLocal();
+        const verificacionFallida = resultadoVerificacionDocumento?.clave === claveDocumentoLocal()
+            && resultadoVerificacionDocumento?.respuesta?.estado !== 'no_registrado';
 
         $('#consultaIdentidadPanel').prop('hidden', !disponibleAlta && !disponibleEdicion);
         $('#avisoSimulacionIdentidad').prop('hidden', !disponibleAlta || !documentoEnModoSimulado());
-        $btnConsultarIdentidad.prop('hidden', !disponibleAlta);
-        $btnConsultarIdentidad.prop('disabled', !disponibleAlta || !tieneContexto || !datosDocumentoValidos() || consultaPendiente);
-        $btnSincronizarIdentidad.prop('hidden', !disponibleEdicion);
-        $btnSincronizarIdentidad.prop('disabled', !disponibleEdicion || !esDni || !datosDocumentoValidos() || consultaPendiente);
+        $btnConsultarIdentidad.prop('hidden', !disponibleAlta || !esDni);
+        $btnConsultarIdentidad.prop('disabled', !disponibleAlta || !esDni || !tieneContexto || !datosDocumentoValidos() || consultaPendiente || verificacionPendiente || duplicado || verificacionNoConcluida || verificacionFallida);
+        $btnSincronizarIdentidad.prop('hidden', !disponibleEdicion || !esDni);
+        $btnSincronizarIdentidad.prop('disabled', !disponibleEdicion || !esDni || !datosDocumentoValidos() || consultaPendiente || verificacionPendiente || duplicado || verificacionNoConcluida || verificacionFallida);
+
+        const accionVisible = [$btnConsultarIdentidad, $btnSincronizarIdentidad]
+            .some($boton => $boton.length > 0 && !$boton.prop('hidden'));
+        $('#numeroDocumentoPersonal').closest('.input-group')
+            .toggleClass('campo-icono--consulta-visible', accionVisible);
+    }
+
+    function actualizarAvisoConsumoIdentidad(consumo) {
+        const $aviso = $('#estadoConsumoConsulta');
+        if (!consumo) {
+            $aviso.text('');
+            return;
+        }
+
+        const llamadas = Number(consumo.consultas_proveedor || 0);
+        if (consumo.limite_interno > 0) {
+            const advertencia = consumo.advertencia ? ' Se está acercando al límite interno configurado.' : '';
+            $aviso.text(`Uso interno: ${llamadas} intentos enviados al proveedor este mes; quedan ${Number(consumo.restantes_internos || 0)} del límite interno configurado.${advertencia}`);
+        } else {
+            $aviso.text(`Uso interno: ${llamadas} intentos enviados al proveedor este mes.`);
+        }
+    }
+
+    function actualizarAyudaTipoDocumento() {
+        const $tipo = $('#tipoDocumentoPersonal option:selected');
+        const codigo = $tipo.data('codigo') || null;
+        const $numero = $('#numeroDocumentoPersonal');
+        const $aviso = $('#avisoDocumentoManual');
+
+        if (codigoDocumentoAnterior !== null && codigo !== codigoDocumentoAnterior && sugerenciaAplicada) {
+            $('#nombrePersonal, #apellidoPersonal').val('');
+            sugerenciaAplicada = false;
+            establecerIdentidadBloqueada(false);
+            $badgeDatosConsultados.prop('hidden', true);
+            $estadoConsultaIdentidad.text('Cambió el tipo de documento. Ingrese nuevamente los datos de identidad.');
+        }
+        codigoDocumentoAnterior = codigo;
+
+        const esDni = codigo === 'DNI';
+        $numero.attr('inputmode', esDni ? 'numeric' : 'text').attr('maxlength', esDni ? '8' : '30');
+        $numero.attr('placeholder', esDni ? '8 dígitos' : 'Documento');
+        const ayudaFormato = codigo === 'DNI'
+            ? 'DNI: exactamente 8 dígitos numéricos.'
+            : ['CE', 'PASAPORTE'].includes(codigo)
+                ? `${String($tipo.text() || 'Documento').trim()}: 1–30 caracteres; A–Z y 0–9, empezando con letra o número; admite punto, guion o barra.`
+                : 'Seleccione un tipo de documento para ver el formato admitido.';
+        $('#ayudaFormatoDocumentoPersonal').text(ayudaFormato);
+        if (esDni) {
+            const soloDigitos = $numero.val().replace(/\D/g, '').slice(0, 8);
+            if ($numero.val() !== soloDigitos) $numero.val(soloDigitos);
+        }
+
+        const simulado = documentoEnModoSimulado();
+        const consultaDisponible = !!window.consultaIdentidadDisponible;
+        if (codigo && (!esDni || !consultaDisponible) && !simulado) {
+            const nombreTipo = String($tipo.text() || 'este documento').trim();
+            $aviso.text(esDni
+                ? 'La consulta automática de DNI no está disponible ahora. Ingrese los nombres y apellidos manualmente.'
+                : `No hay consulta automática para ${nombreTipo}. Complete los datos de identidad manualmente.`);
+            $aviso.prop('hidden', false);
+        } else {
+            $aviso.text('').prop('hidden', true);
+        }
+
+        actualizarBotonesConsultaIdentidad();
+        programarComprobacionDocumentoLocal();
     }
 
     if (btnNuevoPersonal) {
@@ -283,8 +484,43 @@ $(document).ready(function () {
         $('#textoGuardarPersonal').text(esNuevo ? 'Guardar' : 'Guardar cambios');
     }
 
+    function abrirEdicionPersonal(id) {
+        if (!window.puedeEditarIdentidad || !id) return;
+        $.get(window.urlObtenerId, { id_personal: id }, function (response) {
+            const personal = response.personal;
+            flujoConsultaIdentidad?.cerrar();
+            verificacionDocumentoXhr?.abort();
+            resultadoVerificacionDocumento = null;
+            verificacionDocumentoClave = null;
+            ocultarDuplicadoDocumento();
+            $('#idPersonal').val(personal.idPersonal);
+            $('#apellidoPersonal').val(personal.apellido || '');
+            $('#nombrePersonal').val(personal.nombre || '');
+            $('#tipoDocumentoPersonal').val(personal.documento?.idTipoDocumento || '');
+            $('#numeroDocumentoPersonal').val(personal.documento?.numero || '');
+            $('#telefonoPersonal').val(personal.telefono || '');
+            $('#emailPersonal').val(personal.email || '');
+            $('#direccionPersonal').val(personal.direccion || '');
+            rotularPersonal(false);
+            establecerIdentidadBloqueada(true);
+            actualizarAyudaTipoDocumento();
+            actualizarBotonesConsultaIdentidad();
+            modalPersonal.show();
+        }).fail(function (xhr) {
+            const mensaje = xhr.responseJSON?.message || 'No se pudieron cargar los datos para editar este personal.';
+            mostrarNotyf('error', mensaje);
+        });
+    }
+
     function limpiarFormulario() {
         flujoConsultaIdentidad?.cerrar();
+        if (verificacionDocumentoTimer) window.clearTimeout(verificacionDocumentoTimer);
+        verificacionDocumentoXhr?.abort();
+        verificacionDocumentoXhr = null;
+        verificacionDocumentoVersion++;
+        verificacionDocumentoClave = null;
+        resultadoVerificacionDocumento = null;
+        ocultarDuplicadoDocumento();
         $('#idPersonal').val('');
         $('#apellidoPersonal').val('');
         $('#nombrePersonal').val('');
@@ -297,43 +533,86 @@ $(document).ready(function () {
         sugerenciaPendiente = null;
         $sugerenciaIdentidad.prop('hidden', true);
         $estadoConsultaIdentidad.text('');
+        actualizarAvisoConsumoIdentidad(null);
+        sugerenciaAplicada = false;
+        forzarActualizacionIdentidad = false;
+        codigoDocumentoAnterior = null;
         establecerIdentidadBloqueada(false);
-        actualizarBotonesConsultaIdentidad();
+        actualizarAyudaTipoDocumento();
     }
 
-    $('#tipoDocumentoPersonal, #numeroDocumentoPersonal, #programaConsultaIdentidad').on('input change', function () {
+    $('#tipoDocumentoPersonal').on('change', function () {
+        flujoConsultaIdentidad?.invalidar();
+        forzarActualizacionIdentidad = false;
+        actualizarAyudaTipoDocumento();
+    });
+
+    $('#numeroDocumentoPersonal').on('input change', function () {
+        if ($('#tipoDocumentoPersonal option:selected').data('codigo') === 'DNI') {
+            this.value = this.value.replace(/\D/g, '').slice(0, 8);
+        }
+        flujoConsultaIdentidad?.invalidar();
+        forzarActualizacionIdentidad = false;
+        actualizarBotonesConsultaIdentidad();
+        programarComprobacionDocumentoLocal();
+    });
+
+    $('#programaConsultaIdentidad').on('input change', function () {
         flujoConsultaIdentidad?.invalidar();
         actualizarBotonesConsultaIdentidad();
     });
 
     $('#agregarPersonal').on('show.bs.modal', function () {
         flujoConsultaIdentidad?.abrir();
-        actualizarBotonesConsultaIdentidad();
+        actualizarAyudaTipoDocumento();
     });
 
     $btnConsultarIdentidad.on('click', function () {
         if (!flujoConsultaIdentidad || $('#idPersonal').val() || !datosDocumentoValidos()) return;
-        const datos = {
-            idTipoDocumento: $('#tipoDocumentoPersonal').val(),
-            numeroDocumento: $('#numeroDocumentoPersonal').val().trim().toUpperCase()
-        };
-        if (window.esCoordinadorPersonal) {
-            const idProgramaEstudio = programaConsultaSeleccionado();
-            if (!idProgramaEstudio) return;
-            datos.idProgramaEstudio = idProgramaEstudio;
-        }
-        botonConsultaEnCurso = 'alta';
-        flujoConsultaIdentidad.consultar(datos);
+        comprobarDocumentoLocal({ forzar: true }).done(function (comprobacion) {
+            if (comprobacion?.estado !== 'no_registrado') {
+                if (comprobacion?.estado === 'documento_existente') presentarDuplicadoDocumento(comprobacion);
+                return;
+            }
+            const datos = {
+                idTipoDocumento: $('#tipoDocumentoPersonal').val(),
+                numeroDocumento: $('#numeroDocumentoPersonal').val().trim().toUpperCase(),
+                forzar_actualizacion: forzarActualizacionIdentidad ? 1 : 0
+            };
+            if (window.esCoordinadorPersonal) {
+                const idProgramaEstudio = programaConsultaSeleccionado();
+                if (!idProgramaEstudio) return;
+                datos.idProgramaEstudio = idProgramaEstudio;
+            }
+            botonConsultaEnCurso = 'alta';
+            flujoConsultaIdentidad.consultar(datos);
+        });
     });
 
     $btnSincronizarIdentidad.on('click', function () {
         if (!flujoConsultaIdentidad || !window.puedeSincronizarIdentidad || !$('#idPersonal').val() || !datosDocumentoValidos()) return;
-        botonConsultaEnCurso = 'sincronizar';
-        flujoConsultaIdentidad.consultar({
-            idPersonal: $('#idPersonal').val(),
-            idTipoDocumento: $('#tipoDocumentoPersonal').val(),
-            numeroDocumento: $('#numeroDocumentoPersonal').val().trim().toUpperCase()
+        comprobarDocumentoLocal({ forzar: true }).done(function (comprobacion) {
+            if (comprobacion?.estado !== 'no_registrado') {
+                if (comprobacion?.estado === 'documento_existente') presentarDuplicadoDocumento(comprobacion);
+                return;
+            }
+            botonConsultaEnCurso = 'sincronizar';
+            flujoConsultaIdentidad.consultar({
+                idPersonal: $('#idPersonal').val(),
+                idTipoDocumento: $('#tipoDocumentoPersonal').val(),
+                numeroDocumento: $('#numeroDocumentoPersonal').val().trim().toUpperCase(),
+                forzar_actualizacion: 1
+            });
         });
+    });
+
+    $('#abrirRegistroDuplicadoPersonal').on('click', function () {
+        const id = $(this).data('id');
+        if (!id || !window.puedeEditarIdentidad) return;
+        const hayCambios = ['#apellidoPersonal', '#nombrePersonal', '#telefonoPersonal', '#emailPersonal', '#direccionPersonal']
+            .some(selector => $(selector).val().trim() !== '');
+        if (hayCambios && !window.confirm('Se abrirá el registro existente. Se descartarán los datos ingresados en este formulario. ¿Desea continuar?')) return;
+        abrirEdicionPersonal(id);
     });
 
     $btnEditarIdentidad.on('click', function () {
@@ -367,6 +646,8 @@ $(document).ready(function () {
         );
         if (!aplicada) return;
 
+        sugerenciaAplicada = true;
+        forzarActualizacionIdentidad = true;
         sugerenciaPendiente = null;
         $sugerenciaIdentidad.prop('hidden', true);
         establecerIdentidadBloqueada(true, true);
@@ -469,32 +750,7 @@ $(document).ready(function () {
         });
     });
 
-    $('#dtPersonal tbody').on('click', '.btnEditar', function () {
-        if (!window.puedeEditarIdentidad) {
-            return;
-        }
-
-        const id = $(this).data('id');
-        $.get(window.urlObtenerId, { id_personal: id }, function (response) {
-            const personal = response.personal;
-            flujoConsultaIdentidad?.cerrar();
-            $('#idPersonal').val(personal.idPersonal);
-            $('#apellidoPersonal').val(personal.apellido || '');
-            $('#nombrePersonal').val(personal.nombre || '');
-            $('#tipoDocumentoPersonal').val(personal.documento?.idTipoDocumento || '');
-            $('#numeroDocumentoPersonal').val(personal.documento?.numero || '');
-            $('#telefonoPersonal').val(personal.telefono || '');
-            $('#emailPersonal').val(personal.email || '');
-            $('#direccionPersonal').val(personal.direccion || '');
-            rotularPersonal(false);
-            establecerIdentidadBloqueada(true);
-            actualizarBotonesConsultaIdentidad();
-            modalPersonal.show();
-        }).fail(function (xhr) {
-            const mensaje = xhr.responseJSON?.message || 'No se pudieron cargar los datos para editar este personal.';
-            mostrarNotyf('error', mensaje);
-        });
-    });
+    $('#dtPersonal tbody').on('click', '.btnEditar', function () { abrirEdicionPersonal($(this).data('id')); });
 
     $('#dtPersonal tbody').on('click', '.btnEliminar', function () {
         if (!puedeEditar) {

@@ -56,12 +56,95 @@ class ConsultaIdentidadEndpointTest extends TestCase
             ->assertJsonPath('sugerencia.nombre', 'Ana María')
             ->assertJsonPath('sugerencia.apellido', 'Pérez López');
 
-        $this->assertSame(['estado', 'mensaje', 'sugerencia'], array_keys($respuesta->json()));
+        $this->assertSame(['estado', 'mensaje', 'sugerencia', 'consumo'], array_keys($respuesta->json()));
         $this->assertSame(['nombre', 'apellido'], array_keys($respuesta->json('sugerencia')));
         $this->assertStringNotContainsString('12345678', $respuesta->getContent());
         $this->assertSame($antesPersonal, Personal::count());
         $this->assertSame($antesDocumentos, DocumentoPersonal::count());
         Http::assertNothingSent();
+        Http::assertNothingSent();
+    }
+
+    public function test_personal_acepta_sugerencia_de_dni_y_persiste_y_recupera_el_alta(): void
+    {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $tipoDni = $this->tipo('DNI');
+        $proveedor = $this->usarProveedor('DNI', ResultadoConsultaIdentidad::encontrado('NOMBRE SINTETICO', 'APELLIDO SINTETICO'));
+
+        $consulta = $this->postJson(route('personal.consultar-identidad'), [
+            'idTipoDocumento' => $tipoDni,
+            'numeroDocumento' => '12345678',
+        ])->assertOk()
+            ->assertJsonPath('estado', 'sugerencia_disponible')
+            ->assertJsonPath('sugerencia.nombre', 'NOMBRE SINTETICO')
+            ->assertJsonPath('sugerencia.apellido', 'APELLIDO SINTETICO');
+
+        $this->assertDatabaseMissing('personales', ['nombre' => 'NOMBRE SINTETICO', 'apellido' => 'APELLIDO SINTETICO']);
+        $this->postJson(route('personal.agregar'), [
+            'nombre' => $consulta->json('sugerencia.nombre'),
+            'apellido' => $consulta->json('sugerencia.apellido'),
+            'idTipoDocumento' => $tipoDni,
+            'numeroDocumento' => '12345678',
+        ])->assertOk();
+
+        $personal = Personal::query()->where('nombre', 'NOMBRE SINTETICO')->where('apellido', 'APELLIDO SINTETICO')->firstOrFail();
+        $this->assertDatabaseHas('documentos_personal', [
+            'idPersonal' => $personal->idPersonal,
+            'idTipoDocumento' => $tipoDni,
+            'numeroDocumento' => '12345678',
+        ]);
+        $this->getJson(route('obtener.personal', ['id_personal' => $personal->idPersonal]))
+            ->assertOk()
+            ->assertJsonPath('personal.nombre', 'NOMBRE SINTETICO')
+            ->assertJsonPath('personal.apellido', 'APELLIDO SINTETICO')
+            ->assertJsonPath('personal.documento.numero', '12345678');
+        $this->assertSame(['12345678'], $proveedor->documentosConsultados);
+        Http::assertNothingSent();
+    }
+
+    public function test_personal_consulta_dni_en_edicion_sin_sobrescribir_hasta_guardar_la_sugerencia_aceptada(): void
+    {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $tipoDni = $this->tipo('DNI');
+        $this->postJson(route('personal.agregar'), [
+            'nombre' => 'NOMBRE MANUAL',
+            'apellido' => 'APELLIDO MANUAL',
+            'idTipoDocumento' => $tipoDni,
+            'numeroDocumento' => '12345678',
+        ])->assertOk();
+        $personal = Personal::query()->where('nombre', 'NOMBRE MANUAL')->where('apellido', 'APELLIDO MANUAL')->firstOrFail();
+        $proveedor = $this->usarProveedor('DNI', ResultadoConsultaIdentidad::encontrado('NOMBRE SUGERIDO', 'APELLIDO SUGERIDO'));
+
+        $consulta = $this->postJson(route('personal.consultar-identidad'), [
+            'idPersonal' => $personal->idPersonal,
+            'idTipoDocumento' => $tipoDni,
+            'numeroDocumento' => '12345678',
+        ])->assertOk()
+            ->assertJsonPath('estado', 'sugerencia_disponible')
+            ->assertJsonPath('sugerencia.nombre', 'NOMBRE SUGERIDO')
+            ->assertJsonPath('sugerencia.apellido', 'APELLIDO SUGERIDO');
+
+        $this->assertSame('NOMBRE MANUAL', $personal->fresh()->nombre);
+        $this->assertSame('APELLIDO MANUAL', $personal->fresh()->apellido);
+        $this->postJson(route('personal.editar'), [
+            'id' => $personal->idPersonal,
+            'nombre' => $consulta->json('sugerencia.nombre'),
+            'apellido' => $consulta->json('sugerencia.apellido'),
+            'idTipoDocumento' => $tipoDni,
+            'numeroDocumento' => '12345678',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('personales', [
+            'idPersonal' => $personal->idPersonal,
+            'nombre' => 'NOMBRE SUGERIDO',
+            'apellido' => 'APELLIDO SUGERIDO',
+        ]);
+        $this->getJson(route('obtener.personal', ['id_personal' => $personal->idPersonal]))
+            ->assertOk()
+            ->assertJsonPath('personal.nombre', 'NOMBRE SUGERIDO')
+            ->assertJsonPath('personal.apellido', 'APELLIDO SUGERIDO')
+            ->assertJsonPath('personal.documento.numero', '12345678');
+        $this->assertSame(['12345678'], $proveedor->documentosConsultados);
         Http::assertNothingSent();
     }
 
@@ -165,7 +248,7 @@ class ConsultaIdentidadEndpointTest extends TestCase
         $this->assertSame([], $proveedor->documentosConsultados);
     }
 
-    public function test_duplicados_activos_y_soft_deleted_tienen_respuesta_publica_igual_y_no_invocan_proveedor(): void
+    public function test_duplicados_activos_y_soft_deleted_se_identifican_sin_invocar_proveedor(): void
     {
         $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
         $tipo = $this->tipo('CE');
@@ -182,15 +265,12 @@ class ConsultaIdentidadEndpointTest extends TestCase
             'numeroDocumento' => 'CE-1002',
         ])->assertOk();
 
-        $esperada = [
-            'estado' => 'sin_sugerencia',
-            'mensaje' => 'No hay una sugerencia disponible. Puede continuar con el ingreso manual.',
-        ];
-        $this->assertSame($esperada, $respuestaActiva->json());
-        $this->assertSame($respuestaActiva->json(), $respuestaEliminada->json());
+        $this->assertSame('documento_existente', $respuestaActiva->json('estado'));
+        $this->assertSame('documento_existente', $respuestaEliminada->json('estado'));
+        $this->assertSame('Titular Sintético', $respuestaActiva->json('registro.etiqueta'));
+        $this->assertNull($respuestaEliminada->json('registro'));
         $this->assertStringNotContainsString('CE-1001', $respuestaActiva->getContent());
         $this->assertStringNotContainsString('CE-1002', $respuestaEliminada->getContent());
-        $this->assertStringNotContainsString('registrado', $respuestaActiva->getContent());
         $this->assertSame([], $proveedor->documentosConsultados);
 
         $this->postJson('/personal/agregar', [
@@ -202,31 +282,96 @@ class ConsultaIdentidadEndpointTest extends TestCase
             ->assertJsonPath('errors.numeroDocumento.0', 'Este documento ya está registrado, incluso si pertenece a un registro inactivo.');
     }
 
-    public function test_todos_los_resultados_operativos_sin_sugerencia_comparten_respuesta_publica(): void
+    public function test_preflight_local_personal_detecta_duplicados_y_excluye_el_registro_actual(): void
     {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $tipo = $this->tipo('DNI');
+        $actual = $this->crearDocumento($tipo, '12345678', false);
+        $otro = $this->crearDocumento($tipo, '87654321', false);
+        $proveedor = $this->usarProveedor('DNI', ResultadoConsultaIdentidad::encontrado('Nombres de prueba', 'Apellidos de prueba'));
+
+        $this->postJson(route('personal.comprobar-documento'), [
+            'idTipoDocumento' => $tipo,
+            'numeroDocumento' => '12345678',
+            'idPersonal' => $actual->idPersonal,
+        ])->assertOk()->assertJsonPath('estado', 'no_registrado');
+
+        $respuesta = $this->postJson(route('personal.comprobar-documento'), [
+            'idTipoDocumento' => $tipo,
+            'numeroDocumento' => '87654321',
+            'idPersonal' => $actual->idPersonal,
+        ])->assertOk()->assertJsonPath('estado', 'documento_existente')
+            ->assertJsonPath('registro.idPersonal', $otro->idPersonal)
+            ->assertJsonPath('registro.etiqueta', 'Titular Sintético');
+
+        $this->assertStringNotContainsString('87654321', $respuesta->getContent());
+        $this->postJson(route('personal.consultar-identidad'), [
+            'idTipoDocumento' => $tipo,
+            'numeroDocumento' => '87654321',
+        ])->assertOk()->assertJsonPath('estado', 'documento_existente');
+        $this->assertSame([], $proveedor->documentosConsultados);
+        Http::assertNothingSent();
+    }
+
+    public function test_preflight_de_coordinador_no_revela_documentos_fuera_de_su_ambito(): void
+    {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $tipo = $this->tipo('DNI');
+        $otro = $this->crearDocumento($tipo, '87654321', false);
+        $coordinador = $this->crearUsuario('Coordinador de Area', []);
+        $this->withAuthenticatedSession(['idUsuario' => $coordinador->idUsuario]);
+
+        $this->postJson(route('personal.comprobar-documento'), [
+            'idTipoDocumento' => $tipo,
+            'numeroDocumento' => '87654321',
+        ])->assertOk()->assertExactJson(['estado' => 'no_registrado']);
+
+        $this->assertNotNull($otro->idPersonal);
+        Http::assertNothingSent();
+    }
+
+    public function test_respuestas_operativas_indican_si_fue_no_encontrado_incompleto_o_no_disponible(): void
+    {
+        config(['services.decolecta.limite_por_minuto' => 10]);
         $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
         $resultados = [
             ResultadoConsultaIdentidad::noEncontrado(),
             ResultadoConsultaIdentidad::respuestaIncompleta('Nombre', null),
             ResultadoConsultaIdentidad::noHabilitado(),
             ResultadoConsultaIdentidad::noCompatible(),
+            ResultadoConsultaIdentidad::credencialesRechazadas(),
+            ResultadoConsultaIdentidad::accesoDenegado(),
+            ResultadoConsultaIdentidad::solicitudRechazada(),
             ResultadoConsultaIdentidad::indisponible(),
         ];
-        $indice = 0;
-        $proveedor = $this->usarProveedor('DNI', static function () use (&$indice, $resultados) {
-            return $resultados[$indice++];
+        $indiceResultado = 0;
+        $proveedor = $this->usarProveedor('DNI', static function () use (&$indiceResultado, $resultados) {
+            return $resultados[$indiceResultado++];
         });
         $respuestas = [];
 
-        foreach (['12345678', '12345679', '12345680', '12345681', '12345682'] as $numero) {
-            $respuestas[] = $this->postJson(route('personal.consultar-identidad'), [
+        $esperados = [
+            ['estado' => 'documento_no_encontrado', 'codigo' => 200],
+            ['estado' => 'respuesta_incompleta', 'codigo' => 502],
+            ['estado' => 'credenciales_no_configuradas', 'codigo' => 503],
+            ['estado' => 'consulta_no_disponible', 'codigo' => 200],
+            ['estado' => 'credenciales_rechazadas', 'codigo' => 502],
+            ['estado' => 'acceso_denegado', 'codigo' => 502],
+            ['estado' => 'solicitud_rechazada', 'codigo' => 422],
+            ['estado' => 'servicio_no_disponible', 'codigo' => 503],
+        ];
+
+        foreach (['12345678', '12345679', '12345680', '12345681', '12345682', '12345683', '12345684', '12345685'] as $indicePeticion => $numero) {
+            $respuesta = $this->postJson(route('personal.consultar-identidad'), [
                 'idTipoDocumento' => $this->tipo('DNI'),
                 'numeroDocumento' => $numero,
-            ])->assertOk()->json();
+            ])->assertStatus($esperados[$indicePeticion]['codigo'])
+                ->assertJsonPath('estado', $esperados[$indicePeticion]['estado']);
+            $respuestas[] = $respuesta->json('estado');
         }
 
-        $this->assertSame([['estado' => 'sin_sugerencia', 'mensaje' => 'No hay una sugerencia disponible. Puede continuar con el ingreso manual.']], array_unique($respuestas, SORT_REGULAR));
-        $this->assertCount(5, $proveedor->documentosConsultados);
+        $this->assertSame(array_column($esperados, 'estado'), $respuestas);
+        $this->assertCount(8, $proveedor->documentosConsultados);
         Http::assertNothingSent();
     }
 

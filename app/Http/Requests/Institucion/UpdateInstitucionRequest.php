@@ -15,14 +15,17 @@ class UpdateInstitucionRequest extends FormRequest
 
     public function rules(): array
     {
+        $idInstitucion = $this->input('id');
+
         return [
-            'ruc' => ['required', 'string', 'size:11', Rule::unique('instituciones', 'ruc')->ignore($this->id)],
-            'nombre' => ['required', 'string', 'max:150', Rule::unique('instituciones', 'nombre')->ignore($this->id)],
+            'id' => ['required', 'integer', Rule::exists('instituciones', 'idInstitucion')],
+            'ruc' => ['required', 'string', 'size:11', Rule::unique('instituciones', 'ruc')->ignore($idInstitucion, 'idInstitucion')],
+            'nombre' => ['required', 'string', 'max:150', Rule::unique('instituciones', 'nombre')->ignore($idInstitucion, 'idInstitucion')],
             'fundadoEn' => ['nullable', 'integer', 'min:1900', 'max:2100'],
             'direccion' => ['nullable', 'string', 'max:150'],
             'sitioWeb' => ['nullable', 'string', 'max:150'],
             'telefono' => ['nullable', 'string', 'max:20'],
-            'email' => ['nullable', 'email', 'max:100', Rule::unique('instituciones', 'email')->ignore($this->id)],
+            'email' => ['nullable', 'email', 'max:100', Rule::unique('instituciones', 'email')->ignore($idInstitucion, 'idInstitucion')],
             'director' => ['nullable', 'string', 'max:150'],
         ];
     }
@@ -30,6 +33,9 @@ class UpdateInstitucionRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'id.required' => 'No se identificó la institución que se actualizará.',
+            'id.integer' => 'La institución seleccionada no es válida.',
+            'id.exists' => 'La institución seleccionada ya no existe.',
             'ruc.required' => 'El RUC es obligatorio.',
             'ruc.string' => 'El RUC debe ser texto.',
             'ruc.size' => 'El RUC debe tener 11 caracteres.',

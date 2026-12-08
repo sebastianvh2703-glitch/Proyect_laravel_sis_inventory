@@ -17,12 +17,11 @@ use Throwable;
 
 /**
  * Autentica y autoriza el endpoint con el estado vigente, y aplica su límite
- * provisional de 5 solicitudes/minuto por usuario y por IP.
+ * configurable (5 solicitudes/minuto por defecto) por usuario y por IP.
  */
 final class ProtegerConsultaIdentidad
 {
     // Ajustar estos valores cuando la institución apruebe la política definitiva.
-    private const MAX_INTENTOS = 5;
     private const VENTANA_SEGUNDOS = 60;
     private const LOCK_SEGUNDOS = 10;
     private const ESPERA_LOCK_SEGUNDOS = 5;
@@ -74,6 +73,7 @@ final class ProtegerConsultaIdentidad
 
             $store = $this->cache->store();
             $driver = config('cache.stores.' . $this->cache->getDefaultDriver() . '.driver');
+            $maxIntentos = max(1, (int) config('services.decolecta.limite_por_minuto', 5));
 
             if (!in_array($driver, ['database', 'redis', 'memcached', 'dynamodb'], true)
                 || !($store->getStore() instanceof LockProvider)) {
@@ -86,10 +86,10 @@ final class ProtegerConsultaIdentidad
                 static fn (string $clave): string => 'consulta-identidad:limite:' . hash('sha256', $clave),
                 $claves
             );
-            $decision = $this->conLocksOrdenados($store, $nombresLocks, function () use ($claves): array {
+            $decision = $this->conLocksOrdenados($store, $nombresLocks, function () use ($claves, $maxIntentos): array {
                 $espera = 0;
                 foreach ($claves as $clave) {
-                    if ($this->limiter->tooManyAttempts($clave, self::MAX_INTENTOS)) {
+                    if ($this->limiter->tooManyAttempts($clave, $maxIntentos)) {
                         $espera = max($espera, $this->limiter->availableIn($clave));
                     }
                 }

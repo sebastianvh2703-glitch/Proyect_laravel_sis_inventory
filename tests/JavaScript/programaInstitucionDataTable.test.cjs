@@ -64,14 +64,52 @@ test('Instituciones conserva campos, edición, desactivación y respuestas JSON 
     assert.doesNotMatch(institucion, /mision|vision/i);
 });
 
-test('Instituciones prepara la búsqueda por RUC sin llamar a ninguna API todavía', () => {
+test('Instituciones consulta RUC mediante el endpoint protegido y conserva el ingreso manual', () => {
     const modal = fs.readFileSync('resources/views/modales/modalInstitucion.blade.php', 'utf8');
     assert.match(modal, /id="btnBuscarRucInstitucion"[^>]*disabled/);
+    assert.match(modal, /<button[^>]*class="[^"]*consulta-documento-boton"[^>]*id="btnBuscarRucInstitucion"/);
     assert.match(modal, /id="btnSincronizarRucInstitucion"[^>]*hidden[^>]*disabled/);
+    assert.match(modal, /id="estadoConsultaRuc"[^>]*role="status"/);
+    assert.match(modal, /id="vistaPreviaRuc"[^>]*hidden/);
+    for (const campo of [
+        'datoEstadoRuc', 'datoCondicionRuc', 'datoUbicacionRuc', 'datoDireccionRuc', 'datoTipoRuc',
+        'datoActividadEconomicaRuc', 'datoNumeroTrabajadoresRuc', 'datoTipoFacturacionRuc',
+        'datoTipoContabilidadRuc', 'datoComercioExteriorRuc', 'datoAgenteRetencionRuc',
+        'datoBuenContribuyenteRuc', 'detalleDireccionDesglosadaRuc', 'datoUbigeoRuc', 'datoViaTipoRuc',
+        'datoViaNombreRuc', 'datoZonaCodigoRuc', 'datoZonaTipoRuc', 'datoNumeroRuc', 'datoInteriorRuc',
+        'datoLoteRuc', 'datoDptoRuc', 'datoManzanaRuc', 'datoKilometroRuc', 'detalleLocalesAnexosRuc'
+    ]) assert.ok(modal.includes(`id="${campo}"`), `muestra ${campo} en la vista previa avanzada`);
     assert.doesNotMatch(modal, /misionInstitucion|visionInstitucion/);
     assert.match(institucion, /window\.consultaRucDisponible/);
+    assert.match(institucion, /window\.urlConsultarRucInstitucion/);
     assert.match(institucion, /aplicarDatosRucInstitucion/);
-    assert.doesNotMatch(institucion, /\$\.(get|ajax)\([^)]*[Rr]uc/);
+    assert.match(institucion, /type: 'POST',[\s\S]*?url: window\.urlConsultarRucInstitucion/);
+    assert.match(institucion, /sugerenciaRuc = respuesta\.datos/);
+    assert.match(institucion, /JSON\.stringify\(locales, null, 2\)/);
+    assert.match(institucion, /aplicarDatosRuc\(sugerenciaRuc, \{ sobrescribir: true \}\)/);
+    assert.doesNotMatch(institucion, /aplicarDatosRuc\(datos\);/);
+    assert.match(institucion, /if \(sobrescribir \|\| !campo\.val\(\)\.trim\(\)\)/);
+    assert.doesNotMatch(institucion, /api\.decolecta\.com/);
+});
+
+test('Instituciones verifica el RUC local antes de consultar y permite abrir el registro duplicado', () => {
+    const modal = fs.readFileSync('resources/views/modales/modalInstitucion.blade.php', 'utf8');
+    const institucion = fs.readFileSync('public/js/modulos/institucion.js', 'utf8');
+    const inicioConsulta = institucion.indexOf('function iniciarConsultaRuc(');
+    const finConsulta = institucion.indexOf("$btnBuscarRuc.on('click'", inicioConsulta);
+    const flujoConsulta = institucion.slice(inicioConsulta, finConsulta);
+    const inicioEdicion = institucion.indexOf("$('#abrirInstitucionDuplicada').on('click'");
+    const finEdicion = institucion.indexOf("$('#btnAplicarDatosRuc').on('click'", inicioEdicion);
+    const flujoEdicion = institucion.slice(inicioEdicion, finEdicion);
+
+    assert.match(modal, /id="duplicadoRucInstitucion"[^>]*role="status"/);
+    assert.match(modal, /id="abrirInstitucionDuplicada"[^>]*hidden/);
+    assert.match(flujoConsulta, /comprobarRucLocal\(\{ forzar: true \}\)/);
+    assert.match(flujoConsulta, /estado !== 'no_registrado'/);
+    assert.match(flujoConsulta, /consultarRuc\(forzar\)/);
+    assert.ok(flujoConsulta.indexOf("estado !== 'no_registrado'") < flujoConsulta.indexOf('consultarRuc(forzar)'));
+    assert.match(institucion, /idInstitucion: \$\('#idInstitucion'\)\.val\(\)/);
+    assert.match(flujoEdicion, /abrirEdicionInstitucion\(id\)/);
 });
 
 test('las acciones globales de alta quedan reservadas al Administrador sin quitar edición asignada', () => {

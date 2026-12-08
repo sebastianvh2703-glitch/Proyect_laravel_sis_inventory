@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Throwable;
@@ -36,7 +37,19 @@ class PersonalController extends Controller
             return $this->procesarConsultaIdentidad($request, $consultaIdentidad);
         } catch (ValidationException $exception) {
             if ($this->esDocumentoLocalDuplicado($exception)) {
-                return $this->respuestaSinSugerencia();
+                $datos = ReglasDocumentoPersonal::normalizar(
+                    $request->input('idTipoDocumento'),
+                    $request->input('numeroDocumento')
+                );
+                $ignorarId = is_scalar($request->input('idPersonal'))
+                    && ctype_digit((string) $request->input('idPersonal'))
+                    ? (int) $request->input('idPersonal')
+                    : null;
+                $coincidente = $this->buscarPersonalPorDocumento($datos['idTipoDocumento'], $datos['numeroDocumento'], $ignorarId);
+
+                return $coincidente
+                    ? $this->respuestaDocumentoExistente($coincidente, $request->attributes->get('consultaIdentidad.usuario'))
+                    : $this->respuestaSinSugerencia();
             }
 
             return response()->json([
@@ -52,6 +65,43 @@ class PersonalController extends Controller
                 'mensaje' => 'No se pudo completar la consulta. Puede continuar con el ingreso manual.',
             ], 500);
         }
+    }
+
+    /** Comprueba localmente una identidad antes de habilitar una consulta externa. */
+    public function comprobarDocumento(Request $request)
+    {
+        $usuario = $this->usuarioAutorizado(true);
+        $datos = $this->validarDatosDocumentoConsulta(
+            $request->input('idTipoDocumento'),
+            $request->input('numeroDocumento')
+        );
+        $rol = Permisos::normalizarRol((string) $usuario->rol->nombreRol);
+        $idPersonal = null;
+
+        if ($request->filled('idPersonal')) {
+            abort_unless($rol === 'ADMINISTRADOR', 403);
+            $identificador = $request->input('idPersonal');
+            abort_unless(is_scalar($identificador) && ctype_digit((string) $identificador) && (int) $identificador > 0, 422);
+            abort_unless(Personal::withTrashed()->whereKey((int) $identificador)->exists(), 404);
+            $idPersonal = (int) $identificador;
+        }
+
+        $coincidente = $this->buscarPersonalPorDocumento(
+            $datos['idTipoDocumento'],
+            $datos['numeroDocumento'],
+            $idPersonal
+        );
+
+        if ($coincidente !== null && $rol !== 'ADMINISTRADOR') {
+            $personasEnAmbito = app(AlcanceOrganizacional::class)->idsPersonalesEnAmbito($usuario, [$coincidente]);
+            if (!in_array($coincidente, $personasEnAmbito, true)) {
+                $coincidente = null;
+            }
+        }
+
+        return $coincidente
+            ? $this->respuestaDocumentoExistente($coincidente, $usuario)
+            : response()->json(['estado' => 'no_registrado']);
     }
 
     private function procesarConsultaIdentidad(Request $request, ConsultaIdentidadService $consultaIdentidad)
@@ -133,14 +183,80 @@ class PersonalController extends Controller
             }
         }
 
+        $datosDocumentoConsulta = $this->validarDatosDocumentoConsulta(
+            $request->input('idTipoDocumento'),
+            $request->input('numeroDocumento')
+        );
+        $coincidente = $this->buscarPersonalPorDocumento(
+            $datosDocumentoConsulta['idTipoDocumento'],
+            $datosDocumentoConsulta['numeroDocumento'],
+            $idPersonalEdicion
+        );
+        if ($coincidente) {
+            return $this->respuestaDocumentoExistente($coincidente, $usuario);
+        }
+
         $resultado = $consultaIdentidad->consultar(
             $request->input('idTipoDocumento'),
             $request->input('numeroDocumento'),
-            $idPersonalEdicion
+            $idPersonalEdicion,
+            $request->boolean('forzar_actualizacion')
         );
 
         if ($resultado->estado !== ResultadoConsultaIdentidad::ENCONTRADO) {
-            return $this->respuestaSinSugerencia();
+            $respuesta = match ($resultado->estado) {
+                ResultadoConsultaIdentidad::NO_ENCONTRADO => [
+                    'estado' => 'documento_no_encontrado',
+                    'mensaje' => 'No se encontraron datos para este documento. Puede completar la informaciÃ³n manualmente.',
+                    'codigo' => 200,
+                ],
+                ResultadoConsultaIdentidad::RESPUESTA_INCOMPLETA => [
+                    'estado' => 'respuesta_incompleta',
+                    'mensaje' => 'El servicio devolviÃ³ datos incompletos. Puede continuar manualmente.',
+                    'codigo' => 502,
+                ],
+                ResultadoConsultaIdentidad::NO_HABILITADO => [
+                    'estado' => 'credenciales_no_configuradas',
+                    'mensaje' => 'La consulta automÃ¡tica no estÃ¡ habilitada. Puede continuar manualmente.',
+                    'codigo' => 503,
+                ],
+                ResultadoConsultaIdentidad::CREDENCIALES_RECHAZADAS => [
+                    'estado' => 'credenciales_rechazadas',
+                    'mensaje' => 'Decolecta rechazó la credencial. Verifique que siga vigente.',
+                    'codigo' => 502,
+                ],
+                ResultadoConsultaIdentidad::ACCESO_DENEGADO => [
+                    'estado' => 'acceso_denegado',
+                    'mensaje' => 'La cuenta de Decolecta no tiene acceso autorizado a este servicio.',
+                    'codigo' => 502,
+                ],
+                ResultadoConsultaIdentidad::SOLICITUD_RECHAZADA => [
+                    'estado' => 'solicitud_rechazada',
+                    'mensaje' => 'Decolecta no pudo procesar el documento. Revise el número y continúe manualmente.',
+                    'codigo' => 422,
+                ],
+                ResultadoConsultaIdentidad::NO_COMPATIBLE => [
+                    'estado' => 'consulta_no_disponible',
+                    'mensaje' => 'Este tipo de documento no cuenta con consulta automÃ¡tica. Complete los datos manualmente.',
+                    'codigo' => 200,
+                ],
+                ResultadoConsultaIdentidad::LIMITE_ALCANZADO => [
+                    'estado' => 'limite_alcanzado',
+                    'mensaje' => 'Se alcanzÃ³ el lÃ­mite interno de consultas. Puede continuar manualmente.',
+                    'codigo' => 429,
+                ],
+                default => [
+                    'estado' => 'servicio_no_disponible',
+                    'mensaje' => 'El servicio no estÃ¡ disponible. Puede continuar manualmente.',
+                    'codigo' => 503,
+                ],
+            };
+
+            return response()->json([
+                'estado' => $respuesta['estado'],
+                'mensaje' => $respuesta['mensaje'],
+                'consumo' => $consultaIdentidad->consumoMensual(),
+            ], $respuesta['codigo']);
         }
 
         return response()->json([
@@ -150,6 +266,7 @@ class PersonalController extends Controller
                 'nombre' => $resultado->nombreSugerido,
                 'apellido' => $resultado->apellidoSugerido,
             ],
+            'consumo' => $consultaIdentidad->consumoMensual(),
         ]);
     }
 
@@ -169,6 +286,75 @@ class PersonalController extends Controller
         return response()->json([
             'estado' => 'sin_sugerencia',
             'mensaje' => 'No hay una sugerencia disponible. Puede continuar con el ingreso manual.',
+        ]);
+    }
+
+    private function validarDatosDocumentoConsulta(mixed $idTipoDocumento, mixed $numeroDocumento): array
+    {
+        $datos = ReglasDocumentoPersonal::normalizar($idTipoDocumento, $numeroDocumento);
+        $validador = Validator::make($datos, [
+            'idTipoDocumento' => [
+                'required', 'integer',
+                Rule::exists('tipos_documento', 'idTipoDocumento')->where(fn ($query) => $query
+                    ->whereIn('codigo', ['DNI', 'CE', 'PASAPORTE'])
+                    ->where('st_registro', true)),
+            ],
+            'numeroDocumento' => ['required', 'string', 'max:30', 'regex:/^[A-Z0-9][A-Z0-9.\\/-]{0,29}$/'],
+        ]);
+        $validador->after(fn ($validador) => ReglasDocumentoPersonal::validarFormatoDniParaDatos($validador, $datos));
+
+        return $validador->validate();
+    }
+
+    private function buscarPersonalPorDocumento(mixed $idTipoDocumento, mixed $numeroDocumento, ?int $ignorarId): ?int
+    {
+        if (!is_scalar($idTipoDocumento) || !ctype_digit((string) $idTipoDocumento)
+            || !is_scalar($numeroDocumento) || trim((string) $numeroDocumento) === '') {
+            return null;
+        }
+
+        $idTipo = (int) $idTipoDocumento;
+        $numero = (string) $numeroDocumento;
+        $coincidente = DocumentoPersonal::query()
+            ->where('idTipoDocumento', $idTipo)
+            ->where('numeroDocumento', $numero)
+            ->when($ignorarId, fn ($query) => $query->where('idPersonal', '<>', $ignorarId))
+            ->value('idPersonal');
+
+        if ($coincidente !== null) {
+            return (int) $coincidente;
+        }
+
+        $esDni = TipoDocumento::query()->whereKey($idTipo)->where('codigo', 'DNI')->exists();
+        if (!$esDni) {
+            return null;
+        }
+
+        $legado = Personal::withTrashed()
+            ->where('dni', $numero)
+            ->when($ignorarId, fn ($query) => $query->where('idPersonal', '<>', $ignorarId))
+            ->value('idPersonal');
+
+        return $legado === null ? null : (int) $legado;
+    }
+
+    private function respuestaDocumentoExistente(int $idPersonal, ?Usuario $usuario)
+    {
+        $rol = Permisos::normalizarRol((string) ($usuario?->rol?->nombreRol ?? ''));
+        $personal = $rol === 'ADMINISTRADOR'
+            ? Personal::withTrashed()->find($idPersonal)
+            : null;
+        $disponible = $personal !== null && !$personal->trashed();
+
+        return response()->json([
+            'estado' => 'documento_existente',
+            'mensaje' => $disponible
+                ? 'Este documento ya está registrado. Abra el registro existente para sincronizarlo.'
+                : 'Este documento ya está registrado. Solicite apoyo al Administrador para revisar el registro existente.',
+            'registro' => $disponible ? [
+                'idPersonal' => (int) $personal->idPersonal,
+                'etiqueta' => trim($personal->apellido . ' ' . $personal->nombre),
+            ] : null,
         ]);
     }
 
