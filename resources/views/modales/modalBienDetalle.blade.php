@@ -81,8 +81,11 @@
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-end mt-3">
-                    <a id="detalleBienMovimientos" class="btn btn-outline-primary" href="#"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Ver movimientos y custodia</a>
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-3" id="accionesBienMovimientos" aria-label="Acciones sobre este bien en Movimientos">
+                    <a data-operacion-bien="traslado" class="btn btn-outline-secondary" href="#" title="La sala de un bien solo cambia con un traslado"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Trasladar</a>
+                    <a data-operacion-bien="prestamo" class="btn btn-outline-secondary" href="#"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Prestar</a>
+                    <a data-operacion-bien="pedir" class="btn btn-outline-secondary" href="#"><i class="bi bi-send me-1" aria-hidden="true"></i>Pedir a su sala</a>
+                    <a id="detalleBienMovimientos" class="btn btn-outline-primary" href="#"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Ver movimientos y custodia</a>
                 </div>
 
                 <hr class="my-4">

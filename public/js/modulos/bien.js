@@ -810,6 +810,9 @@ $(document).ready(function () {
             $('#detalleBienCustodio').text(bien.custodia_vigente?.personal ? `${bien.custodia_vigente.personal.nombre} ${bien.custodia_vigente.personal.apellido}` : 'Sin responsable');
             $('#detalleBienEstadoOperativo').html(insigniaEstadoBien(bien.estado_operativo?.nombre || 'Pendiente de clasificación', 'operativo'));
             $('#detalleBienMovimientos').attr('href', `${window.urlMovimientosBien}?bien=${encodeURIComponent(bien.idBien)}`);
+            $('#accionesBienMovimientos [data-operacion-bien]').each(function () {
+                $(this).attr('href', `${window.urlMovimientosBien}?bien=${encodeURIComponent(bien.idBien)}&operacion=${$(this).data('operacionBien')}`);
+            });
             $('#detalleBienGrupo').text((bien.grupos || []).map(grupo => grupo.nombre).filter(Boolean).join(', ') || 'Sin grupo');
             $('#detalleBienTipo').text(bien.tipo?.nombre || 'Sin tipo');
             $('#detalleBienEstado').html(insigniaEstadoBien(bien.st_registro ? 'Activo' : 'Inactivo'));

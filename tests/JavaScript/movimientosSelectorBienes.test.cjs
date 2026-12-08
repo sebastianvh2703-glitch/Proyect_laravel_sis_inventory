@@ -5,7 +5,9 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../../public/js/modulos/movimientosBien.js'), 'utf8');
-const view = fs.readFileSync(path.join(__dirname, '../../resources/views/paginas/Mmovimientos.blade.php'), 'utf8');
+const vistaDir = path.join(__dirname, '../../resources/views');
+const view = ['paginas/Mmovimientos.blade.php', 'partials/movimientos/modal-operacion.blade.php', 'partials/movimientos/selector-bienes.blade.php', 'partials/solicitudesBienForm.blade.php']
+    .map(archivo => fs.readFileSync(path.join(vistaDir, archivo), 'utf8')).join('\n');
 const readyHandler = source.indexOf('$(function () {');
 const helpers = {};
 
@@ -94,10 +96,11 @@ test('la vista crea selectores separados por operación y mantiene fuentes indiv
         ['filtroMovimientoBien', 'single'],
     ];
     for (const [id, modo] of fuentes) {
-        assert.match(view, new RegExp(`data-selector-source="${id}"[^>]*data-selector-label`));
-        assert.match(view, new RegExp(`data-selector-modo="${modo}"[^>]*data-selector-source="${id}"`));
-        assert.match(view, new RegExp(`id="${id}" class="selector-bienes__source"`));
+        const incluye = new RegExp(`'fuente' => '${id}'(?:(?!'modo' => 'multiple')[^\\n])*${modo === 'multiple' ? "'modo' => 'multiple'" : '\\]\\)'}`);
+        assert.match(view, incluye, `${id} debe ser ${modo}`);
     }
+    assert.match(view, /data-selector-modo="\{\{ \$modo \}\}"[^>]*data-selector-source="\{\{ \$fuente \}\}"[^>]*data-selector-label/);
+    assert.match(view, /id="\{\{ \$fuente \}\}" class="selector-bienes__source"/);
     assert.match(source, /poblarSelectorBienes\('bienReactivar', datosBienes\.filter/);
     assert.match(source, /poblarSelectorBienes\('bienesMovimiento', datosBienes\)/);
     assert.match(source, /poblarSelectorBienes\('bienesPrestamo', datosBienes\)/);
@@ -107,7 +110,8 @@ test('la vista crea selectores separados por operación y mantiene fuentes indiv
 
 test('la lista muestra estados accesibles y construye textos sin insertar HTML de los bienes', () => {
     assert.match(view, /data-selector-estado role="status" aria-live="polite"/);
-    assert.match(view, /data-selector-busqueda placeholder="Buscar por CBI, código, descripción, marca o modelo"/);
+    assert.match(view, /data-selector-busqueda placeholder="\{\{ \$placeholder \}\}"/);
+    assert.match(view, /Buscar por CBI, código, descripción, marca o modelo/);
     assert.match(source, /encabezado\.textContent = `\$\{etiqueta\.codigo\}/);
     assert.match(source, /texto\.textContent = `\$\{etiqueta\.codigo\}/);
     assert.doesNotMatch(source, /selector-bienes[^\n]*innerHTML/);

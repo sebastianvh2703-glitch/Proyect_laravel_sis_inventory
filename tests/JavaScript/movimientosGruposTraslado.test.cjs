@@ -6,9 +6,12 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../../public/js/modulos/movimientosBien.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '../../public/js/app.js'), 'utf8');
-const view = fs.readFileSync(path.join(__dirname, '../../resources/views/paginas/Mmovimientos.blade.php'), 'utf8');
+const vistaDir = path.join(__dirname, '../../resources/views');
+const view = ['paginas/Mmovimientos.blade.php', 'partials/movimientos/modal-operacion.blade.php', 'partials/movimientos/selector-bienes.blade.php', 'partials/solicitudesBienForm.blade.php', 'partials/solicitudesBien.blade.php']
+    .map(archivo => fs.readFileSync(path.join(vistaDir, archivo), 'utf8')).join('\n');
 const topbar = fs.readFileSync(path.join(__dirname, '../../resources/views/partials/topbar.blade.php'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, '../../public/css/estilo.css'), 'utf8');
+const movimientosCss = fs.readFileSync(path.join(__dirname, '../../public/css/modulos/movimientos.css'), 'utf8');
 const readyHandler = source.indexOf('$(function () {');
 const helpers = {};
 vm.runInNewContext(`${source.slice(0, readyHandler)}
@@ -214,9 +217,8 @@ test('el panel global reutiliza el endpoint de alertas, genera enlaces exactos y
     assert.match(source, /inventra:movimientos-alertas-cargadas/);
     assert.match(source, /prestamos\.column\(1\)\.search\(`\^\$\{idSeguro\}\$`, true, false\)/);
     assert.doesNotMatch(source, /prestamos\.column\(0\)\.search\(/);
-    assert.match(source, /mostrarPestana\(idPestana, \(\) => \{/);
+    assert.match(source, /mostrarPestana\(esPrestamo \? 'tabHistorial' : 'tabSeguimiento', \(\) => \{/);
     assert.match(source, /cargas\.prestamos\?\.always\(\(\) => enfocarPrestamo\(id\)\)/);
-    assert.match(source, /selector\?\.seleccionar\(id\)/);
 });
 
 test('historial, préstamos y cada grupo de alertas ofrecen carga progresiva con cursor y respuestas obsoletas descartadas', () => {
@@ -318,7 +320,7 @@ test('la vista expone estados accesibles de carga y nombres en botones de accion
 test('la navegación por áreas preserva paneles y reajusta ambas tablas al abrir Historial', () => {
     for (const [tab, panel] of [
         ['tabOperar', 'areaOperar'], ['tabSeguimiento', 'areaSeguimiento'],
-        ['tabHistorial', 'areaHistorial'], ['tabGestion', 'areaGestion'],
+        ['tabSolicitudes', 'areaSolicitudes'], ['tabHistorial', 'areaHistorial'],
     ]) {
         assert.match(view, new RegExp(`id="${tab}"[^>]*data-bs-target="#${panel}"[^>]*role="tab"`));
         assert.match(view, new RegExp(`id="${panel}"[^>]*role="tabpanel"[^>]*aria-labelledby="${tab}"`));
@@ -699,34 +701,36 @@ test('contadores largos apilan etiqueta y cifra en tablet vertical y usan iconos
     }
 });
 
-test('el panel de alertas sigue el encabezado visual compartido y conserva su etiqueta accesible', () => {
-    assert.match(view, /<section id="panelAlertasDetalle"[^>]*aria-labelledby="tituloAlertasDetalle">\s*<div class="movimiento-panel__heading"><span class="movimiento-panel__icon"><i class="fa-solid fa-bell" aria-hidden="true"><\/i><\/span>\s*<div>\s*<h5 id="tituloAlertasDetalle">Alertas y acciones de seguimiento<\/h5>\s*<p>Consulta las alertas y el estado de los bienes/);
+test('el panel de alertas conserva su etiqueta accesible y los KPI llevan al detalle', () => {
+    assert.match(view, /<section id="panelAlertasDetalle"[^>]*aria-labelledby="tituloAlertasDetalle">/);
+    assert.match(view, /id="tituloAlertasDetalle"[^>]*>Alertas y acciones de seguimiento</);
+    for (const categoria of ['porVencer', 'vencidos', 'investigacion', 'revision']) {
+        assert.match(view, new RegExp(`data-ir-alerta="${categoria}"`));
+    }
+    assert.match(source, /querySelectorAll\('\[data-ir-alerta\]'\)/);
 });
 
 test('las alertas enfocan el ID del préstamo en su columna buscable y esperan la pestaña visible', () => {
     assert.match(source, /prestamos\.column\(1\)\.search\(`\^\$\{idSeguro\}\$`, true, false\)\.draw\(\)/);
     assert.match(source, /prestamos\.column\(1\)\.search\(''\)\.draw\(\)/);
-    assert.match(source, /mostrarPestana\(idPestana, \(\) => \{[\s\S]*?cargas\.prestamos\?\.always\(\(\) => enfocarPrestamo\(id\)\)/);
+    assert.match(source, /mostrarPestana\(esPrestamo \? 'tabHistorial' : 'tabSeguimiento', \(\) => \{[\s\S]*?cargas.prestamos\?\.always\(\(\) => enfocarPrestamo\(id\)\)/);
 });
 
-test('el formulario de incidencia distribuye selector, tipo, descripción y acción según el ancho', () => {
-    assert.match(view, /id="frmIncidenciaBien"[^>]*>[\s\S]*?col-12">\s*<fieldset class="selector-bienes"[^>]*data-selector-source="bienIncidencia"[\s\S]*?col-12 col-md-4 col-xl-3[\s\S]*?col-12 col-md-5 col-xl-7[\s\S]*?col-12 col-md-3 col-xl-2/);
+test('el formulario de incidencia vive en el modal de operación con su selector, tipo y descripción', () => {
+    assert.match(view, /id="frmIncidenciaBien"[^>]*data-operacion-panel="incidencia"[\s\S]*?'fuente' => 'bienIncidencia'[\s\S]*?id="tipoIncidencia"[\s\S]*?id="descripcionIncidencia"/);
     assert.match(styles, /\.selector-bienes\s*\{[^}]*display:\s*grid;[^}]*gap:\s*var\(--movimientos-selector-gap\)/);
     assert.match(styles, /--movimientos-selector-gap:\s*0\.7rem/);
     assert.match(styles, /\.selector-bienes legend\s*\{[^}]*gap:\s*0\.7rem/);
     assert.match(styles, /\.selector-bienes > \.input-group,[\s\S]*?\.selector-bienes > \[data-selector-estado\]\s*\{[^}]*margin:\s*0 !important/);
 });
 
-test('Operar aplica espacios jerárquicos al selector real .movimiento-panel sin alterar Historial', () => {
+test('Operar muestra tarjetas de acción y el asistente por pasos con su indicador', () => {
     assert.match(view, /id="areaOperar"/);
-    assert.match(view, /id="frmMovimientoBien"[^>]*class="d-grid movimiento-form"/);
-    assert.match(view, /id="frmPrestamoBien"[^>]*class="d-grid movimiento-form"/);
-    assert.match(styles, /#areaOperar \.movimiento-panel > \.movimiento-panel__heading\s*\{[^}]*margin-bottom:\s*1\.25rem/);
-    assert.match(styles, /#areaOperar \.movimiento-panel > \.movimiento-form\s*\{[^}]*gap:\s*1\.15rem/);
-    assert.match(styles, /#areaOperar \.movimiento-panel \.form-label\s*\{[^}]*margin-bottom:\s*0\.5rem/);
-    assert.match(styles, /#areaOperar \.selector-bienes legend\s*\{[^}]*margin-bottom:\s*0\.2rem !important/);
-    assert.match(styles, /#areaOperar \.selector-bienes > \.form-text\s*\{[^}]*margin-bottom:\s*0\.15rem !important/);
-    assert.match(styles, /#areaOperar \.selector-bienes__seleccionados:empty\s*\{\s*display:\s*none/);
+    assert.match(view, /id="frmMovimientoBien"[^>]*data-pasos-total="3"/);
+    assert.match(view, /id="frmPrestamoBien"[^>]*data-pasos-total="3"/);
+    assert.match(movimientosCss, /\.operar-tile\s*\{/);
+    assert.match(movimientosCss, /\.pasos\s*\{/);
+    assert.match(movimientosCss, /\.selector-bienes__resultado\.is-bloqueado/);
 });
 
 test('los selectores de grupos comparten el ritmo de espaciado y las listas se adaptan en tableta', () => {
@@ -737,36 +741,23 @@ test('los selectores de grupos comparten el ritmo de espaciado y las listas se a
     assert.match(styles, /#decisionGruposDestino:not\(\[hidden\]\)\s*\{[^}]*display:\s*grid;[^}]*gap:\s*var\(--movimientos-selector-gap\)/);
 });
 
-test('Gestión operativa da una fila completa a cada selector y redistribuye los campos por breakpoint', () => {
-    assert.match(view, /id="frmRevertirMovimiento"[^>]*>[\s\S]*?col-12 col-lg-3[\s\S]*?col-12 col-lg-6[\s\S]*?col-12 col-lg-3/);
-    assert.match(view, /id="frmEstadoOperativoBien"[^>]*>[\s\S]*?col-12">\s*<fieldset class="selector-bienes"[^>]*data-selector-source="bienEstadoOperativo"[\s\S]*?col-12 col-md-4 col-xl-3[\s\S]*?col-12 col-md-5 col-xl-7[\s\S]*?col-12 col-md-3 col-xl-2/);
-    assert.match(view, /id="frmReactivarBien"[^>]*>[\s\S]*?col-12">\s*<fieldset class="selector-bienes"[^>]*data-selector-source="bienReactivar"[\s\S]*?col-12 col-md-8 col-xl-10[\s\S]*?col-12 col-md-4 col-xl-2/);
-});
-
-test('Operar unifica operaciones directas y solicitudes, y el filtro de Historial usa el estándar', () => {
-    assert.match(view, /data-modo-operacion="directo"/);
-    assert.match(view, /data-modo-operacion="pedir"/);
-    for (const operacion of ['TRASLADO', 'ENTREGA', 'CAMBIO_RESPONSABLE', 'PRESTAMO']) {
-        assert.match(view, new RegExp(`data-operacion-directa="${operacion}"`));
+test('Operar unifica todas las operaciones en tarjetas y el filtro de Historial usa el estándar', () => {
+    for (const operacion of ['traslado', 'entrega', 'cambio_responsable', 'prestamo', 'pedir', 'incidencia', 'estado', 'reactivar']) {
+        assert.match(view, new RegExp(`'op' => '${operacion}'`));
+        assert.match(source, new RegExp(`${operacion}: \\{ form:`));
     }
     assert.match(view, /@include\('partials\.solicitudesBienForm'\)/);
-    assert.match(source, /operacion === 'pedir'/);
-    for (const id of ['filtroMovimientoDependencia', 'filtroMovimientoSala']) {
-        assert.match(view, new RegExp(`class="col-12 col-sm-6 col-xl-2"><label for="${id}"`));
+    assert.match(source, /abrirOperacion\('pedir'\)/);
+    assert.match(view, /id="frmFiltroMovimientosBien" class="tabla-filtros tabla-filtros--formulario"/);
+    for (const id of ['filtroMovimientoTipo', 'filtroMovimientoDependencia', 'filtroMovimientoSala', 'filtroMovimientoPersonal']) {
+        assert.match(view, new RegExp(`id="${id}" class="form-select" aria-label=`));
     }
-    assert.match(view, /id="frmFiltroMovimientosBien" class="row g-2 mb-3 tabla-filtros/);
-    assert.match(view, /id="filtroMovimientoPersonal"[^>]*class="form-select"/);
+    assert.match(view, /id="limpiarFiltrosMovimientos"[^>]*hidden/);
 });
 
-test('encabezados, filtros de Historial y buscador conservan espacio adaptable', () => {
+test('encabezado y buscador del historial conservan espacio adaptable', () => {
     assert.match(view, /<header class="modulo-cabecera">[\s\S]*?<h4>Movimientos<\/h4>/);
-    assert.match(styles, /\.movimiento-panel__heading > div\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-width:\s*0/);
-    assert.match(styles, /#panelPrestamosHistorial > \.movimiento-panel__heading,[\s\S]*?margin-bottom:\s*var\(--movimientos-heading-gap\)/);
-    for (const id of ['filtroMovimientoDesde', 'filtroMovimientoHasta', 'filtroMovimientoTipo']) {
-        assert.match(view, new RegExp(`class="col-12 col-sm-6 col-xl-2"><label for="${id}"`));
-    }
-    assert.match(view, /id="filtroMovimientoDependencia"[^>]*class="form-select"/);
-    assert.match(view, /selector-bienes selector-bienes--filtro/);
+    assert.match(view, /selector-bienes\{\{ \$filtro \? ' selector-bienes--filtro'/);
     assert.match(styles, /\.dt-search\s*\{[^}]*position:\s*relative;[^}]*width:\s*min\(19rem, 36vw\)/);
     assert.match(styles, /\.dt-search label\s*\{[^}]*position:\s*absolute;[^}]*top:\s*50%;[^}]*transform:\s*translateY\(-50%\)/);
     assert.match(styles, /\.dt-search input\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*100%;[^}]*box-sizing:\s*border-box;[^}]*padding:\s*0\.45rem 0\.75rem 0\.45rem 2\.25rem/);

@@ -133,6 +133,13 @@
         else pintarVista();
     });
     form?.addEventListener('change', pintarVista);
+    window.addEventListener('inventra:operacion-abierta', evento => {
+        if (evento.detail?.operacion !== 'pedir') return;
+        pintarBienes();
+        if (evento.detail.idBien) $id('solBien').value = String(evento.detail.idBien);
+        pintarVista();
+        window.setTimeout(() => $id('solBuscar')?.focus({ preventScroll: true }), 300);
+    });
 
     form?.addEventListener('submit', async evento => {
         evento.preventDefault();
@@ -146,6 +153,7 @@
             $id('solMotivo').value = '';
             $id('solBien').value = '';
             await cargar();
+            window.inventraMov?.cerrarOperacion();
             window.bootstrap?.Tab.getOrCreateInstance($id('tabSolicitudes')).show();
         } catch (error) {
             avisar('error', error.message);

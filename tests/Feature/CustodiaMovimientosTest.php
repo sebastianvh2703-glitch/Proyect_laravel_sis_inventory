@@ -66,7 +66,7 @@ class CustodiaMovimientosTest extends TestCase
 
         $movimientos = $this->get('/modulo/movimientos-bienes')->assertOk();
         $movimientos->assertSee('vendor/datatables/dataTables.bootstrap5.min.css');
-        foreach (['tabOperar', 'tabSeguimiento', 'tabHistorial', 'tabGestion', 'areaOperar', 'areaSeguimiento', 'areaHistorial', 'areaGestion'] as $id) {
+        foreach (['tabOperar', 'tabSolicitudes', 'tabSeguimiento', 'tabHistorial', 'areaOperar', 'areaSolicitudes', 'areaSeguimiento', 'areaHistorial', 'modalOperacion'] as $id) {
             $movimientos->assertSee('id="' . $id . '"', false);
         }
         foreach (['frmMovimientoBien', 'frmPrestamoBien', 'detalleAlertasBienes', 'frmFiltroMovimientosBien', 'dtMovimientosBien', 'dtPrestamosBien', 'frmIncidenciaBien', 'frmEstadoOperativoBien', 'frmReactivarBien', 'frmRevertirMovimiento'] as $id) {
@@ -83,9 +83,9 @@ class CustodiaMovimientosTest extends TestCase
 
         $respuesta->assertSee('id="tabSeguimiento"', false)
             ->assertSee('id="tabHistorial"', false)
-            ->assertSee('id="areaGestion"', false)
             ->assertSee('No tiene operaciones de movimiento o préstamo disponibles.')
-            ->assertSee('No tiene acciones de gestión operativa disponibles.')
+            ->assertDontSee('data-abrir-operacion', false)
+            ->assertDontSee('id="modalOperacion"', false)
             ->assertDontSee('id="frmMovimientoBien"', false)
             ->assertDontSee('id="frmPrestamoBien"', false)
             ->assertDontSee('id="frmIncidenciaBien"', false)
@@ -134,7 +134,7 @@ class CustodiaMovimientosTest extends TestCase
         $this->assertNotNull($bien);
         $this->assertSame([
             'idBien', 'etiqueta', 'cbi', 'codigoPatrimonial', 'descripcion', 'marca',
-            'modelo', 'idSala', 'nombreSalaActual', 'gruposActuales', 'estadoCodigo',
+            'modelo', 'idSala', 'nombreSalaActual', 'gruposActuales', 'estadoCodigo', 'enPrestamo', 'responsable', 'unidad', 'estadoNombre', 'salaEnInventario',
         ], array_keys($bien));
         $this->assertArrayNotHasKey('estados', $respuesta->json());
         $this->assertSame('CBI-SELECTOR-01', $bien['cbi']);
@@ -175,6 +175,33 @@ class CustodiaMovimientosTest extends TestCase
         ], array_keys($detalle));
         $this->assertSame(['descripcion'], array_keys($detalle['bien']));
         $this->assertSame([], $detalle['grupos_snapshot']);
+    }
+
+    public function test_opciones_avisan_de_prestamo_vigente_responsable_y_sala_con_inventario_abierto(): void
+    {
+        $sesion = $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $antes = collect($sesion->getJson('/movimientos-bienes/opciones')->json('bienes'))->firstWhere('idBien', $this->bien->idBien);
+        $this->assertFalse($antes['enPrestamo']);
+        $this->assertFalse($antes['salaEnInventario']);
+        $this->assertSame('Dependencia sintética A', $antes['unidad']);
+
+        $sesion->postJson('/movimientos-bienes/prestar', [
+            'tipoDestinatario' => 'EXTERNO',
+            'nombreDestinatarioExterno' => 'Destinatario sintético',
+            'entidadExterna' => 'Entidad sintética',
+            'fechaPrevistaRetorno' => now()->addDays(2)->toDateString(),
+            'bienes' => [$this->bien->idBien],
+        ])->assertOk();
+        Inventario::create([
+            'idProgramaEstudio' => null, 'idDependencia' => $this->dependencia->idDependencia, 'idSala' => $this->sala->idSala,
+            'tipoUnidadSnapshot' => 'DEPENDENCIA', 'nombreUnidadSnapshot' => $this->dependencia->nombre,
+            'nombreSalaSnapshot' => $this->sala->nombre, 'serie' => '2026-ABIERTO', 'numero' => '90000002',
+            'fechaEntrega' => now()->toDateString(), 'st_inventario' => 'ABIERTO', 'st_registro' => true,
+        ]);
+
+        $despues = collect($sesion->getJson('/movimientos-bienes/opciones')->json('bienes'))->firstWhere('idBien', $this->bien->idBien);
+        $this->assertTrue($despues['enPrestamo']);
+        $this->assertTrue($despues['salaEnInventario']);
     }
 
     public function test_prestamos_y_alertas_devuelven_proyecciones_minimas_para_la_interfaz(): void

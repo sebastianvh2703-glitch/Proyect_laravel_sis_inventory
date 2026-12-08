@@ -97,6 +97,13 @@ class OperacionesBienController extends Controller
         $personal = Personal::query()->where('st_registro', true)->orderBy('apellido')->orderBy('nombre');
         $alcance->aplicarAmbitoPersonal($personal, $usuario);
 
+        $idsEnPrestamo = DB::table('prestamos_bien_vigentes')
+            ->whereIn('idBien', $bienes->pluck('idBien'))->pluck('idBien')->flip();
+
+        $salasEnInventario = DB::table((new \App\Models\Inventario)->getTable())
+            ->where('st_registro', true)->where('st_inventario', 'ABIERTO')
+            ->whereIn('idSala', $bienes->pluck('idSala')->unique())->pluck('idSala')->flip();
+
         return response()->json([
             'bienes' => $bienes->map(fn ($bien) => [
                 'idBien' => $bien->idBien,
@@ -113,6 +120,13 @@ class OperacionesBienController extends Controller
                     'nombre' => $grupo->nombre,
                 ])->values(),
                 'estadoCodigo' => $bien->estadoOperativo?->codigo,
+                'enPrestamo' => $idsEnPrestamo->has($bien->idBien),
+                'responsable' => $bien->custodiaVigente?->personal
+                    ? trim($bien->custodiaVigente->personal->nombre . ' ' . $bien->custodiaVigente->personal->apellido)
+                    : null,
+                'unidad' => $bien->sala?->programaEstudio?->nombre ?? $bien->sala?->dependencia?->nombre,
+                'estadoNombre' => $bien->estadoOperativo?->nombre,
+                'salaEnInventario' => $salasEnInventario->has($bien->idSala),
             ]),
             'salas' => $salas->orderBy('nombre')->get(['idSala', 'nombre', 'idDependencia']),
             'dependencias' => (function () use ($usuario, $alcance) {

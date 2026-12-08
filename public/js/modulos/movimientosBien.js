@@ -141,8 +141,9 @@ function renderGruposMovimiento(filas, tipo) {
 }
 function renderResponsablesMovimiento(filas, tipo) {
     return renderResumenMovimiento(filas, tipo, detalle => {
-        const anterior = detalle.nombrePersonalAnterior || 'Sin responsable registrado';
-        const nuevo = detalle.nombrePersonalNuevo || 'Sin responsable registrado';
+        if (!detalle.nombrePersonalAnterior && !detalle.nombrePersonalNuevo) return { texto: 'Sin responsable' };
+        const anterior = detalle.nombrePersonalAnterior || 'Sin responsable';
+        const nuevo = detalle.nombrePersonalNuevo || 'Sin responsable';
         return { texto: `${anterior} → ${nuevo}` };
     }, 'responsables');
 }
@@ -188,6 +189,11 @@ function gruposDetalleMovimiento(detalle, lado) {
     if (!lados.length) return 'Snapshot hist\u00f3rico no disponible';
     return textoGruposSnapshot(detalle, lado, lados);
 }
+function botonCorregirMovimiento(movimiento) {
+    const corregible = ['TRASLADO', 'ENTREGA', 'CAMBIO_RESPONSABLE'].includes(String(movimiento?.tipo ?? '').toUpperCase());
+    if (!corregible || !(typeof window !== 'undefined' && window.movimientosAcciones || []).includes('corregir')) return '';
+    return `<button type="button" class="btn btn-sm btn-outline-danger btn-corregir-movimiento ms-auto" data-id="${escaparTextoMovimiento(movimiento.idMovimientoBien)}" title="Registra un evento nuevo que deshace este; el original se conserva"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Corregir</button>`;
+}
 function renderDetalleMovimiento(movimiento) {
     const detalles = Array.isArray(movimiento?.detalles) ? movimiento.detalles : [];
     const bienes = detalles.length ? detalles.map(detalle => `
@@ -204,7 +210,7 @@ function renderDetalleMovimiento(movimiento) {
             </dl>
         </article>`).join('') : '<p class="movimiento-empty-value">No hay bienes asociados.</p>';
     return `<div class="movimiento-detail" id="detalle-movimiento-${escaparTextoMovimiento(movimiento?.idMovimientoBien)}">
-        <div class="movimiento-detail__heading"><strong>Detalle del movimiento #${escaparTextoMovimiento(movimiento?.idMovimientoBien)}</strong><span class="movimiento-badge movimiento-badge--neutral">${escaparTextoMovimiento(etiquetaTipoMovimiento(movimiento?.tipo))}</span></div>
+        <div class="movimiento-detail__heading"><strong>Detalle del movimiento #${escaparTextoMovimiento(movimiento?.idMovimientoBien)}</strong><span class="movimiento-badge movimiento-badge--neutral">${escaparTextoMovimiento(etiquetaTipoMovimiento(movimiento?.tipo))}</span>${botonCorregirMovimiento(movimiento)}</div>
         <dl class="movimiento-detail__fields movimiento-detail__metadata">
             ${detalleCampoMovimiento('Fecha', formatearFechaMovimiento(movimiento?.fechaMovimiento))}
             ${detalleCampoMovimiento('Registrado por', movimiento?.nombreUsuario || 'Usuario no disponible')}
@@ -540,6 +546,8 @@ function crearSelectorBienes(elemento) {
     let cargando = true;
     let error = '';
     let avisoLimite = false;
+    let motivoBloqueo = () => '';
+    const bloqueado = bien => String(motivoBloqueo(bien) || '');
 
     function actualizarConteo() {
         const cantidad = seleccion.obtener().length;
@@ -631,7 +639,9 @@ function crearSelectorBienes(elemento) {
             control.name = `${idFuente}-seleccion`;
             control.value = id;
             control.checked = idsElegidos.has(id);
-            control.disabled = cargando || error || (modo === 'multiple' && alLimite && !control.checked);
+            const motivo = bloqueado(bien);
+            control.disabled = !!motivo || cargando || error || (modo === 'multiple' && alLimite && !control.checked);
+            if (motivo) { fila.classList.add('is-bloqueado'); fila.title = motivo; }
             control.addEventListener('change', () => {
                 const cambio = seleccion.cambiar(id, control.checked);
                 const idFoco = control.id;
@@ -654,6 +664,19 @@ function crearSelectorBienes(elemento) {
                 const secundario = document.createElement('small');
                 secundario.textContent = etiqueta.secundarios.join(' · ');
                 cuerpo.append(secundario);
+            }
+            const ubicacion = [bien.nombreSalaActual, bien.unidad, bien.responsable ? `Resp.: ${bien.responsable}` : 'Sin responsable', bien.estadoNombre].filter(Boolean);
+            if (ubicacion.length) {
+                const lugar = document.createElement('small');
+                lugar.className = 'selector-bienes__lugar';
+                lugar.textContent = ubicacion.join(' · ');
+                cuerpo.append(lugar);
+            }
+            if (motivo) {
+                const aviso = document.createElement('em');
+                aviso.className = 'selector-bienes__motivo';
+                aviso.textContent = motivo;
+                cuerpo.append(aviso);
             }
             fila.append(control, cuerpo);
             resultados.append(fila);
@@ -686,6 +709,12 @@ function crearSelectorBienes(elemento) {
     }
 
     return {
+        definirBloqueo(funcion) {
+            motivoBloqueo = typeof funcion === 'function' ? funcion : () => '';
+            Array.from(fuente.options).forEach(opcion => { opcion.disabled = !!opcion.value && !!bloqueado(bienes.find(b => String(b.idBien) === opcion.value) || {}); });
+            seleccion.sincronizar(seleccion.obtener().filter(id => !bloqueado(bienes.find(b => String(b.idBien) === id) || {})));
+            actualizarFuente();
+        },
         cargar(opciones, placeholder = null) {
             const idsPrevios = seleccion.obtener();
             bienes = Array.isArray(opciones) ? opciones : [];
@@ -702,9 +731,10 @@ function crearSelectorBienes(elemento) {
                 opcion.value = String(bien.idBien);
                 const etiqueta = crearEtiquetaBien(bien);
                 opcion.textContent = `${etiqueta.codigo} · ${etiqueta.descripcion}${etiqueta.secundarios.length ? ` · ${etiqueta.secundarios.join(' · ')}` : ''}`;
+                opcion.disabled = !!bloqueado(bien);
                 fuente.append(opcion);
             });
-            const disponibles = new Set(bienes.map(bien => String(bien.idBien)));
+            const disponibles = new Set(bienes.filter(bien => !bloqueado(bien)).map(bien => String(bien.idBien)));
             seleccion.sincronizar(idsPrevios.filter(id => disponibles.has(String(id))));
             cargando = false;
             error = '';
@@ -896,6 +926,24 @@ $(function () {
         }
     });
 
+    const ESTADOS_LIBRES = ['DISPONIBLE', 'ASIGNADO'];
+    const ESTADOS_INCIDENCIA = ['EN_INVESTIGACION', 'PERDIDA_CONFIRMADA', 'ROBO_CONFIRMADO'];
+    const baseBloqueo = bien => bien.enPrestamo ? 'Tiene un préstamo vigente: registre primero la devolución.'
+        : bien.salaEnInventario ? 'Su sala tiene un inventario abierto: espere a que se cierre.' : '';
+    function definirBloqueosSelectores() {
+        const tipo = $('#tipoMovimientoBien').val();
+        const poner = (id, fn) => selectoresBienes.get(id)?.definirBloqueo(fn);
+        poner('bienesMovimiento', bien => baseBloqueo(bien)
+            || (tipo !== 'TRASLADO' && !ESTADOS_LIBRES.includes(bien.estadoCodigo) ? `Su estado (${bien.estadoNombre || 'no disponible'}) no permite asignar responsable.` : ''));
+        poner('bienesPrestamo', bien => baseBloqueo(bien)
+            || (!ESTADOS_LIBRES.includes(bien.estadoCodigo) ? `Su estado (${bien.estadoNombre || 'no disponible'}) no permite prestarlo.` : ''));
+        poner('bienIncidencia', bien => bien.salaEnInventario ? baseBloqueo(bien)
+            : bien.estadoCodigo === 'EN_INVESTIGACION' ? 'Ya tiene una investigación abierta.' : '');
+        poner('bienEstadoOperativo', bien => baseBloqueo(bien)
+            || (ESTADOS_INCIDENCIA.includes(bien.estadoCodigo) ? 'Resuelva primero la incidencia.' : '')
+            || (['EN_REVISION', 'EN_MANTENIMIENTO'].includes(bien.estadoCodigo) ? 'Ya está fuera de uso: use Reactivar para devolverlo.' : ''));
+        poner('bienReactivar', bien => baseBloqueo(bien));
+    }
     function poblarSelectorBienes(idFuente, filas, placeholder = null) {
         selectoresBienes.get(idFuente)?.cargar(filas, placeholder);
     }
@@ -915,7 +963,7 @@ $(function () {
     }
     function cargarOpciones() {
         const solicitud = controlOpciones.nueva();
-        $('#estadoOpcionesMovimientos').text('Cargando opciones de movimientos…').attr('aria-busy', 'true');
+        $('#estadoOpcionesMovimientos').text('Cargando opciones de movimientos…').removeClass('visually-hidden').attr('aria-busy', 'true');
         $('#reintentarOpcionesMovimientos').prop('hidden', true);
         selectoresBienes.forEach(selector => selector.iniciarCarga());
         $('#frmMovimientoBien, #frmPrestamoBien').attr('aria-busy', 'true');
@@ -925,6 +973,7 @@ $(function () {
             salas = r.salas || [];
             dependencias = r.dependencias || [];
             personales = r.personal || [];
+            definirBloqueosSelectores();
             poblarSelectorBienes('bienesMovimiento', datosBienes);
             actualizarResumenGruposActuales();
             poblarSelectorBienes('bienesPrestamo', datosBienes);
@@ -944,91 +993,95 @@ $(function () {
             const $personal = $('#personalDestinoMovimiento, #personalPrestamo').empty();
             $personal.append($('<option>', { value: '', text: 'Seleccione Personal' }));
             personales.forEach(p => $personal.append($('<option>', { value: p.idPersonal, text: p.nombre })));
-            $('#estadoOpcionesMovimientos').text('Opciones listas.').removeClass('text-danger').addClass('text-muted').attr('aria-busy', 'false');
+            $('#estadoOpcionesMovimientos').text('Opciones listas.').removeClass('text-danger').addClass('text-muted visually-hidden').attr('aria-busy', 'false');
             $('#reintentarOpcionesMovimientos').prop('hidden', true);
             $('#frmMovimientoBien, #frmPrestamoBien').attr('aria-busy', 'false');
         }).fail(xhr => {
             if (!controlOpciones.esActual(solicitud)) return;
             selectoresBienes.forEach(selector => selector.fallo());
-            $('#estadoOpcionesMovimientos').text('No se pudieron cargar las opciones. Actualice la sección para reintentar.').removeClass('text-muted').addClass('text-danger').attr('aria-busy', 'false');
+            $('#estadoOpcionesMovimientos').text('No se pudieron cargar las opciones. Actualice la sección para reintentar.').removeClass('text-muted visually-hidden').addClass('text-danger').attr('aria-busy', 'false');
             $('#reintentarOpcionesMovimientos').prop('hidden', false);
             $('#frmMovimientoBien, #frmPrestamoBien').attr('aria-busy', 'false');
             notificarSeguro('error', xhr.responseJSON?.message || 'No se pudieron cargar los datos del módulo.');
         });
     }
-    function elegirOperacionDirecta(operacion) {
-        const esPrestamo = operacion === 'PRESTAMO';
-        const panelMov = document.getElementById('panelOperacionMovimiento');
-        const panelPre = document.getElementById('panelOperacionPrestamo');
-        if (panelMov) panelMov.hidden = esPrestamo;
-        if (panelPre) panelPre.hidden = !esPrestamo;
-        document.querySelectorAll('[data-operacion-directa]').forEach(chip => {
-            const activo = chip.dataset.operacionDirecta === operacion;
-            chip.classList.toggle('is-active', activo);
-            chip.setAttribute('aria-pressed', activo ? 'true' : 'false');
-        });
-        const selectorTipo = document.getElementById('tipoMovimientoBien');
-        if (!esPrestamo && selectorTipo && selectorTipo.value !== operacion) {
-            selectorTipo.value = operacion;
-            $(selectorTipo).trigger('change');
+    // ---- Operaciones guiadas (modal) ----
+    const modalOperacionEl = document.getElementById('modalOperacion');
+    const OPERACIONES = {
+        traslado: { form: 'frmMovimientoBien', tipo: 'TRASLADO', icono: 'arrow-left-right', titulo: 'Trasladar bienes', sub: 'Cambio permanente de sala. Es la única vía para mover un bien.', fuente: 'bienesMovimiento', enviar: 'Registrar traslado', ayuda: 'Elija los bienes que cambian de sala. En el paso siguiente indicará la sala de destino y sus grupos.' },
+        entrega: { form: 'frmMovimientoBien', tipo: 'ENTREGA', icono: 'person-check', titulo: 'Entregar a un responsable', sub: 'Asigna quién se hace cargo del bien.', fuente: 'bienesMovimiento', enviar: 'Registrar entrega', ayuda: 'Elija los bienes que se entregan. Solo bienes disponibles o asignados, sin préstamo vigente.' },
+        cambio_responsable: { form: 'frmMovimientoBien', tipo: 'CAMBIO_RESPONSABLE', icono: 'person-gear', titulo: 'Cambiar de responsable', sub: 'Pasa la custodia a otra persona.', fuente: 'bienesMovimiento', enviar: 'Registrar cambio', ayuda: 'Elija los bienes cuya custodia pasa a otra persona.' },
+        prestamo: { form: 'frmPrestamoBien', icono: 'clock-history', titulo: 'Prestar bienes', sub: 'Entrega temporal con fecha de retorno.', fuente: 'bienesPrestamo' },
+        pedir: { form: 'frmSolicitudBien', icono: 'send', titulo: 'Pedir a otra sala', sub: 'Su encargado decide y se le avisa.', fuente: null },
+        incidencia: { form: 'frmIncidenciaBien', icono: 'exclamation-triangle', titulo: 'Reportar pérdida o robo', sub: 'Abre una investigación y bloquea el bien.', fuente: 'bienIncidencia' },
+        estado: { form: 'frmEstadoOperativoBien', icono: 'tools', titulo: 'Revisión o mantenimiento', sub: 'Retira el bien de uso con su motivo.', fuente: 'bienEstadoOperativo' },
+        reactivar: { form: 'frmReactivarBien', icono: 'check-circle', titulo: 'Reactivar un bien', sub: 'Devuelve al uso un bien ya revisado.', fuente: 'bienReactivar' },
+    };
+    let operacionActual = null;
+    function abrirOperacion(operacion, idBien = null) {
+        const cfg = OPERACIONES[operacion];
+        const form = cfg && document.getElementById(cfg.form);
+        if (!cfg || !modalOperacionEl || !form) {
+            notificarSeguro('warning', 'Su rol no permite esta operación. Puede pedirla a la sala del bien.');
+            return false;
         }
+        operacionActual = operacion;
+        modalOperacionEl.querySelectorAll('[data-operacion-panel]').forEach(panel => { panel.hidden = panel !== form; });
+        document.getElementById('modalOperacionTitulo').textContent = cfg.titulo;
+        document.getElementById('modalOperacionSubtitulo').textContent = cfg.sub;
+        document.getElementById('modalOperacionIcono').className = `bi bi-${cfg.icono}`;
+        form.reset();
+        if (cfg.tipo) {
+            $('#tipoMovimientoBien').val(cfg.tipo).trigger('change');
+            form.querySelector('[data-ayuda-texto]').textContent = cfg.ayuda;
+            const etiqueta = form.querySelector('[data-submit-label]');
+            if (etiqueta) etiqueta.textContent = cfg.enviar;
+            $('#salaDestinoMovimiento').trigger('change');
+        }
+        $('#tipoDestinatarioPrestamo').trigger('change');
+        definirBloqueosSelectores();
+        window.inventraGuiada?.iniciar(form);
+        bootstrap.Modal.getOrCreateInstance(modalOperacionEl).show();
+        let preseleccionado = false;
+        if (idBien && cfg.fuente) {
+            preseleccionado = !!selectoresBienes.get(cfg.fuente)?.seleccionar(idBien);
+            if (!preseleccionado) notificarSeguro('warning', 'El bien indicado no está disponible para esta operación en su ámbito o tiene un bloqueo.');
+        }
+        if (preseleccionado && form.dataset.pasosTotal) window.inventraGuiada?.ir(form, 2);
+        window.dispatchEvent(new CustomEvent('inventra:operacion-abierta', { detail: { operacion, idBien, form } }));
+        return true;
     }
-    document.querySelectorAll('[data-operacion-directa]').forEach(chip => {
-        chip.addEventListener('click', () => elegirOperacionDirecta(chip.dataset.operacionDirecta));
-    });
-    (() => {
-        const primero = document.querySelector('[data-operacion-directa]');
-        if (primero) elegirOperacionDirecta(primero.dataset.operacionDirecta);
-    })();
-    function activarModoOperacion(modo) {
-        const directo = document.getElementById('modoDirecto');
-        const pedir = document.getElementById('modoPedir');
-        if (!directo || !pedir) return;
-        directo.hidden = modo !== 'directo';
-        pedir.hidden = modo !== 'pedir';
-        document.querySelectorAll('[data-modo-operacion]').forEach(boton => {
-            const activo = boton.dataset.modoOperacion === modo;
-            boton.classList.toggle('is-active', activo);
-            boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
-        });
+    function cerrarOperacion() {
+        if (modalOperacionEl) bootstrap.Modal.getOrCreateInstance(modalOperacionEl).hide();
     }
-    document.querySelectorAll('[data-modo-operacion]').forEach(boton => {
-        boton.addEventListener('click', () => activarModoOperacion(boton.dataset.modoOperacion));
+    function operacionExitosa() {
+        cerrarOperacion();
+        listar();
+        cargarOpciones();
+    }
+    document.querySelectorAll('[data-abrir-operacion]').forEach(tile => {
+        tile.addEventListener('click', () => abrirOperacion(tile.dataset.abrirOperacion));
     });
     document.querySelectorAll('[data-ir-a-pedir]').forEach(boton => {
-        boton.addEventListener('click', () => {
-            mostrarPestana('tabOperar', () => {
-                activarModoOperacion('pedir');
-                document.getElementById('solBuscar')?.focus();
-            });
-        });
+        boton.addEventListener('click', () => abrirOperacion('pedir'));
     });
-    // Enlace desde Bienes: ?operacion=traslado&bien=ID abre Operar con el bien ya elegido.
+    $('#tipoMovimientoBien').on('change.bloqueos', definirBloqueosSelectores);
+    window.inventraMov = {
+        abrirOperacion,
+        cerrarOperacion,
+        operacionExitosa,
+        datos: () => ({ bienes: datosBienes, salas, personales }),
+        selector: id => selectoresBienes.get(id),
+        actual: () => operacionActual,
+    };
+    // Enlace desde Bienes u otros módulos: ?operacion=traslado|entrega|cambio_responsable|prestamo|pedir|incidencia|estado|reactivar&bien=ID
     let enlaceOperacionAplicado = false;
     function aplicarEnlaceOperacion(idBien) {
         if (enlaceOperacionAplicado) return;
         const operacion = new URLSearchParams(window.location.search).get('operacion');
-        if (!operacion) return;
+        if (!operacion || !OPERACIONES[operacion]) return;
         enlaceOperacionAplicado = true;
-        if (operacion === 'pedir') {
-            mostrarPestana('tabOperar', () => activarModoOperacion('pedir'));
-            return;
-        }
-        const tipo = { traslado: 'TRASLADO', entrega: 'ENTREGA', cambio_responsable: 'CAMBIO_RESPONSABLE' }[operacion];
-        const selectorTipo = document.getElementById('tipoMovimientoBien');
-        if (!tipo || !selectorTipo) return;
-        const permitido = [...selectorTipo.options].some(opcion => opcion.value === tipo);
-        if (!permitido) {
-            notificarSeguro('warning', 'Su rol no permite registrar esta operación directamente. Puede pedirla a la sala del bien.');
-            mostrarPestana('tabOperar', () => activarModoOperacion(document.getElementById('modoPedir') ? 'pedir' : 'directo'));
-            return;
-        }
-        activarModoOperacion('directo');
-        elegirOperacionDirecta(tipo);
-        if (idBien && !selectoresBienes.get('bienesMovimiento')?.seleccionar(idBien)) {
-            notificarSeguro('warning', 'El bien indicado no está disponible para esta operación en su ámbito.');
-        }
-        document.getElementById('salaDestinoMovimiento')?.focus();
+        abrirOperacion(operacion, idBien);
     }
     function listar() {
         const solicitudMovimientos = ++solicitudesListado.movimientos;
@@ -1251,7 +1304,7 @@ $(function () {
         ['#cantidadPorVencer', '#cantidadVencidos', '#cantidadInvestigacion', '#cantidadRevision'].forEach((selector, indice) => {
             $(selector).text(resultado.valores[indice]);
         });
-        $('#estadoAlertasBienes').text(resultado.mensaje).attr('aria-busy', resultado.ocupado ? 'true' : 'false');
+        $('#estadoAlertasBienes').text(resultado.mensaje).attr('aria-busy', resultado.ocupado ? 'true' : 'false').toggleClass('visually-hidden', estado === 'disponible');
     }
 
     function mostrarPestana(idBoton, alMostrar = () => {}) {
@@ -1313,30 +1366,49 @@ $(function () {
 
     function aplicarEnlaceAlerta(cargas, categoria, id) {
         const esPrestamo = categoria === 'porVencer' || categoria === 'vencidos';
-        const permisoGestion = acciones.has(categoria === 'revision' ? 'cambiar_estado_operativo' : 'registrar_incidencia');
-        const idPestana = esPrestamo ? 'tabHistorial'
-            : categoria === 'revision' && permisoGestion ? 'tabGestion' : 'tabSeguimiento';
-        mostrarPestana(idPestana, () => {
+        mostrarPestana(esPrestamo ? 'tabHistorial' : 'tabSeguimiento', () => {
             if (esPrestamo) {
+                activarHistorial('prestamos');
                 cargas.prestamos?.always(() => enfocarPrestamo(id));
                 return;
             }
-
-            if (categoria === 'revision' && permisoGestion) {
-                cargas.opciones?.always(() => {
-                    const selector = selectoresBienes.get('bienEstadoOperativo');
-                    if (selector?.seleccionar(id)) {
-                        document.getElementById('buscarBienEstadoOperativo')?.closest('fieldset')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    } else {
-                        mostrarPestana('tabSeguimiento', () => enfocarAlerta(categoria, id));
-                    }
-                });
-                return;
-            }
-
             cargas.alertas?.always(() => enfocarAlerta(categoria, id));
         });
     }
+    document.querySelectorAll('[data-ir-alerta]').forEach(boton => {
+        boton.addEventListener('click', () => {
+            const categoria = boton.dataset.irAlerta;
+            if (categoria === 'porVencer' || categoria === 'vencidos') {
+                mostrarPestana('tabHistorial', () => {
+                    activarHistorial('prestamos');
+                    $('#filtroPrestamoEstado').val(categoria === 'vencidos' ? 'Vencido' : 'VIGENTE').trigger('change');
+                });
+            } else {
+                mostrarPestana('tabSeguimiento', () => document.getElementById('detalleAlertasBienes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+            }
+        });
+    });
+    function activarHistorial(cual) {
+        document.querySelectorAll('[data-historial]').forEach(boton => {
+            const activo = boton.dataset.historial === cual;
+            boton.classList.toggle('is-active', activo);
+            boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        });
+        const panelMov = document.getElementById('panelMovimientosHistorial');
+        const panelPre = document.getElementById('panelPrestamosHistorial');
+        if (panelMov) panelMov.hidden = cual !== 'movimientos';
+        if (panelPre) panelPre.hidden = cual !== 'prestamos';
+        programarAjusteTablasHistorial();
+    }
+    document.querySelectorAll('[data-historial]').forEach(boton => {
+        boton.addEventListener('click', () => activarHistorial(boton.dataset.historial));
+    });
+    $('#filtroPrestamoEstado').on('change', function () {
+        const valor = $(this).val();
+        prestamos.column(6).search(valor, false, true).draw();
+        $('#limpiarFiltroPrestamo').prop('hidden', !valor);
+    });
+    $('#limpiarFiltroPrestamo').on('click', () => $('#filtroPrestamoEstado').val('').trigger('change'));
 
     function obtenerFocoInicial() {
         const parametros = new URLSearchParams(window.location.search);
@@ -1352,10 +1424,23 @@ $(function () {
         poblarSelect('#filtroMovimientoSala', filas, 'idSala', 'nombre', 'Todas');
     }
     $('#filtroMovimientoDependencia').on('change', actualizarSalasFiltro);
+    function actualizarLimpiarFiltros() {
+        const activo = ['#filtroMovimientoDesde', '#filtroMovimientoHasta', '#filtroMovimientoTipo', '#filtroMovimientoDependencia', '#filtroMovimientoSala', '#filtroMovimientoBien', '#filtroMovimientoPersonal']
+            .some(selector => !!$(selector).val());
+        $('#limpiarFiltrosMovimientos').prop('hidden', !activo);
+        const detalles = document.getElementById('detallesFiltroBien');
+        if (detalles && $('#filtroMovimientoBien').val()) detalles.open = true;
+    }
     $('#frmFiltroMovimientosBien').on('submit', function (e) { e.preventDefault(); listar(); });
+    $('#frmFiltroMovimientosBien').on('change', 'select, input[type="date"]', function () {
+        actualizarLimpiarFiltros();
+        if (this.id !== 'filtroMovimientoDependencia') listar();
+    });
+    $('#filtroMovimientoDependencia').on('change', function () { actualizarLimpiarFiltros(); listar(); });
     $('#limpiarFiltrosMovimientos').on('click', function () {
         $('#frmFiltroMovimientosBien')[0].reset();
         actualizarSalasFiltro();
+        actualizarLimpiarFiltros();
         listar();
     });
 
@@ -1605,7 +1690,7 @@ $(function () {
             // JSON conserva la lista vacía de "sin grupo"; $.post la omitiría.
             $.ajax({ url: window.movimientosUrls.registrar, method: 'POST', contentType: 'application/json', data: JSON.stringify(payload) }).done(r => {
                 notificarSeguro('success', r.men || 'Movimiento registrado.');
-                this.reset(); cambiarCamposMovimiento(); cargarGruposDestino(); listar(); cargarOpciones();
+                this.reset(); cambiarCamposMovimiento(); cargarGruposDestino(); operacionExitosa();
             }).fail(xhr => notificarSeguro('error', xhr.responseJSON?.message || Object.values(xhr.responseJSON?.errors || {}).flat().join(' ') || 'No se pudo registrar el movimiento.'))
                 .always(finalizarEnvio);
         });
@@ -1626,7 +1711,7 @@ $(function () {
             const finalizarEnvio = iniciarEnvioFormularioUnico(this, 'Creando préstamo...');
             if (!finalizarEnvio) return;
             $.post(window.movimientosUrls.prestar, payload).done(r => {
-                notificarSeguro('success', r.men || 'Préstamo creado.'); this.reset(); listar(); cargarOpciones();
+                notificarSeguro('success', r.men || 'Préstamo creado.'); this.reset(); operacionExitosa();
             }).fail(xhr => notificarSeguro('error', xhr.responseJSON?.message || Object.values(xhr.responseJSON?.errors || {}).flat().join(' ') || 'No se pudo registrar el préstamo.'))
                 .always(finalizarEnvio);
         });
@@ -1637,7 +1722,7 @@ $(function () {
             const finalizarEnvio = iniciarEnvioFormularioUnico(this, 'Registrando incidencia...');
             if (!finalizarEnvio) return;
             $.post(window.movimientosUrls.incidencia, { idBien: $('#bienIncidencia').val(), tipo: $('#tipoIncidencia').val(), descripcion: $('#descripcionIncidencia').val() })
-                .done(r => { notificarSeguro('success', r.men || 'Incidencia registrada.'); this.reset(); listar(); cargarOpciones(); })
+                .done(r => { notificarSeguro('success', r.men || 'Incidencia registrada.'); this.reset(); operacionExitosa(); })
                 .fail(xhr => notificarSeguro('error', extraerMensajeErrorMovimiento(xhr, 'No se pudo registrar la incidencia.')))
                 .always(finalizarEnvio);
         });
@@ -1675,7 +1760,7 @@ $(function () {
                 motivo: $('#motivoEstadoOperativo').val()
             }).done(r => {
                 notificarSeguro('success', r.men || 'Estado operativo actualizado.');
-                this.reset(); listar(); cargarOpciones();
+                this.reset(); operacionExitosa();
             }).fail(xhr => notificarSeguro('error', xhr.responseJSON?.message || Object.values(xhr.responseJSON?.errors || {}).flat().join(' ') || 'No se pudo cambiar el estado operativo.'))
                 .always(finalizarEnvio);
         });
@@ -1686,7 +1771,7 @@ $(function () {
             const finalizarEnvio = iniciarEnvioFormularioUnico(this, 'Reactivando bien...');
             if (!finalizarEnvio) return;
             $.post(window.movimientosUrls.reactivar, { idBien: $('#bienReactivar').val(), motivo: $('#motivoReactivar').val() })
-                .done(r => { notificarSeguro('success', r.men || 'Bien reactivado.'); this.reset(); listar(); cargarOpciones(); })
+                .done(r => { notificarSeguro('success', r.men || 'Bien reactivado.'); this.reset(); operacionExitosa(); })
                 .fail(xhr => notificarSeguro('error', xhr.responseJSON?.message || Object.values(xhr.responseJSON?.errors || {}).flat().join(' ') || 'No se pudo reactivar el bien.'))
                 .always(finalizarEnvio);
         });
@@ -1701,12 +1786,19 @@ $(function () {
                     motivo: $('#motivoRevertirMovimiento').val()
                 }).done(r => {
                     notificarSeguro('success', r.men || 'Corrección registrada.');
-                    $('#frmRevertirMovimiento')[0].reset(); listar(); cargarOpciones();
+                    $('#frmRevertirMovimiento')[0].reset();
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCorregir')).hide();
+                    listar(); cargarOpciones();
                 }).fail(xhr => notificarSeguro('error', extraerMensajeErrorMovimiento(xhr, 'No se pudo registrar la corrección.')))
                     .always(finalizarEnvio);
             });
         });
 
+        $('#dtMovimientosBien').on('click', '.btn-corregir-movimiento', function () {
+            $('#idMovimientoRevertir').val($(this).data('id'));
+            $('#motivoRevertirMovimiento').val('');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCorregir')).show();
+        });
         $('#dtPrestamosBien tbody').on('click', '.btn-extender-prestamo', function () {
             $('#idPrestamoAccion').val($(this).data('id'));
             $('#nuevaFechaPrestamo').val('');
@@ -1750,5 +1842,6 @@ $(function () {
     const cargasListado = listar();
     const focoInicial = obtenerFocoInicial();
     if (focoInicial) aplicarEnlaceAlerta({ ...cargasListado, opciones: cargaOpciones }, focoInicial.categoria, focoInicial.id);
-    if (new URLSearchParams(window.location.search).get('seccion') === 'seguimiento') mostrarPestana('tabSeguimiento');
+    const seccionInicial = new URLSearchParams(window.location.search).get('seccion');
+    if (['seguimiento', 'solicitudes', 'historial'].includes(seccionInicial)) mostrarPestana({ seguimiento: 'tabSeguimiento', solicitudes: 'tabSolicitudes', historial: 'tabHistorial' }[seccionInicial]);
 });
