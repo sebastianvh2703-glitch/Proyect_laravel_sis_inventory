@@ -10,6 +10,8 @@ use App\Models\Programa_Estudio;
 use App\Models\Sala;
 use App\Models\Usuario;
 use App\Services\AlcanceOrganizacional;
+use App\Services\ReporteBienesService;
+use App\Services\ReporteExcelWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -258,17 +260,22 @@ class ReporteController extends Controller
 
         $this->agregarNombresGruposHistoricos($detalles);
 
-        $sheet = $this->generarLibroInventario($inventario, $detalles);
+        $modelo = app(ReporteBienesService::class)->deInventario($inventario, $detalles);
 
-        $writer = new Xlsx($sheet);
-        $tempFile = tempnam(sys_get_temp_dir(), 'inventario_');
+        return $this->descargarExcel($modelo);
+    }
+
+    protected function descargarExcel(array $modelo)
+    {
+        $writer = new Xlsx(app(ReporteExcelWriter::class)->libro($modelo));
+        $tempFile = tempnam(sys_get_temp_dir(), 'reporte_');
         $writer->save($tempFile);
         $contenido = file_get_contents($tempFile);
         unlink($tempFile);
 
         return response($contenido, 200)
             ->header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-            ->header('Content-Disposition', 'attachment; filename="' . $this->nombreArchivoInventario($inventarios) . '"');
+            ->header('Content-Disposition', 'attachment; filename="' . $modelo['archivo'] . '.xlsx"');
     }
 
     public function imprimirReporte(Request $request)
@@ -297,10 +304,10 @@ class ReporteController extends Controller
             $this->agregarNombresGruposHistoricos($detalles);
         }
 
+        abort_unless($inventarioSeleccionado, 404, 'No hay un inventario para imprimir.');
+
         return view('reportes.imprimir', [
-            'inventarios' => $inventarios,
-            'inventarioSeleccionado' => $inventarioSeleccionado,
-            'detalles' => $detalles,
+            'm' => app(ReporteBienesService::class)->deInventario($inventarioSeleccionado, $detalles),
         ]);
     }
 
@@ -313,240 +320,5 @@ class ReporteController extends Controller
             }
             $detalle->setAttribute('nombreGruposHistoricos', $nombres->implode(', '));
         }
-    }
-
-    protected function generarLibroInventario(array $inventario, $detalles): Spreadsheet
-    {
-        $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-
-        $widths = [
-            'A' => 7.14,
-            'B' => 4,
-            'C' => 10.86,
-            'D' => 9.14,
-            'E' => 10.86,
-            'F' => 10.43,
-            'G' => 23,
-            'H' => 17.14,
-            'I' => 15,
-            'J' => 24.57,
-            'K' => 9,
-            'L' => 32,
-        ];
-        $widths['I'] = 16;
-        $widths['J'] = 12;
-
-        foreach ($widths as $columna => $ancho) {
-            $sheet->getColumnDimension($columna)->setWidth($ancho);
-        }
-
-        $institucion = Institucion::predeterminadaDelUsuario((int) session('idUsuario', 0)) ?? Institucion::query()->first();
-        $nombreInstitucion = $institucion?->nombre ?? 'INSTITUCIÓN';
-        $nombreSala = $inventario['nombreSalaSnapshot'] ?? $inventario['sala']['nombre'] ?? 'No asignada';
-        $programa = $inventario['nombreUnidadSnapshot']
-            ?? $inventario['programa_estudio']['nombre']
-            ?? $inventario['programaEstudio']['nombre']
-            ?? $inventario['dependencia']['nombre']
-            ?? 'No asignado';
-        $coordinador = trim((string) ($inventario['nombreCoordinadorArea'] ?? ''))
-            ?: (!empty($inventario['idCoordinadorArea']) ? 'No registrado' : 'No asignado');
-        $responsableEntrega = trim((string) ($inventario['nombreAsistenteAreaT1'] ?? ''))
-            ?: (!empty($inventario['idAsistenteAreaT1']) ? 'No registrado' : 'No asignado');
-        $asistenteT2 = trim((string) ($inventario['nombreAsistenteAreaT2'] ?? ''))
-            ?: (!empty($inventario['idAsistenteAreaT2']) ? 'No registrado' : 'No asignado');
-        $fechaEntrega = !empty($inventario['fechaEntrega'])
-            ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('Y-m-d')
-            : now()->toDateString();
-        $fechaCierre = !empty($inventario['fechaCierre'])
-            ? \Carbon\Carbon::parse($inventario['fechaCierre'])->format('d/m/Y H:i')
-            : 'No registrada';
-        $fechaAnulacion = !empty($inventario['fechaAnulacion'])
-            ? \Carbon\Carbon::parse($inventario['fechaAnulacion'])->format('d/m/Y H:i')
-            : 'No registrada';
-
-        $sheet->mergeCells('B2:E5');
-        $sheet->mergeCells('G2:L5');
-        $this->setTextoSeguro($sheet, 'B2', $nombreInstitucion);
-        $this->setTextoSeguro($sheet, 'G2', 'INVENTARIO DE ' . strtoupper($nombreSala));
-        $sheet->getStyle('B2:E5')->applyFromArray([
-            'font' => ['bold' => true, 'size' => 12],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-        ]);
-        $sheet->getStyle('G2:L5')->applyFromArray([
-            'font' => ['bold' => true, 'size' => 16],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-        ]);
-
-        $sheet->setCellValue('B8', 'Docente responsable');
-        $sheet->setCellValue('D8', 'Cargo');
-        $sheet->setCellValue('E8', 'Coordinador de área');
-        $sheet->mergeCells('E8:H8');
-        $this->setTextoSeguro($sheet, 'E8', $coordinador);
-        $sheet->setCellValue('J8', 'Cargo');
-        $sheet->mergeCells('J8:L8');
-        $this->setTextoSeguro($sheet, 'J8', 'Responsable entrega');
-
-        $sheet->setCellValue('B10', 'Responsable entrega');
-        $sheet->setCellValue('D10', 'Cargo');
-        $sheet->mergeCells('E10:H10');
-        $this->setTextoSeguro($sheet, 'E10', $responsableEntrega);
-        $sheet->setCellValue('J10', 'Fecha de entrega');
-        $sheet->mergeCells('K10:L10');
-        $this->setTextoSeguro($sheet, 'K10', $fechaEntrega);
-
-        $sheet->setCellValue('B11', 'Asistente T2');
-        $sheet->mergeCells('C11:H11');
-        $this->setTextoSeguro($sheet, 'C11', $asistenteT2);
-
-        $sheet->setCellValue('B12', 'Sala');
-        $sheet->mergeCells('C12:D12');
-        $this->setTextoSeguro($sheet, 'C12', $nombreSala);
-        $sheet->setCellValue('F12', 'Unidad');
-        $sheet->mergeCells('G12:L12');
-        $this->setTextoSeguro($sheet, 'G12', $programa);
-
-        $sheet->setCellValue('B13', 'Fecha de cierre');
-        $sheet->mergeCells('C13:F13');
-        $this->setTextoSeguro($sheet, 'C13', $fechaCierre);
-        $sheet->setCellValue('G13', 'Fecha de anulación');
-        $sheet->mergeCells('H13:L13');
-        $this->setTextoSeguro($sheet, 'H13', $fechaAnulacion);
-
-        if (!empty($inventario['observacion'] ?? '')) {
-            $sheet->mergeCells('B14:L14');
-            $this->setTextoSeguro($sheet, 'B14', 'Observación: ' . $inventario['observacion']);
-            $sheet->getStyle('B14:L14')->applyFromArray([
-                'font' => ['italic' => true, 'size' => 9],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFF5F5F5']],
-                'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
-            ]);
-        }
-
-        $cabecera = ['N°', 'CBI', 'DESCRIPCIÓN', 'MARCA', 'MODELO', 'SERIE/MEDIDA', 'ESTADO', 'OTRAS ESPECIFICACIONES', 'CÓDIGO PATRIMONIAL', 'COLOR'];
-        $filaCabecera = 16;
-        foreach ($cabecera as $indice => $titulo) {
-            $columna = chr(65 + $indice);
-            $sheet->setCellValue($columna . $filaCabecera, $titulo);
-            $sheet->getStyle($columna . $filaCabecera)->applyFromArray([
-                'font' => ['bold' => true, 'color' => ['argb' => Color::COLOR_BLACK]],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFC0C0C0']],
-                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-            ]);
-        }
-
-        $fila = $filaCabecera + 1;
-        $agrupado = $detalles->groupBy(fn ($detalle) => $detalle->nombreGruposHistoricos ?: 'OTROS BIENES');
-
-        foreach ($agrupado as $grupo => $items) {
-            if ($grupo !== 'OTROS BIENES') {
-                $sheet->mergeCells('G' . $fila . ':J' . $fila);
-                $this->setTextoSeguro($sheet, 'G' . $fila, strtoupper($grupo));
-                $sheet->getStyle('G' . $fila . ':J' . $fila)->applyFromArray([
-                    'font' => ['bold' => true],
-                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFFBD4B4']],
-                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-                ]);
-                $fila++;
-            }
-
-            foreach ($items as $indice => $detalle) {
-                $sheet->setCellValue('A' . $fila, $indice + 1);
-                $this->setTextoSeguro($sheet, 'B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
-                $this->setTextoSeguro($sheet, 'C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
-                $this->setTextoSeguro($sheet, 'D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
-                $this->setTextoSeguro($sheet, 'E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
-                $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
-                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->condicionFisicaSnapshot ?: $detalle->nombreEstado, 'Sin estado'));
-                $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
-                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, 'S/N'));
-                $this->setTextoSeguro($sheet, 'J' . $fila, $this->valorReporte($detalle->color, ''));
-                $sheet->getStyle('A' . $fila . ':J' . $fila)->applyFromArray([
-                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-                    'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-                ]);
-                $fila++;
-            }
-        }
-
-        if ($agrupado->has('OTROS BIENES')) {
-            $sheet->mergeCells('G' . $fila . ':J' . $fila);
-            $this->setTextoSeguro($sheet, 'G' . $fila, 'OTROS BIENES');
-            $sheet->getStyle('G' . $fila . ':J' . $fila)->applyFromArray([
-                'font' => ['bold' => true],
-                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFFBD4B4']],
-                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-            ]);
-            $fila++;
-
-            foreach ($agrupado['OTROS BIENES'] as $indice => $detalle) {
-                $sheet->setCellValue('A' . $fila, $indice + 1);
-                $this->setTextoSeguro($sheet, 'B' . $fila, $this->valorReporte($detalle->cbi, 'S/N'));
-                $this->setTextoSeguro($sheet, 'C' . $fila, $this->valorReporte($detalle->descripcion, 'Sin descripción'));
-                $this->setTextoSeguro($sheet, 'D' . $fila, $this->valorReporte($detalle->nombreMarca, 'S/M'));
-                $this->setTextoSeguro($sheet, 'E' . $fila, $this->valorReporte($detalle->nombreModelo, 'S/M'));
-                $this->setTextoSeguro($sheet, 'F' . $fila, $this->valorReporte($detalle->serieMedida, 'S/N'));
-                $this->setTextoSeguro($sheet, 'G' . $fila, $this->valorReporte($detalle->condicionFisicaSnapshot ?: $detalle->nombreEstado, 'Sin estado'));
-                $this->setTextoSeguro($sheet, 'H' . $fila, $this->valorReporte($detalle->otrasEspecificaciones, 'Sin especificaciones'));
-                $this->setTextoSeguro($sheet, 'I' . $fila, $this->valorReporte($detalle->codigoPatrimonial, 'S/N'));
-                $this->setTextoSeguro($sheet, 'J' . $fila, $this->valorReporte($detalle->color, ''));
-                $sheet->getStyle('A' . $fila . ':J' . $fila)->applyFromArray([
-                    'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-                    'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-                ]);
-                $fila++;
-            }
-        }
-
-        $sheet->getStyle('A1:L' . $sheet->getHighestRow())->applyFromArray([
-            'font' => ['name' => 'Arial', 'size' => 10],
-        ]);
-
-        return $spreadsheet;
-    }
-
-    /**
-     * Fuerza el contenido a texto para impedir que valores del usuario se interpreten como fórmulas de Excel.
-     */
-    protected function setTextoSeguro(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, string $celda, $valor): void
-    {
-        $sheet->setCellValueExplicit($celda, (string) $valor, DataType::TYPE_STRING);
-    }
-
-    protected function valorReporte($valor, string $fallback = 'Sin dato'): string
-    {
-        if ($valor === null || $valor === '') {
-            return $fallback;
-        }
-
-        $valor = trim((string) $valor);
-
-        return $valor === '' ? $fallback : $valor;
-    }
-
-    protected function nombreCompleto(?array $persona): string
-    {
-        if (!$persona) {
-            return 'No asignado';
-        }
-
-        $nombre = trim((string) ($persona['nombre'] ?? ''));
-        $apellido = trim((string) ($persona['apellido'] ?? ''));
-        $valor = trim($nombre . ' ' . $apellido);
-
-        return $valor === '' ? 'No asignado' : $valor;
-    }
-
-    protected function nombreArchivoInventario(array $inventarios): string
-    {
-        $inventario = $inventarios[0] ?? null;
-        $sala = $inventario['sala']['nombre'] ?? 'inventario';
-        $numero = $inventario['numero'] ?? '00000000';
-        $fecha = !empty($inventario['fechaEntrega'])
-            ? \Carbon\Carbon::parse($inventario['fechaEntrega'])->format('Y-m-d')
-            : now()->toDateString();
-
-        return sprintf('Inventario_%s_%s_%s.xlsx', preg_replace('/[^A-Za-z0-9]+/', '_', $sala), str_replace('-', '', $fecha), $numero);
     }
 }
