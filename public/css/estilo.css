@@ -4348,9 +4348,9 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
 .movimientos-page .movimientos-table-shell #dtMovimientosBien thead th,
 .movimientos-page .movimientos-table-shell #dtPrestamosBien thead th {
     padding: 0.72rem 0.45rem;
-    border-bottom: 1px solid var(--border);
-    color: var(--muted-foreground);
-    background: var(--muted);
+    border-bottom: 2px solid color-mix(in oklab, var(--primary) 35%, var(--border));
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--primary) 15%, var(--card));
     font-size: 0.78rem;
     font-weight: 700;
     line-height: 1.25;
@@ -4364,8 +4364,8 @@ html.dark .movimientos-page .movimiento-panel__icon--warning {
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-head table.dataTable thead th,
 .movimientos-page .movimientos-table-shell #dtPrestamosBien_wrapper .dt-scroll-body table.dataTable thead th {
     padding: 0.72rem 0.45rem;
-    color: var(--muted-foreground);
-    background: var(--muted);
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--primary) 15%, var(--card));
     font-size: 0.78rem;
     font-weight: 700;
     line-height: 1.25;

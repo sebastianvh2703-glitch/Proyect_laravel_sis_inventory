@@ -30,7 +30,7 @@
 .tabla-estandar table.tabla-estandar__tabla { min-width: 0; width: 100% !important; margin: 0 !important; border-collapse: collapse !important; }
 .tabla-estandar div.dt-container > .dt-layout-table > .tabla-estandar__marco--contenido { flex: 0 1 auto; width: max-content; max-width: 100%; }
 .tabla-estandar table.tabla-estandar__tabla.tabla-estandar__tabla--contenido { width: auto !important; max-width: 100%; }
-.tabla-estandar table.tabla-estandar__tabla > thead > tr > th { padding: .85rem .8rem; background: color-mix(in oklab, var(--primary) 9%, var(--card)); color: var(--foreground); font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-align: left; vertical-align: middle; white-space: nowrap; text-transform: uppercase; border-bottom: 2px solid color-mix(in oklab, var(--primary) 35%, var(--border)); }
+.tabla-estandar table.tabla-estandar__tabla > thead > tr > th { padding: .85rem .8rem; background: color-mix(in oklab, var(--primary) 15%, var(--card)); color: var(--foreground); font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-align: left; vertical-align: middle; white-space: nowrap; text-transform: uppercase; border-bottom: 2px solid color-mix(in oklab, var(--primary) 35%, var(--border)); }
 .tabla-estandar table.tabla-estandar__tabla > tbody > tr > td { padding: .75rem .8rem; font-size: .9rem; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); box-shadow: none; }
 .tabla-estandar table.tabla-estandar__tabla > tbody > tr:last-child > td { border-bottom: 0; }
 .tabla-estandar table.tabla-estandar__tabla > thead > tr > th.col-centro,
