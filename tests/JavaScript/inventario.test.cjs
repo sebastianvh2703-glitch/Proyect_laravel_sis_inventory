@@ -204,7 +204,7 @@ test('la tabla de inventarios pliega los campos secundarios en una fila de detal
     assert.match(estilosTabla, /\.tabla-estandar div\.dt-container > \.dt-layout-table > div[\s\S]*border: 1px solid var\(--border\)/);
     assert.match(vista, /dataTables\.bootstrap5\.min\.css/);
     assert.match(vista, /id="btnLimpiarFiltrosInventario"[^>]*class="btn btn-sm btn-link"[^>]*><i class="bi bi-x-circle/);
-    assert.match(estilosTabla, /\.tabla-estandar table\.tabla-estandar__tabla > thead > tr > th[\s\S]*?background: color-mix\(in oklab, var\(--primary\) 9%, var\(--card\)\)/);
+    assert.match(estilosTabla, /\.tabla-estandar table\.tabla-estandar__tabla > thead > tr > th[\s\S]*?background: color-mix\(in oklab, var\(--primary\) 15%, var\(--card\)\)/);
 });
 
 test('DataTables recalcula una vez por cambio real del contenedor sin reinicializar', () => {

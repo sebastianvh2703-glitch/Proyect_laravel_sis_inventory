@@ -12,6 +12,7 @@ use App\Models\Usuario;
 use App\Services\AlcanceOrganizacional;
 use App\Services\ReporteBienesService;
 use App\Services\ReporteExcelWriter;
+use App\Services\ReporteTiposService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -230,6 +231,9 @@ class ReporteController extends Controller
 
     public function exportarExcel(Request $request)
     {
+        if ($this->esTipoEspecifico($request)) {
+            return $this->descargarExcel($this->modeloEspecifico($request));
+        }
         $idSeleccionado = $request->input('id_inventario', $request->input('idInventario'));
         if ($idSeleccionado === null || $idSeleccionado === '') {
             return response()->json(['men' => 'Seleccione un inventario antes de exportar.'], 422);
@@ -280,6 +284,9 @@ class ReporteController extends Controller
 
     public function imprimirReporte(Request $request)
     {
+        if ($this->esTipoEspecifico($request)) {
+            return view('reportes.imprimir', ['m' => $this->modeloEspecifico($request)]);
+        }
         $idInventario = $request->input('id_inventario', $request->input('idInventario'));
         if ($idInventario === null || $idInventario === '') {
             return redirect()->back()->with('error', 'Seleccione un inventario antes de imprimir.');
@@ -320,5 +327,74 @@ class ReporteController extends Controller
             }
             $detalle->setAttribute('nombreGruposHistoricos', $nombres->implode(', '));
         }
+    }
+
+    private function esTipoEspecifico(Request $request): bool
+    {
+        $tipo = (string) $request->input('tipo', 'inventario');
+
+        return $tipo !== '' && $tipo !== 'inventario';
+    }
+
+    private function filtrosEspecificos(Request $request): array
+    {
+        $d = $request->validate([
+            'tipo' => ['required', 'string', 'in:' . implode(',', array_keys(ReporteTiposService::TIPOS))],
+            'id_programa_estudio' => ['nullable', 'integer', 'min:1'],
+            'id_dependencia' => ['nullable', 'integer', 'min:1'],
+            'id_sala' => ['nullable', 'integer', 'min:1'],
+            'id_personal' => ['nullable', 'integer', 'min:1'],
+            'tramite' => ['nullable', 'in:PENDIENTE,ENVIADO,TODOS'],
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+        ]);
+
+        return [
+            'idPrograma' => isset($d['id_programa_estudio']) ? (int) $d['id_programa_estudio'] : null,
+            'idDependencia' => isset($d['id_dependencia']) ? (int) $d['id_dependencia'] : null,
+            'idSala' => isset($d['id_sala']) ? (int) $d['id_sala'] : null,
+            'idPersonal' => isset($d['id_personal']) ? (int) $d['id_personal'] : null,
+            'tramite' => $d['tramite'] ?? 'PENDIENTE',
+            'desde' => $d['desde'] ?? null,
+            'hasta' => $d['hasta'] ?? null,
+        ] + ['tipo' => $d['tipo']];
+    }
+
+    private function modeloEspecifico(Request $request): array
+    {
+        $f = $this->filtrosEspecificos($request);
+
+        return app(ReporteTiposService::class)->modelo($f['tipo'], $this->usuarioAutorizado(), $f);
+    }
+
+    /** Vista previa: cuántos bienes entran y las primeras filas, antes de imprimir o exportar. */
+    public function resumen(Request $request)
+    {
+        $m = $this->modeloEspecifico($request);
+        $planas = collect($m['secciones'])->flatMap(fn ($s) => collect($s['filas'])->map(fn ($f) => $f + ['seccion' => $s['titulo']]))->take(8)->values();
+
+        return response()->json([
+            'total' => $m['total'],
+            'criterio' => $m['cabecera'][1][3],
+            'secciones' => collect($m['secciones'])->map(fn ($s) => ['titulo' => $s['titulo'], 'cantidad' => count($s['filas'])])->values(),
+            'muestra' => $planas,
+            'opciones' => $m['opciones'],
+        ]);
+    }
+
+    /** Marca las bajas pendientes del filtro como enviadas a la DRELM con su número de oficio. */
+    public function marcarBajasEnviadas(Request $request)
+    {
+        $request->validate(['oficio' => ['required', 'string', 'max:60']], ['oficio.required' => 'Escriba el número de oficio con el que se envía.']);
+        $request->merge(['tipo' => 'bajas', 'tramite' => 'PENDIENTE']);
+        $m = $this->modeloEspecifico($request);
+        abort_if(empty($m['ids']), 422, 'No hay bajas pendientes en este filtro.');
+        $afectados = 0;
+        foreach (\App\Models\Bien::query()->whereIn('idBien', $m['ids'])->where('st_registro', false)->where('tramiteBaja', 'PENDIENTE')->get() as $bien) {
+            $bien->update(['tramiteBaja' => 'ENVIADO', 'oficioBaja' => trim($request->input('oficio')), 'fechaEnvioBaja' => now()]);
+            $afectados++;
+        }
+
+        return response()->json(['men' => $afectados . ' baja(s) marcada(s) como enviadas a la DRELM.', 'cantidad' => $afectados]);
     }
 }

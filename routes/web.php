@@ -145,6 +145,8 @@ Route::middleware('sesion')->group(function () {
         Route::get('reporte/salas', 'listarSalas')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.salas');
         Route::get('reporte/inventarios', 'listarInventarios')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.inventarios');
         Route::get('reporte/excel', 'exportarExcel')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.excel');
+        Route::get('reporte/resumen', 'resumen')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.resumen');
+        Route::post('reporte/bajas/enviar', 'marcarBajasEnviadas')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA')->name('reporte.bajas.enviar');
         Route::get('reporte/imprimir', 'imprimirReporte')->middleware('rol:ADMINISTRADOR,COORDINADOR DE AREA,ASISTENTE DE SALA,CONSULTA')->name('reporte.imprimir');
     });
 

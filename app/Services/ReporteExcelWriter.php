@@ -18,9 +18,9 @@ class ReporteExcelWriter
     private const COLORES = [
         'n' => 'FFBFBFBF', 'codigoPatrimonial' => 'FFBFBFBF', 'cbi' => 'FFE36C09', 'descripcion' => 'FF9BBB59',
         'marca' => 'FFC5D9F1', 'modelo' => 'FFC5D9F1', 'serie' => 'FF4F81BD', 'estado' => 'FFBFBFBF',
-        'otras' => 'FF948A54', 'extra' => 'FFBFBFBF',
+        'otras' => 'FF948A54', 'detalle' => 'FF948A54', 'extra' => 'FFBFBFBF',
     ];
-    private const BLANCO = ['cbi', 'serie', 'otras'];
+    private const BLANCO = ['cbi', 'serie', 'otras', 'detalle'];
     private const FUENTE = 'Times New Roman';
 
     public function libro(array $m): Spreadsheet

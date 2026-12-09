@@ -3,6 +3,9 @@ $(document).ready(function () {
     let solicitudSalas = 0;
     let solicitudInventarios = 0;
     let filtrosReporteCargados = false;
+    let tipoReporte = 'inventario';
+    let solicitudResumen = 0;
+    let resumenActual = null;
 
     function escaparHtml(valor) {
         return String(valor ?? '').replace(/[&<>"']/g, function (caracter) {
@@ -139,7 +142,7 @@ $(document).ready(function () {
             cargarSalas($programa.val(), $dependencia.val());
             actualizarVisibilidadLimpiarReporte();
             actualizarTituloReporte();
-            listarInventarios();
+            refrescarReporte();
         }).fail(function () {
             actualizarEstadoTablaReporte('error', 'No se pudieron cargar los filtros organizacionales.');
             mostrarNotyf('error', 'No se pudieron cargar los filtros organizacionales.');
@@ -227,7 +230,7 @@ $(document).ready(function () {
 
     $('[data-reporte-table-retry]').on('click', function () {
         if (!filtrosReporteCargados) cargarFiltros();
-        else listarInventarios();
+        else refrescarReporte();
     });
 
     $('#programaReporte').on('change', function () {
@@ -236,7 +239,7 @@ $(document).ready(function () {
         inventarioSeleccionadoId = null;
         cargarSalas(idPrograma, $('#dependenciaReporte').val());
         actualizarVisibilidadLimpiarReporte();
-        listarInventarios();
+        refrescarReporte();
     });
 
     $('#dependenciaReporte').on('change', function () {
@@ -245,13 +248,13 @@ $(document).ready(function () {
         inventarioSeleccionadoId = null;
         cargarSalas($('#programaReporte').val(), idDependencia);
         actualizarVisibilidadLimpiarReporte();
-        listarInventarios();
+        refrescarReporte();
     });
 
     $('#salaReporte').on('change', function () {
         inventarioSeleccionadoId = null;
         actualizarVisibilidadLimpiarReporte();
-        listarInventarios();
+        refrescarReporte();
         actualizarTituloReporte();
     });
 
@@ -261,7 +264,7 @@ $(document).ready(function () {
         $('#salaReporte').val('');
         actualizarVisibilidadLimpiarReporte();
         cargarSalas('', '');
-        listarInventarios();
+        refrescarReporte();
         actualizarTituloReporte();
     });
 
@@ -278,40 +281,154 @@ $(document).ready(function () {
         }
     });
 
-    $('#btnExportarExcel').on('click', function () {
-        if (!inventarioSeleccionadoId) {
-            alert('Seleccione un inventario de la tabla antes de exportar a Excel.');
-            return;
-        }
+    function parametrosReporte() {
+        const params = new URLSearchParams();
         const idPrograma = $('#programaReporte').val();
         const idDependencia = $('#dependenciaReporte').val();
         const idSala = $('#salaReporte').val();
-        const url = new URL(window.urlExportarExcel, window.location.origin);
+        if (idPrograma) params.set('id_programa_estudio', idPrograma);
+        if (idDependencia) params.set('id_dependencia', idDependencia);
+        if (idSala) params.set('id_sala', idSala);
+        if (tipoReporte === 'inventario') {
+            params.set('id_inventario', inventarioSeleccionadoId);
+            return params;
+        }
+        params.set('tipo', tipoReporte);
+        if (tipoReporte === 'bajas') {
+            params.set('tramite', $('#tramiteReporte').val() || 'PENDIENTE');
+            if ($('#desdeReporte').val()) params.set('desde', $('#desdeReporte').val());
+            if ($('#hastaReporte').val()) params.set('hasta', $('#hastaReporte').val());
+        }
+        if (tipoReporte === 'responsable' && $('#personalReporte').val()) params.set('id_personal', $('#personalReporte').val());
+        return params;
+    }
 
-        if (idPrograma) url.searchParams.set('id_programa_estudio', idPrograma);
-        if (idDependencia) url.searchParams.set('id_dependencia', idDependencia);
-        if (idSala) url.searchParams.set('id_sala', idSala);
-        if (inventarioSeleccionadoId) url.searchParams.set('id_inventario', inventarioSeleccionadoId);
+    function reporteListo() {
+        if (tipoReporte === 'inventario') {
+            if (!inventarioSeleccionadoId) { mostrarNotyf('warning', 'Seleccione un inventario de la tabla.'); return false; }
+            return true;
+        }
+        if (!unidadElegida()) { mostrarNotyf('warning', 'Elija primero el programa o la dependencia.'); return false; }
+        if (resumenActual && resumenActual.total === 0) { mostrarNotyf('warning', 'Este reporte no tiene bienes con los filtros elegidos.'); return false; }
+        return true;
+    }
 
-        window.location.href = url.toString();
+    $('#btnExportarExcel').on('click', function () {
+        if (!reporteListo()) return;
+        window.location.href = `${window.urlExportarExcel}?${parametrosReporte().toString()}`;
     });
 
     $('#btnImprimirReporte').on('click', function () {
-        if (!inventarioSeleccionadoId) {
-            alert('Seleccione un inventario de la tabla antes de imprimir.');
-            return;
+        if (!reporteListo()) return;
+        window.open(`${window.urlImprimirReporte}?${parametrosReporte().toString()}`, '_blank');
+    });
+
+    // ---- Reportes específicos (bajas, mal estado, responsable, incidencias, préstamos) ----
+    function unidadElegida() {
+        return Boolean($('#programaReporte').val() || $('#dependenciaReporte').val());
+    }
+
+    function refrescarReporte() {
+        actualizarPanelesReporte();
+        actualizarTituloReporte();
+        if (tipoReporte === 'inventario') listarInventarios();
+        else cargarResumen();
+    }
+
+    function actualizarPanelesReporte() {
+        const especifico = tipoReporte !== 'inventario';
+        const titulos = window.tiposReporte || {};
+        $('#panelInventarios').prop('hidden', especifico);
+        $('#panelEspecifico').prop('hidden', !especifico);
+        $('#opcionesReporte').prop('hidden', !especifico || !['bajas', 'responsable'].includes(tipoReporte));
+        $('.reporte-opcion').each(function () { $(this).prop('hidden', $(this).data('opcionTipo') !== tipoReporte); });
+        $('#reporteTituloResultado').text(especifico ? `Revise: ${titulos[tipoReporte] || 'reporte'}` : 'Elija el inventario');
+        const aviso = $('#reporteAvisoUnidad');
+        if (especifico && !unidadElegida()) {
+            const hayVarias = $('#programaReporte option').length + $('#dependenciaReporte option').length > 4;
+            aviso.text(hayVarias
+                ? 'Tiene acceso a más de una unidad: elija el programa o la dependencia del que será este reporte. Sus firmas y cargos saldrán de esa elección.'
+                : 'Elija el programa o la dependencia del reporte.').prop('hidden', false);
+        } else {
+            aviso.prop('hidden', true);
         }
-        const idPrograma = $('#programaReporte').val();
-        const idDependencia = $('#dependenciaReporte').val();
-        const idSala = $('#salaReporte').val();
-        const url = new URL(window.urlImprimirReporte, window.location.origin);
+        $('#btnMarcarBajas').prop('hidden', !(especifico && tipoReporte === 'bajas' && ($('#tramiteReporte').val() || 'PENDIENTE') === 'PENDIENTE' && resumenActual && resumenActual.total > 0));
+    }
 
-        if (idPrograma) url.searchParams.set('id_programa_estudio', idPrograma);
-        if (idDependencia) url.searchParams.set('id_dependencia', idDependencia);
-        if (idSala) url.searchParams.set('id_sala', idSala);
-        if (inventarioSeleccionadoId) url.searchParams.set('id_inventario', inventarioSeleccionadoId);
+    function estadoVista(modo, mensaje) {
+        const $e = $('#reporteVistaEstado');
+        $e.prop('hidden', modo === 'ok');
+        $e.find('.spinner-border').prop('hidden', modo !== 'loading');
+        $e.find('[data-vista-mensaje]').text(mensaje || '');
+        $e.find('[data-vista-reintentar]').prop('hidden', modo !== 'error');
+        $('#reporteVistaContenido').prop('hidden', modo !== 'ok');
+    }
 
-        window.open(url.toString(), '_blank');
+    function cargarResumen() {
+        const solicitud = ++solicitudResumen;
+        resumenActual = null;
+        $('#btnMarcarBajas').prop('hidden', true);
+        if (!unidadElegida()) { estadoVista('empty', 'Elija el programa o la dependencia para ver qué incluirá el reporte.'); return; }
+        estadoVista('loading', 'Calculando qué bienes incluirá el reporte…');
+        $.get(window.urlResumenReporte, Object.fromEntries(parametrosReporte())).done(function (r) {
+            if (solicitud !== solicitudResumen) return;
+            resumenActual = r;
+            pintarResumen(r);
+            actualizarPanelesReporte();
+        }).fail(function (xhr) {
+            if (solicitud !== solicitudResumen) return;
+            const msg = xhr.responseJSON?.message || 'No se pudo calcular el reporte.';
+            estadoVista('error', msg);
+        });
+    }
+
+    function pintarResumen(r) {
+        $('#vistaTotal').text(r.total);
+        $('#vistaSecciones').html((r.secciones || []).map(s => `<span class="reporte-chip">${escaparHtml(s.titulo)} <b>${s.cantidad}</b></span>`).join(''));
+        $('#vistaMuestra').html((r.muestra || []).map(f => `<tr>
+            <td>${escaparHtml(f.seccion)}</td><td>${escaparHtml(f.cbi)}</td><td>${escaparHtml(f.descripcion)}</td><td>${escaparHtml(f.marca)}</td>
+            <td>${escaparHtml(f.modelo)}</td><td>${escaparHtml(f.serie)}</td><td class="text-center">${escaparHtml(f.estado)}</td><td>${escaparHtml(f.detalle)}</td></tr>`).join(''));
+        $('#vistaMas').text(r.total > (r.muestra || []).length ? `Mostrando ${r.muestra.length} de ${r.total}. El reporte impreso o en Excel incluye todos.` : '');
+        if (tipoReporte === 'responsable') {
+            const actual = $('#personalReporte').val();
+            const $p = $('#personalReporte').empty().append('<option value="">Todos los responsables</option>');
+            ((r.opciones || {}).responsables || []).forEach(x => $p.append($('<option>', { value: x.id, text: x.nombre })));
+            $p.val(actual && $p.find(`option[value="${actual}"]`).length ? actual : '');
+        }
+        if (r.total === 0) estadoVista('empty', 'No hay bienes que cumplan estos filtros.');
+        else estadoVista('ok');
+    }
+
+    $('input[name="tipoReporte"]').on('change', function () {
+        tipoReporte = this.value;
+        $('#personalReporte').val('');
+        refrescarReporte();
+    });
+    $('#tramiteReporte, #desdeReporte, #hastaReporte, #personalReporte').on('change', function () {
+        if (tipoReporte !== 'inventario') cargarResumen();
+    });
+    $('[data-vista-reintentar]').on('click', cargarResumen);
+
+    $('#btnMarcarBajas').on('click', async function () {
+        if (!resumenActual || !resumenActual.total) return;
+        const r = await window.Swal.fire({
+            title: 'Marcar bajas como enviadas',
+            html: `<p class="text-start small text-muted mb-3">Se marcarán <strong>${resumenActual.total}</strong> baja(s) pendientes como enviadas a la DRELM. Después ya no aparecerán como pendientes y no podrán reactivarse.</p>
+                <label class="form-label d-block text-start fw-semibold" for="swOficio">Número de oficio</label>
+                <input id="swOficio" class="swal2-input m-0 w-100" maxlength="60" placeholder="Ej.: OF-045-2026">`,
+            showCancelButton: true, confirmButtonText: 'Marcar como enviadas', cancelButtonText: 'Cancelar', focusConfirm: false,
+            preConfirm: () => {
+                const oficio = document.getElementById('swOficio').value.trim();
+                if (!oficio) { window.Swal.showValidationMessage('Escriba el número de oficio.'); return false; }
+                return oficio;
+            }
+        });
+        if (!r.isConfirmed) return;
+        const datos = Object.fromEntries(parametrosReporte());
+        delete datos.tramite;
+        $.post(window.urlMarcarBajas, Object.assign(datos, { oficio: r.value }))
+            .done(resp => { mostrarNotyf('success', resp.men || 'Bajas marcadas como enviadas.'); cargarResumen(); })
+            .fail(xhr => mostrarNotyf('error', Object.values(xhr.responseJSON?.errors || {}).flat().join(' ') || xhr.responseJSON?.message || 'No se pudo marcar el envío.'));
     });
 
     cargarFiltros();

@@ -1,78 +1,44 @@
-.print-header {
-    background: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: 0.75rem;
-}
+#reporteSubtitulo { display: block; font-size: .82rem; }
 
-#reporteSubtitulo {
-    display: block;
-    font-size: 0.82rem;
-    color: #6c757d;
-}
+.reporte-page .dt-length { width: auto; white-space: nowrap; }
+.reporte-page .dt-length label { display: flex; align-items: center; gap: .4rem; margin: 0; white-space: nowrap; }
+.reporte-page .dt-length select { display: inline-block; width: auto; flex: 0 0 auto; }
 
-.reporte-page .dt-length {
-    width: auto;
-    white-space: nowrap;
-}
+.reporte-paso { margin-top: 1.25rem; }
+.reporte-paso__cabecera { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: .35rem; }
+.reporte-paso__titulo { display: flex; align-items: center; gap: .6rem; margin: 0 0 .7rem; font-size: 1.02rem; font-weight: 700; color: var(--foreground); }
+.reporte-paso__cabecera .reporte-paso__titulo { margin-bottom: 0; }
+.reporte-paso__num { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--primary); color: var(--primary-foreground, #fff); font-size: .85rem; font-weight: 700; flex: none; }
 
-.reporte-page .dt-length label {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-    white-space: nowrap;
-}
+.reporte-tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: .65rem; }
+.reporte-tipo { position: relative; display: block; margin: 0; cursor: pointer; }
+.reporte-tipo input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.reporte-tipo__cuerpo { display: grid; grid-template-columns: auto 1fr; column-gap: .75rem; row-gap: .1rem; align-items: center; height: 100%; padding: .75rem .9rem; color: var(--foreground); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg, .75rem); transition: border-color .15s, box-shadow .15s, background .15s; }
+.reporte-tipo__cuerpo > i { grid-row: span 2; font-size: 1.4rem; color: var(--primary); }
+.reporte-tipo__cuerpo small { grid-column: 2; color: var(--muted-foreground); line-height: 1.3; }
+.reporte-tipo:hover .reporte-tipo__cuerpo { border-color: var(--primary); }
+.reporte-tipo input:focus-visible + .reporte-tipo__cuerpo { outline: 2px solid var(--primary); outline-offset: 2px; }
+.reporte-tipo input:checked + .reporte-tipo__cuerpo { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, var(--card)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent); }
 
-.reporte-page .dt-length select {
-    display: inline-block;
-    width: auto;
-    flex: 0 0 auto;
-}
+.reporte-opciones { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+.reporte-opcion { display: grid; gap: .2rem; min-width: 11rem; }
+.reporte-opcion label { font-size: .78rem; font-weight: 600; color: var(--muted-foreground); }
+.reporte-aviso { margin: .75rem 0 0; padding: .6rem .8rem; border-left: 3px solid var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); border-radius: .5rem; font-size: .9rem; }
 
-@media print {
-    body {
-        background: #fff;
-    }
+.reporte-acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.reporte-vista__resumen { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin-bottom: .75rem; }
+.reporte-vista__total { display: flex; align-items: baseline; gap: .4rem; }
+.reporte-vista__total strong { font-size: 1.8rem; line-height: 1; color: var(--primary); }
+.reporte-vista__total span { color: var(--muted-foreground); }
+.reporte-vista__chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.reporte-chip { padding: .2rem .65rem; border-radius: 999px; background: var(--muted); font-size: .8rem; }
+.reporte-chip b { margin-left: .25rem; color: var(--primary); }
+.reporte-vista__mas { margin: .5rem 0 0; font-size: .85rem; color: var(--muted-foreground); }
 
-    body * {
-        visibility: hidden;
-    }
-
-    #reportePrintArea,
-    #reportePrintArea * {
-        visibility: visible;
-    }
-
-    .app-sidebar,
-    .app-main > .topbar,
-    .breadcrumb,
-    .sidebar-overlay,
-    #btnExportarExcel,
-    #btnImprimirReporte,
-    .row.g-3.mb-3.align-items-end,
-    .table-responsive .dataTables_filter,
-    .table-responsive .dataTables_length,
-    .table-responsive .dataTables_paginate,
-    .table-responsive .dataTables_info {
-        display: none !important;
-    }
-
-    #reportePrintArea {
-        position: static;
-        width: 100%;
-        margin: 0;
-        padding: 0;
-        box-shadow: none;
-        border: 0;
-        visibility: visible;
-    }
-
-    table {
-        width: 100% !important;
-        font-size: 11px;
-    }
-
-    .dataTables_wrapper {
-        overflow: visible !important;
-    }
+@media (max-width: 991px) { .reporte-tipos { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 575px) {
+    .reporte-tipos { grid-template-columns: 1fr; }
+    .reporte-acciones { width: 100%; }
+    .reporte-acciones .btn { flex: 1 1 100%; }
+    .reporte-opcion { flex: 1 1 100%; }
 }

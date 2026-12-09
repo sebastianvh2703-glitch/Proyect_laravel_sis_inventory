@@ -40,7 +40,7 @@
         .c-descripcion { background: #9bbb59; }
         .c-marca, .c-modelo { background: #c5d9f1; }
         .c-serie { background: #4f81bd; color: #fff; }
-        .c-otras { background: #948a54; color: #fff; }
+        .c-otras, .c-detalle { background: #948a54; color: #fff; }
         .vacio { padding: 6mm !important; font-style: italic; }
 
         .cierre { break-inside: avoid; page-break-inside: avoid; margin-top: 3mm; }
