@@ -14,7 +14,10 @@ const styles = fs.readFileSync(path.join(__dirname, '../../public/css/estilo.css
 const movimientosCss = fs.readFileSync(path.join(__dirname, '../../public/css/modulos/movimientos.css'), 'utf8');
 const readyHandler = source.indexOf('$(function () {');
 const helpers = {};
-vm.runInNewContext(`${source.slice(0, readyHandler)}
+const tablaEstandarSource = fs.readFileSync(path.join(__dirname, '../../public/js/tabla-estandar.js'), 'utf8');
+vm.runInNewContext(`globalThis.window = globalThis;
+${tablaEstandarSource}
+${source.slice(0, readyHandler)}
 globalThis.resolverGruposDestino = resolverGruposDestino;
 globalThis.filtrarGruposDestino = filtrarGruposDestino;
 globalThis.actualizarSeleccionGrupoDestino = actualizarSeleccionGrupoDestino;
@@ -176,7 +179,8 @@ test('las alertas presentan bienes, estado, fecha y acción sin limitarse al nú
     });
     assert.equal(vencido.titulo, 'Préstamo vencido');
     assert.equal(vencido.estado, 'Vencido · devolución pendiente');
-    assert.match(vencido.bienes, /CBI CBI-DEMO-7 · Laptop institucional/);
+    assert.match(vencido.bienes, /CBI-DEMO-7 · Laptop institucional/);
+    assert.doesNotMatch(vencido.bienes, /CBI CBI-DEMO-7/);
     assert.equal(vencido.fecha, 'Retorno previsto: 28/11/2026');
     assert.equal(vencido.accion, 'Ver préstamo');
 
@@ -312,8 +316,8 @@ test('la vista expone estados accesibles de carga y nombres en botones de accion
     for (const id of ['estadoAlertasBienes', 'estadoOpcionesMovimientos', 'estadoCargaMovimientos', 'estadoCargaPrestamos']) {
         assert.match(view, new RegExp(`id="${id}"[^>]*role="status"[^>]*aria-live="polite"`));
     }
-    assert.match(source, /aria-label="Extender plazo del préstamo/);
-    assert.match(source, /aria-label="Registrar devolución del bien/);
+    assert.match(source, /texto: 'Extender plazo'/);
+    assert.match(source, /texto: 'Registrar devolución'/);
     assert.match(view, /id="panelGruposTraslado"[^>]*aria-busy=/);
 });
 
@@ -340,8 +344,8 @@ test('las tablas de historial no usan scroll horizontal: las columnas secundaria
     assert.doesNotMatch(source, /scrollX:\s*true/);
     assert.match(source, /columnasOcultablesMovimiento/);
     assert.match(source, /window\.matchMedia\(regla\.media\)/);
-    assert.match(view, /class="movimientos-table-shell"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtPrestamosBien"/);
-    assert.match(view, /class="movimientos-table-shell"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtMovimientosBien"/);
+    assert.match(view, /class="movimientos-table-shell[^"]*"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtPrestamosBien"/);
+    assert.match(view, /class="movimientos-table-shell[^"]*"[^>]*>(?:(?!<\/section>)[\s\S])*?<table id="dtMovimientosBien"/);
     assert.doesNotMatch(view, /class="table-responsive"><table id="dt(?:Prestamos|Movimientos)Bien"/);
     assert.match(source, /columns\.adjust\(\)/);
     assert.match(source, /searchPlaceholder: 'Buscar en el historial'/);
@@ -353,7 +357,7 @@ test('tipos de movimiento y estados se presentan con badges semánticos y conser
     assert.match(badge, /movimiento-badge--traslado/);
     assert.match(badge, /Traslado/);
     assert.equal(helpers.renderTipoMovimiento('CAMBIO_RESPONSABLE', 'filter'), 'Cambio de responsable');
-    assert.match(helpers.renderEstadoPrestamo('VIGENTE', 'display', { estado: 'VIGENTE', fechaPrevistaRetorno: '2999-12-31' }), /movimiento-badge--warning/);
+    assert.match(helpers.renderEstadoPrestamo('VIGENTE', 'display', { estado: 'VIGENTE', fechaPrevistaRetorno: '2999-12-31' }), /status-pill--warning/);
     assert.equal(helpers.renderEstadoPrestamo('DEVUELTO', 'filter', { estado: 'DEVUELTO' }), 'DEVUELTO');
 });
 
@@ -480,7 +484,7 @@ test('préstamos renderiza siete celdas y mantiene los campos nulos sin crear co
     assert.match(celdas[2], /Unidad receptora/);
     assert.match(celdas[3], /Equipo/);
     assert.match(celdas[3], /<strong class="movimiento-summary__identifier">Bien #3<\/strong>/);
-    assert.match(celdas[3], /CBI CBI-003/);
+    assert.match(celdas[3], /CBI-003/);
     assert.match(celdas[4], /20\/11\/2026/);
     assert.match(celdas[5], /01\/12\/2026/);
     const filaNula = { idPrestamoBien: 89, tipoDestinatario: 'INTERNO', destinatario_personal: null, detalles: [], fechaPrestamo: null, fechaPrevistaRetorno: null, estado: null };
@@ -488,7 +492,7 @@ test('préstamos renderiza siete celdas y mantiene los campos nulos sin crear co
     assert.match(columnas[2].render(null, 'display', filaNula), /Personal institucional/);
     const detalle = helpers.renderDetallePrestamo({ ...prestamo, detalles: [{ idBien: 3, bien: { cbi: 'CBI-003', descripcion: 'Equipo' }, devolucion: true }] });
     assert.match(detalle, /<h4>Bien #3<\/h4>/);
-    assert.match(detalle, /<p class="movimiento-detail__identifier-secondary">CBI CBI-003<\/p>/);
+    assert.match(detalle, /<p class="movimiento-detail__identifier-secondary">CBI-003<\/p>/);
     for (const valor of ['CBI-003', 'Equipo', 'Devuelto', 'Externo', 'Unidad receptora', 'Institución X', '20/11/2026', '01/12/2026']) assert.ok(detalle.includes(valor));
 });
 
@@ -531,7 +535,7 @@ test('las tablas de Movimientos conservan un ancho base explícito por columna',
         const bloque = source.slice(inicio, siguiente === -1 ? undefined : siguiente);
         const anchos = [...bloque.matchAll(/width: '(\d+)px'/g)].map(([, ancho]) => Number(ancho));
         assert.ok(anchos.length > 0, `debe haber anchos base explícitos para ${id}`);
-        assert.equal(anchos.reduce((total, ancho) => total + ancho, 0), id === 'dtMovimientosBien' ? 1228 : 822);
+        assert.equal(anchos.reduce((total, ancho) => total + ancho, 0), id === 'dtMovimientosBien' ? 1270 : 904);
     }
 });
 
@@ -571,11 +575,11 @@ test('encabezados Blade y columnas configuradas conservan una correspondencia ú
         assert.equal(configuracion.length, columnas, `Columnas configuradas de ${id}`);
         const anchos = configuracion.map(columna => columna.width);
         assert.ok(anchos.every(ancho => /^\d+px$/.test(ancho)), `Anchos base en píxeles para ${id}`);
-        assert.equal(anchos.reduce((total, ancho) => total + Number.parseInt(ancho, 10), 0), id === 'dtMovimientosBien' ? 1228 : 822,
+        assert.equal(anchos.reduce((total, ancho) => total + Number.parseInt(ancho, 10), 0), id === 'dtMovimientosBien' ? 1270 : 904,
             `El presupuesto de columnas debe coincidir con el ancho mínimo de ${id}`);
         assert.deepEqual(JSON.parse(JSON.stringify(anchos)), id === 'dtMovimientosBien'
-            ? ['50px', '60px', '120px', '130px', '170px', '170px', '96px', '150px', '156px', '126px']
-            : ['52px', '60px', '100px', '170px', '120px', '130px', '100px', '90px']);
+            ? ['50px', '72px', '120px', '160px', '170px', '170px', '96px', '150px', '156px', '126px']
+            : ['52px', '72px', '100px', '170px', '120px', '130px', '170px', '90px']);
     }
 });
 

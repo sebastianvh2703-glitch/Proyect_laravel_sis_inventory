@@ -11,11 +11,13 @@
         PRESTAMO: 'El bien sigue perteneciendo a su sala y se devuelve en la fecha indicada.',
         ENTREGA: 'Usted queda como responsable. El bien no cambia de sala.'
     };
-    let bienes = [], salas = [], solicitudes = [], filtro = '';
+    let bienes = [], salas = [], solicitudes = [], filtro = '', bienPendiente = null;
 
-    const avisar = (tipo, texto) => typeof window.notificarSeguro === 'function'
-        ? window.notificarSeguro(tipo, texto)
-        : window.Swal?.fire({ icon: tipo, text: texto });
+    const avisar = (tipo, texto) => {
+        if (typeof window.notificarSeguro === 'function') return window.notificarSeguro(tipo, texto);
+        if (typeof window.mostrarNotyf === 'function') return window.mostrarNotyf(tipo, texto);
+        return window.Swal?.fire({ icon: tipo, text: texto });
+    };
 
     async function pedir(url, datos) {
         const respuesta = await fetch(url, {
@@ -43,19 +45,37 @@
         return e;
     };
 
+    function seleccionarBien(id) {
+        $id('solBien').value = id ? String(id) : '';
+        $id('solLista').querySelectorAll('.selector-bienes__resultado').forEach(fila => {
+            const marcado = fila.querySelector('input').value === $id('solBien').value;
+            fila.querySelector('input').checked = marcado;
+            fila.classList.toggle('is-seleccionado', marcado);
+        });
+        pintarVista();
+    }
+
     function pintarBienes() {
         const termino = $id('solBuscar').value.trim().toLowerCase();
         const destino = Number($id('solDestino').value);
         const visibles = bienes.filter(b => b.idSala !== destino && `${b.etiqueta} ${b.sala} ${b.unidad}`.toLowerCase().includes(termino));
-        const actual = $id('solBien').value;
-        $id('solBien').replaceChildren(...visibles.map(b => new Option(`${b.etiqueta} — ${b.sala}`, b.idBien)));
-        if (!visibles.length) {
-            const vacio = new Option('No hay bienes disponibles para pedir', '');
-            vacio.disabled = true;
-            $id('solBien').append(vacio);
-        }
-        $id('solBien').value = actual;
-        pintarVista();
+        const lista = $id('solLista');
+        lista.replaceChildren(...visibles.slice(0, 60).map(b => {
+            const fila = nodo('label', 'selector-bienes__resultado');
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'solBienElegido';
+            radio.value = b.idBien;
+            radio.className = 'form-check-input';
+            const cuerpo = nodo('span', 'selector-bienes__cuerpo');
+            cuerpo.append(nodo('strong', '', b.etiqueta), nodo('small', 'selector-bienes__lugar', [b.sala, b.unidad].filter(Boolean).join(' · ')));
+            fila.append(radio, cuerpo);
+            return fila;
+        }));
+        $id('solEstadoLista').textContent = visibles.length
+            ? `${visibles.length} bien(es) en otras salas${visibles.length > 60 ? ' (se muestran 60: afine la búsqueda)' : ''}.`
+            : 'No hay bienes de otras salas que coincidan.';
+        seleccionarBien($id('solBien').value && visibles.some(b => String(b.idBien) === $id('solBien').value) ? $id('solBien').value : '');
     }
 
     function pintarVista() {
@@ -68,33 +88,56 @@
         const tipo = form.elements.tipo.value;
         $id('solAyuda').textContent = AYUDAS[tipo];
         $id('solGrupoFecha').hidden = tipo !== 'PRESTAMO';
+        $id('solMotivoConteo').textContent = $id('solMotivo').value.length;
     }
 
+    const TIPOS = {
+        TRASLADO: { icono: 'arrow-left-right', texto: 'Traslado' },
+        PRESTAMO: { icono: 'clock-history', texto: 'Préstamo' },
+        ENTREGA: { icono: 'person-check', texto: 'Entrega' }
+    };
+    const icono = (nombre, clase = '') => nodo('i', `bi bi-${nombre} ${clase}`.trim());
+
     function tarjeta(s) {
+        const tipo = TIPOS[s.tipo] || { icono: 'box-seam', texto: s.tipo };
         const caja = nodo('article', 'solicitud-tarjeta');
         caja.dataset.estado = s.estado;
-        const cuerpo = nodo('div');
-        const cabecera = nodo('div', 'd-flex justify-content-between align-items-start gap-2 mb-2');
-        const titulo = nodo('div');
-        titulo.append(nodo('div', 'fw-bold', s.bien), nodo('div', 'small texto-suave', `${s.tipo} · pedido por ${s.solicitante} · ${s.fecha}`));
+        const cabecera = nodo('header', 'solicitud-tarjeta__cabecera');
+        const marca = nodo('span', 'solicitud-tarjeta__icono');
+        marca.append(icono(tipo.icono));
+        const titulo = nodo('div', 'solicitud-tarjeta__titulo');
+        titulo.append(nodo('strong', '', s.bien), nodo('small', 'texto-suave', `${tipo.texto} · ${s.fecha}`));
         const estado = { PENDIENTE: 'warning', APROBADA: 'success', RECHAZADA: 'danger' }[s.estado];
-        cabecera.append(titulo, nodo('span', estado ? `status-pill status-pill--${estado}` : 'rol-pill', s.estado));
-        cuerpo.append(cabecera, nodo('div', 'small mb-1', `${s.origen}  →  ${s.destino}`), nodo('div', 'small', `Motivo: ${s.motivo}`));
-        if (s.fechaRetorno) cuerpo.append(nodo('div', 'small', `Devolver el ${s.fechaRetorno}`));
-        if (s.resolutor) cuerpo.append(nodo('div', 'small texto-suave mt-1', `Atendida por ${s.resolutor}${s.respuesta ? ': ' + s.respuesta : ''}`));
+        cabecera.append(marca, titulo, nodo('span', estado ? `status-pill status-pill--${estado}` : 'rol-pill', s.estado));
 
-        const acciones = nodo('div', 'd-flex gap-2 mt-3');
-        const boton = (texto, clase, decision) => {
-            const b = nodo('button', `btn btn-sm ${clase}`, texto);
+        const ruta = nodo('div', 'solicitud-tarjeta__ruta');
+        const lado = (rotulo, texto) => {
+            const d = nodo('div');
+            d.append(nodo('small', 'texto-suave', rotulo), nodo('span', '', texto));
+            return d;
+        };
+        ruta.append(lado('Sale de', s.origen), icono('arrow-right', 'solicitud-tarjeta__flecha'), lado('Llega a', s.destino));
+
+        const datos = nodo('dl', 'solicitud-tarjeta__datos');
+        const dato = (rotulo, texto) => { datos.append(nodo('dt', '', rotulo), nodo('dd', '', texto)); };
+        dato('Pedido por', s.solicitante);
+        dato('Motivo', s.motivo);
+        if (s.fechaRetorno) dato('Devolver el', s.fechaRetorno);
+        if (s.resolutor) dato('Atendida por', `${s.resolutor}${s.respuesta ? ': ' + s.respuesta : ''}`);
+
+        caja.append(cabecera, ruta, datos);
+        const acciones = nodo('div', 'solicitud-tarjeta__acciones');
+        const boton = (texto, clase, decision, iconoNombre) => {
+            const b = nodo('button', `btn btn-sm ${clase}`);
             b.type = 'button';
             b.dataset.decision = decision;
             b.dataset.id = s.id;
+            b.append(icono(iconoNombre, 'me-1'), document.createTextNode(texto));
             acciones.append(b);
         };
-        if (s.puedeResolver) { boton('Aprobar', 'btn-success', 'APROBAR'); boton('Rechazar', 'btn-outline-danger', 'RECHAZAR'); }
-        if (s.puedeCancelar) boton('Cancelar solicitud', 'btn-outline-secondary', 'CANCELAR');
-        if (acciones.children.length) cuerpo.append(acciones);
-        caja.append(cuerpo);
+        if (s.puedeResolver) { boton('Aprobar', 'btn-success', 'APROBAR', 'check2-circle'); boton('Rechazar', 'btn-outline-danger', 'RECHAZAR', 'x-circle'); }
+        if (s.puedeCancelar) boton('Cancelar solicitud', 'btn-outline-secondary', 'CANCELAR', 'slash-circle');
+        if (acciones.children.length) caja.append(acciones);
         return caja;
     }
 
@@ -103,7 +146,7 @@
         lista.replaceChildren(...visibles.map(tarjeta));
         if (!visibles.length) {
             const vacio = nodo('div', 'solicitud-vacia');
-            vacio.append(nodo('i', 'fa-regular fa-folder-open'), nodo('div', '', 'No hay solicitudes en esta vista.'));
+            vacio.append(icono('inbox'), nodo('div', '', 'No hay solicitudes en esta vista.'), nodo('small', 'texto-suave', 'Use «Nueva solicitud» para pedir un bien a otra sala.'));
             lista.append(vacio);
         }
         const porAprobar = solicitudes.filter(s => s.puedeResolver).length;
@@ -123,36 +166,83 @@
             $id('solDestino').replaceChildren(...salas.map(s => new Option(`${s.sala} — ${s.unidad}`, s.idSala)));
             if (actual) $id('solDestino').value = actual;
             pintarBienes();
+            if (bienPendiente) {
+                const id = bienPendiente;
+                bienPendiente = null;
+                seleccionarBien(id);
+                if ($id('solBien').value) window.inventraGuiada?.ir(form, 2);
+            }
         } catch (error) {
             lista.replaceChildren(nodo('div', 'alert alert-danger', error.message));
         }
     }
 
     form?.addEventListener('input', evento => {
-        if (evento.target.id === 'solBuscar' || evento.target.id === 'solDestino') pintarBienes();
+        if (evento.target.id === 'solBuscar') pintarBienes();
         else pintarVista();
     });
-    form?.addEventListener('change', pintarVista);
+    form?.addEventListener('change', evento => {
+        if (evento.target.name === 'solBienElegido') seleccionarBien(evento.target.value);
+        else if (evento.target.id === 'solDestino') pintarBienes();
+        else pintarVista();
+    });
+
+    // Validación y resumen de los pasos (los dispara operacionGuiada.js).
+    form?.addEventListener('operacion:validar', evento => {
+        const paso = evento.detail.paso;
+        if (paso === 1 && !$id('solBien').value) evento.detail.problema = 'Elija el bien que necesita.';
+        if (paso === 2) {
+            if (!$id('solDestino').value) evento.detail.problema = 'Elija la sala donde lo necesita.';
+            else if (form.elements.tipo.value === 'PRESTAMO' && !$id('solFecha').value) evento.detail.problema = 'Indique la fecha de devolución del préstamo.';
+            else if ($id('solMotivo').value.trim().length < 5) evento.detail.problema = 'Explique brevemente para qué necesita el bien (mínimo 5 letras).';
+        }
+    });
+    form?.addEventListener('operacion:resumir', () => {
+        const caja = $id('resumenOperacionPedir');
+        const bien = bienes.find(b => b.idBien === Number($id('solBien').value));
+        const sala = salas.find(x => x.idSala === Number($id('solDestino').value));
+        const tipo = form.elements.tipo.value;
+        const fila = (rotulo, texto) => {
+            const f = nodo('div', 'resumen-operacion__fila');
+            f.append(nodo('span', '', rotulo), nodo('strong', '', texto));
+            return f;
+        };
+        caja.replaceChildren(
+            fila('Solicita', { TRASLADO: 'Traslado', PRESTAMO: 'Préstamo', ENTREGA: 'Entrega' }[tipo]),
+            fila('Bien', bien?.etiqueta || '—'),
+            fila('Sala actual', [bien?.sala, bien?.unidad].filter(Boolean).join(' · ') || '—'),
+            fila('Sala que lo pide', [sala?.sala, sala?.unidad].filter(Boolean).join(' · ') || '—'),
+            ...(tipo === 'PRESTAMO' ? [fila('Devolver el', $id('solFecha').value.split('-').reverse().join('/'))] : []),
+            fila('Motivo', $id('solMotivo').value.trim())
+        );
+    });
     window.addEventListener('inventra:operacion-abierta', evento => {
         if (evento.detail?.operacion !== 'pedir') return;
+        $id('solBien').value = '';
         pintarBienes();
-        if (evento.detail.idBien) $id('solBien').value = String(evento.detail.idBien);
+        if (evento.detail.idBien && !bienes.length) bienPendiente = evento.detail.idBien;
+        else if (evento.detail.idBien) {
+            seleccionarBien(evento.detail.idBien);
+            if ($id('solBien').value) window.inventraGuiada?.ir(form, 2);
+            else avisar('warning', 'Ese bien no está disponible para pedir: ya está en su sala o fuera de su alcance.');
+        }
         pintarVista();
-        window.setTimeout(() => $id('solBuscar')?.focus({ preventScroll: true }), 300);
     });
 
     form?.addEventListener('submit', async evento => {
         evento.preventDefault();
         const datos = Object.fromEntries(new FormData(form));
         if (!datos.idBien) return avisar('error', 'Elija el bien que necesita.');
+        delete datos.solBienElegido;
         const boton = form.querySelector('button[type="submit"]');
         boton.disabled = true;
         try {
             const respuesta = await pedir(area.dataset.base, datos);
             avisar('success', respuesta.men);
-            $id('solMotivo').value = '';
+            form.reset();
             $id('solBien').value = '';
             await cargar();
+            window.inventraMov?.refrescar?.();
             window.inventraMov?.cerrarOperacion();
             window.bootstrap?.Tab.getOrCreateInstance($id('tabSolicitudes')).show();
         } catch (error) {
@@ -184,6 +274,7 @@
                 respuesta: decision === 'RECHAZAR' ? confirmacion.value : null
             });
             avisar('success', respuesta.men);
+            if (decision === 'APROBAR') window.inventraMov?.refrescar?.();
         } catch (error) {
             avisar('error', error.message);
         }

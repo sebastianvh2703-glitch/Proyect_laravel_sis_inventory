@@ -22,8 +22,8 @@
     $tiles = [
         ['grupo' => 'Mover bienes', 'items' => [
             ['op' => 'traslado', 'permiso' => $puede('trasladar'), 'icono' => 'arrow-left-right', 'titulo' => 'Trasladar', 'texto' => 'Cambie de sala un bien de forma permanente.', 'sello' => 'Única vía para cambiar la sala'],
-            ['op' => 'entrega', 'permiso' => $puede('entregar'), 'icono' => 'person-check', 'titulo' => 'Entregar a un responsable', 'texto' => 'Asigne quién se hace cargo del bien.'],
-            ['op' => 'cambio_responsable', 'permiso' => $puede('asignar_responsable'), 'icono' => 'person-gear', 'titulo' => 'Cambiar de responsable', 'texto' => 'Pase la custodia a otra persona.'],
+            ['op' => 'entrega', 'permiso' => $puede('entregar'), 'icono' => 'person-check', 'titulo' => 'Entregar a un responsable', 'texto' => 'Para bienes sin responsable: asigne a quien se hará cargo.'],
+            ['op' => 'cambio_responsable', 'permiso' => $puede('asignar_responsable'), 'icono' => 'person-gear', 'titulo' => 'Cambiar de responsable', 'texto' => 'Para bienes con responsable: pase la custodia a otra persona.'],
             ['op' => 'prestamo', 'permiso' => $puede('prestar'), 'icono' => 'clock-history', 'titulo' => 'Prestar', 'texto' => 'Entrega temporal con fecha de retorno.'],
             ['op' => 'pedir', 'permiso' => $puedePedir, 'icono' => 'send', 'titulo' => 'Pedir a otra sala', 'texto' => 'Solicite un bien; su encargado decide y se le avisa.'],
         ]],
@@ -34,7 +34,7 @@
         ]],
     ];
 @endphp
-<div class="movimientos-page surface-card p-3 p-md-4 d-grid gap-3">
+<div class="movimientos-page tabla-estandar surface-card p-3 p-md-4 d-grid gap-3">
     <header class="modulo-cabecera">
         <div class="modulo-titulo">
             <span class="modulo-icono"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></span>
@@ -134,8 +134,8 @@
                     </details>
                 </form>
                 <div id="estadoCargaMovimientos" class="inventra-table-state inventra-table-state--inline" role="status" aria-live="polite" aria-atomic="true" aria-busy="true"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span data-table-state-message>Cargando movimientos…</span><button type="button" class="btn btn-sm btn-outline-primary" data-table-state-retry="movimientos" hidden>Reintentar</button></div>
-                <div class="movimientos-table-shell">
-                    <table id="dtMovimientosBien" class="table table-striped table-hover align-middle" aria-label="Historial de movimientos">
+                <div class="movimientos-table-shell catalogo-datatable-shell">
+                    <table id="dtMovimientosBien" class="table table-hover align-middle tabla-estandar__tabla" aria-label="Historial de movimientos">
                         <thead>
                             <tr>
                                 <th scope="col"><span class="movimiento-detail-header-icon" tabindex="0" role="img" aria-label="Ver detalle" data-bs-toggle="tooltip" data-bs-placement="top" title="Ver detalle"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span></th>
@@ -166,8 +166,8 @@
                     <button type="button" id="limpiarFiltroPrestamo" class="btn btn-sm btn-link" hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Limpiar</button>
                 </div>
                 <div id="estadoCargaPrestamos" class="inventra-table-state inventra-table-state--inline" role="status" aria-live="polite" aria-atomic="true" aria-busy="true"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span data-table-state-message>Cargando préstamos…</span><button type="button" class="btn btn-sm btn-outline-primary" data-table-state-retry="prestamos" hidden>Reintentar</button></div>
-                <div class="movimientos-table-shell">
-                    <table id="dtPrestamosBien" class="table table-striped table-hover align-middle" aria-label="Préstamos registrados">
+                <div class="movimientos-table-shell catalogo-datatable-shell">
+                    <table id="dtPrestamosBien" class="table table-hover align-middle tabla-estandar__tabla" aria-label="Préstamos registrados">
                         <thead>
                             <tr>
                                 <th scope="col"><span class="movimiento-detail-header-icon" tabindex="0" role="img" aria-label="Ver detalle" data-bs-toggle="tooltip" data-bs-placement="top" title="Ver detalle"><i class="fa-solid fa-circle-info" aria-hidden="true"></i></span></th>
@@ -267,6 +267,8 @@
         reactivar: @json(route('movimientos.reactivar'))
     };
 </script>
+<script src="{{ asset('vendor/datatables/buttons.html5.min.js') }}"></script>
+<script src="{{ asset('js/tabla-estandar.js') }}"></script>
 <script src="{{ asset('js/modulos/movimientosBien.js') }}"></script>
 <script src="{{ asset('js/modulos/solicitudesBien.js') }}"></script>
 <script src="{{ asset('js/modulos/operacionGuiada.js') }}"></script>

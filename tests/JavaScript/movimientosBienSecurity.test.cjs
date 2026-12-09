@@ -64,6 +64,6 @@ test('las dos tablas conectan sus datos dinámicos a los renderizadores seguros'
     assert.match(source, /data: 'detalles',[^\n]*render: renderBienesMovimiento/);
     assert.match(source, /data: 'detalles',[^\n]*render: renderUbicacionMovimiento/);
     assert.match(source, /data: 'detalles',[^\n]*render: renderResponsablesMovimiento/);
-    assert.match(source, /data-id="\$\{escapar\(id\)\}"/);
+    assert.match(source, /TablaEstandar\.boton\(\{ id, clase: 'btn-extender-prestamo'/);
     assert.match(source, /const notificarSeguro = \(tipo, mensaje\) => mostrarNotyf\(tipo, escapar\(mensaje\)\)/);
 });

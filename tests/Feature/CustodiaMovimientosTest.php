@@ -134,7 +134,7 @@ class CustodiaMovimientosTest extends TestCase
         $this->assertNotNull($bien);
         $this->assertSame([
             'idBien', 'etiqueta', 'cbi', 'codigoPatrimonial', 'descripcion', 'marca',
-            'modelo', 'idSala', 'nombreSalaActual', 'gruposActuales', 'estadoCodigo', 'enPrestamo', 'responsable', 'unidad', 'estadoNombre', 'salaEnInventario',
+            'modelo', 'idSala', 'nombreSalaActual', 'gruposActuales', 'estadoCodigo', 'enPrestamo', 'idResponsable', 'responsable', 'unidad', 'estadoNombre', 'salaEnInventario',
         ], array_keys($bien));
         $this->assertArrayNotHasKey('estados', $respuesta->json());
         $this->assertSame('CBI-SELECTOR-01', $bien['cbi']);
@@ -1240,12 +1240,36 @@ class CustodiaMovimientosTest extends TestCase
         ]);
     }
 
+    public function test_entregar_y_cambiar_responsable_tienen_cada_uno_su_proposito(): void
+    {
+        $this->withAuthenticatedSession(['nomRol' => 'Administrador']);
+        $bien = $this->crearBienParaAmbito($this->sala);
+        $otra = Personal::create(['nombre' => 'Otra', 'apellido' => 'Persona', 'st_registro' => true]);
+
+        // Cambiar exige que el bien ya tenga responsable.
+        $this->postJson('/movimientos-bienes/registrar', ['tipo' => 'CAMBIO_RESPONSABLE', 'bienes' => [$bien->idBien], 'idPersonalNuevo' => $this->personal->idPersonal])
+            ->assertStatus(409)->assertJsonFragment(['message' => 'Bien #' . $bien->idBien . ' no tiene responsable. Use «Entregar» para asignarle el primero.']);
+        // Entregar asigna al primer responsable.
+        $this->postJson('/movimientos-bienes/registrar', ['tipo' => 'ENTREGA', 'bienes' => [$bien->idBien], 'idPersonalNuevo' => $this->personal->idPersonal])->assertOk();
+        // Entregar de nuevo no vale: ya tiene responsable.
+        $this->postJson('/movimientos-bienes/registrar', ['tipo' => 'ENTREGA', 'bienes' => [$bien->idBien], 'idPersonalNuevo' => $otra->idPersonal])->assertStatus(409);
+        // Cambiar al mismo responsable tampoco.
+        $this->postJson('/movimientos-bienes/registrar', ['tipo' => 'CAMBIO_RESPONSABLE', 'bienes' => [$bien->idBien], 'idPersonalNuevo' => $this->personal->idPersonal])->assertStatus(409);
+        // Cambiar a otra persona sí.
+        $this->postJson('/movimientos-bienes/registrar', ['tipo' => 'CAMBIO_RESPONSABLE', 'bienes' => [$bien->idBien], 'idPersonalNuevo' => $otra->idPersonal])->assertOk();
+    }
+
     private function registrarMovimientoSintetico(array $bienes): int
     {
+        // Entregar solo admite bienes sin responsable y Cambiar solo bienes con responsable:
+        // el ayudante elige la operación que corresponde y usa una persona nueva cada vez.
+        $ids = array_map(fn (Bien $bien) => $bien->idBien, $bienes);
+        $conResponsable = DB::table('custodias_bien')->whereIn('idBien', $ids)->where('vigente', true)->exists();
+        $nuevo = Personal::create(['nombre' => 'Responsable', 'apellido' => 'Sintético ' . Str::random(6), 'st_registro' => true]);
         return $this->postJson('/movimientos-bienes/registrar', [
-                'tipo' => 'ENTREGA',
-                'bienes' => array_map(fn (Bien $bien) => $bien->idBien, $bienes),
-                'idPersonalNuevo' => $this->personal->idPersonal,
+                'tipo' => $conResponsable ? 'CAMBIO_RESPONSABLE' : 'ENTREGA',
+                'bienes' => $ids,
+                'idPersonalNuevo' => $nuevo->idPersonal,
             ])->assertOk()->json('idMovimientoBien');
     }
 

@@ -121,6 +121,7 @@ class OperacionesBienController extends Controller
                 ])->values(),
                 'estadoCodigo' => $bien->estadoOperativo?->codigo,
                 'enPrestamo' => $idsEnPrestamo->has($bien->idBien),
+                'idResponsable' => $bien->custodiaVigente?->idPersonal,
                 'responsable' => $bien->custodiaVigente?->personal
                     ? trim($bien->custodiaVigente->personal->nombre . ' ' . $bien->custodiaVigente->personal->apellido)
                     : null,
@@ -567,6 +568,24 @@ class OperacionesBienController extends Controller
             // Custodias del lote en un único orden estable, después de salas,
             // bienes, grupos y pivots. Evita lecturas y bloqueos por bien.
             $custodiasActuales = $operaciones->bloquearCustodiasActuales($idsBienesSolicitados);
+            // Cada operación tiene su propósito: Entregar asigna al primer responsable de un bien
+            // sin custodio; Cambiar responsable pasa la custodia de una persona a otra distinta.
+            // La aprobación de una solicitud entre salas conserva su regla propia.
+            if (!$this->solicitudAprobada && in_array($datos['tipo'], ['ENTREGA', 'CAMBIO_RESPONSABLE'], true)) {
+                foreach ($bienes as $bien) {
+                    $actual = $custodiasActuales->get((int) $bien->idBien)?->personal;
+                    $etiqueta = $bien->cbi ?: ($bien->codigoPatrimonial ?: 'Bien #' . $bien->idBien);
+                    if ($datos['tipo'] === 'ENTREGA' && $actual) {
+                        abort(409, "{$etiqueta} ya tiene responsable ({$actual->nombre} {$actual->apellido}). Use «Cambiar responsable» para pasarlo a otra persona.");
+                    }
+                    if ($datos['tipo'] === 'CAMBIO_RESPONSABLE' && !$actual) {
+                        abort(409, "{$etiqueta} no tiene responsable. Use «Entregar» para asignarle el primero.");
+                    }
+                    if ($datos['tipo'] === 'CAMBIO_RESPONSABLE' && (int) $actual->idPersonal === (int) $nuevoPersonal->idPersonal) {
+                        abort(409, "{$etiqueta} ya está a cargo de esa persona. Elija un responsable distinto.");
+                    }
+                }
+            }
             foreach ($bienes as $bien) {
                 $custodiaActual = $custodiasActuales->get((int) $bien->idBien);
                 $anterior = $custodiaActual?->personal;

@@ -32,7 +32,7 @@
                     <div data-paso="2" class="d-grid gap-3" hidden>
                         <div class="row g-3">
                             <div class="col-md-6 campo-sala-destino"><label for="salaDestinoMovimiento" class="form-label">Sala de destino</label><div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-door-open" aria-hidden="true"></i></span><select id="salaDestinoMovimiento" class="form-select"><option value="">Seleccione sala</option></select></div></div>
-                            <div class="col-md-6 campo-personal-destino"><label for="personalDestinoMovimiento" class="form-label">Nuevo responsable</label><div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span><select id="personalDestinoMovimiento" class="form-select"><option value="">Seleccione Personal</option></select></div></div>
+                            <div class="col-md-6 campo-personal-destino"><label for="personalDestinoMovimiento" class="form-label" id="etiquetaPersonalDestino">Responsable</label><div class="input-group campo-icono"><span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span><select id="personalDestinoMovimiento" class="form-select"><option value="">Seleccione Personal</option></select></div></div>
                         </div>
                         <section id="panelGruposTraslado" class="seccion-formulario campo-grupos-destino" hidden aria-labelledby="tituloGruposTraslado" aria-busy="false">
                             <h6 id="tituloGruposTraslado" class="mb-2">Ubicación y grupos actuales</h6>

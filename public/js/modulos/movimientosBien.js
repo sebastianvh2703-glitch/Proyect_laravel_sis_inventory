@@ -23,6 +23,7 @@ function etiquetaTipoMovimiento(valor) {
     })[String(valor ?? '').toUpperCase()] || String(valor ?? 'Sin tipo registrado');
 }
 
+const rotuloCbi = cbi => (/^\s*CBI\b/i.test(String(cbi)) ? String(cbi).trim() : `CBI ${cbi}`);
 function renderTipoMovimiento(valor, tipo) {
     const codigo = String(valor ?? '').toUpperCase();
     const iconos = {
@@ -100,7 +101,7 @@ function renderBienesMovimiento(filas, tipo) {
         const id = detalle.idBien ?? '—';
         const identificador = `Bien #${id}`;
         const descripcion = detalle.bien?.descripcion || 'Sin descripción registrada';
-        const cbi = detalle.bien?.cbi ? `CBI ${detalle.bien.cbi}` : '';
+        const cbi = detalle.bien?.cbi ? rotuloCbi(detalle.bien.cbi) : '';
         const secundario = [cbi, descripcion].filter(Boolean).join(' · ');
         return { texto: `${identificador} · ${secundario}`, principal: identificador, secundario, orden: `${String(id).padStart(12, '0')} ${secundario}` };
     }, 'bienes');
@@ -234,7 +235,7 @@ function renderDetallePrestamo(prestamo) {
     const bienes = detalles.length ? detalles.map(detalle => `
         <article class="movimiento-detail__asset">
             <h4>${escaparTextoMovimiento(`Bien #${detalle.idBien ?? '—'}`)}</h4>
-            ${detalle.bien?.cbi ? `<p class="movimiento-detail__identifier-secondary">CBI ${escaparTextoMovimiento(detalle.bien.cbi)}</p>` : ''}
+            ${detalle.bien?.cbi ? `<p class="movimiento-detail__identifier-secondary">${escaparTextoMovimiento(rotuloCbi(detalle.bien.cbi))}</p>` : ''}
             <p>${escaparTextoMovimiento(detalle.bien?.descripcion || 'Sin descripción registrada')}</p>
             <span class="movimiento-badge movimiento-badge--${detalle.devolucion ? 'success' : 'warning'}">${detalle.devolucion ? 'Devuelto' : 'Pendiente de devolución'}</span>
         </article>`).join('') : '<p class="movimiento-empty-value">No hay bienes asociados.</p>';
@@ -255,9 +256,9 @@ function renderDetallePrestamo(prestamo) {
 function columnasHistorialMovimiento(escapar) {
     return [
         { data: 'idMovimientoBien', width: '50px', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'movimiento') : '' },
-        { data: 'idMovimientoBien', width: '60px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
+        { data: 'idMovimientoBien', width: '72px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="tabla-id">#${escapar(v)}</span>` : (v ?? '') },
         { data: 'fechaMovimiento', width: '120px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'tipo', width: '130px', className: 'text-center movimiento-col-tipo', orderable: true, searchable: true, render: renderTipoMovimiento },
+        { data: 'tipo', width: '160px', className: 'text-center movimiento-col-tipo', orderable: true, searchable: true, render: renderTipoMovimiento },
         { data: 'detalles', width: '170px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
         { data: 'detalles', width: '170px', className: 'movimiento-col-ubicacion', orderable: true, searchable: true, render: renderUbicacionMovimiento },
         { data: 'detalles', width: '96px', className: 'movimiento-col-grupos', visible: false, orderable: true, searchable: true, render: renderGruposMovimiento },
@@ -270,17 +271,20 @@ function columnasHistorialMovimiento(escapar) {
 function columnasPrestamosMovimiento(escapar, editar) {
     return [
         { data: 'idPrestamoBien', width: '52px', className: 'text-center movimiento-col-detalle', orderable: false, searchable: false, render: (v, type) => type === 'display' ? botonDetalleMovimiento(v, 'prestamo') : '' },
-        { data: 'idPrestamoBien', width: '60px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="movimiento-id">#${escapar(v)}</span>` : (v ?? '') },
+        { data: 'idPrestamoBien', width: '72px', className: 'text-center movimiento-col-id', orderable: true, searchable: true, render: (v, type) => type === 'display' ? `<span class="tabla-id">#${escapar(v)}</span>` : (v ?? '') },
         { data: null, width: '100px', className: 'movimiento-col-destinatario', orderable: true, searchable: true, render: (_v, type, p) => renderTextoMovimiento(destinatarioPrestamo(p), type) },
         { data: 'detalles', width: '170px', className: 'movimiento-col-bienes', orderable: true, searchable: true, render: renderBienesMovimiento },
         { data: 'fechaPrestamo', width: '120px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
         { data: 'fechaPrevistaRetorno', width: '130px', className: 'text-center movimiento-col-fecha', orderable: true, searchable: true, render: renderFechaMovimiento },
-        { data: 'estado', width: '100px', className: 'text-center movimiento-col-estado', orderable: true, searchable: true, render: renderEstadoPrestamo },
+        { data: 'estado', width: '170px', className: 'col-centro movimiento-col-estado', orderable: true, searchable: true, render: renderEstadoPrestamo },
         { data: 'idPrestamoBien', width: '90px', className: 'text-center movimiento-col-acciones', orderable: false, searchable: false, render: (id, type, p) => {
             if (type !== 'display' || !editar || p.estado !== 'VIGENTE') return '';
             const detalle = (p.detalles || []).find(d => !d.devolucion);
             if (!detalle) return '';
-            return `<div class="movimiento-actions"><button class="btn btn-sm btn-outline-primary btn-extender-prestamo" data-id="${escapar(id)}" data-fecha="${escapar(p.fechaPrevistaRetorno)}" title="Extender plazo" aria-label="Extender plazo del préstamo ${escapar(id)}"><i class="bi bi-calendar-plus" aria-hidden="true"></i></button><button class="btn btn-sm btn-outline-success btn-devolver-prestamo" data-id="${escapar(detalle.idPrestamoBienDetalle)}" title="Registrar devolución" aria-label="Registrar devolución del bien"><i class="bi bi-box-arrow-in-left" aria-hidden="true"></i></button></div>`;
+            return TablaEstandar.grupo([
+                TablaEstandar.boton({ id, clase: 'btn-extender-prestamo', icono: 'calendar-plus', texto: 'Extender plazo', variante: 'editar', datos: { fecha: escapar(p.fechaPrevistaRetorno) } }),
+                TablaEstandar.boton({ id: detalle.idPrestamoBienDetalle, clase: 'btn-devolver-prestamo', icono: 'box-arrow-in-left', texto: 'Registrar devolución', variante: 'ver' })
+            ]);
         } }
     ];
 }
@@ -292,15 +296,15 @@ function renderEstadoPrestamo(valor, tipo, prestamo) {
     if (tipo === 'sort' || tipo === 'type') return normalizarTextoOrdenMovimiento(valor);
     if (tipo !== 'display') return etiqueta;
     const clase = vencido ? 'danger' : prestamo?.estado === 'VIGENTE' ? 'warning' : prestamo?.estado === 'DEVUELTO' ? 'success' : 'neutral';
-    const icono = vencido ? 'fa-triangle-exclamation' : prestamo?.estado === 'VIGENTE' ? 'fa-clock' : prestamo?.estado === 'DEVUELTO' ? 'fa-circle-check' : 'fa-circle-info';
-    return `<span class="movimiento-badge movimiento-badge--${clase}"><i class="fa-solid ${icono}" aria-hidden="true"></i>${escaparTextoMovimiento(etiqueta)}</span>`;
+    const icono = vencido ? 'exclamation-triangle' : prestamo?.estado === 'VIGENTE' ? 'clock' : prestamo?.estado === 'DEVUELTO' ? 'check-circle' : 'info-circle';
+    return `<span class="status-pill status-pill--${clase}"><i class="bi bi-${icono} me-1" aria-hidden="true"></i>${escaparTextoMovimiento(etiqueta)}</span>`;
 }
 
 function resumenBienesAlerta(bienes) {
     const filas = Array.isArray(bienes) ? bienes : [];
     if (!filas.length) return 'Bien asociado no disponible';
     const resumen = filas.slice(0, 2).map(bien => {
-        const identificador = bien.cbi ? `CBI ${bien.cbi}` : `Bien #${bien.idBien ?? '—'}`;
+        const identificador = bien.cbi ? rotuloCbi(bien.cbi) : `Bien #${bien.idBien ?? '—'}`;
         return `${identificador} · ${bien.descripcion || 'Sin descripción registrada'}`;
     });
     if (filas.length > resumen.length) resumen.push(`y ${filas.length - resumen.length} bien(es) más`);
@@ -561,7 +565,7 @@ function crearSelectorBienes(elemento) {
     function crearEtiquetaBien(bien) {
         const codigo = bien.codigoPatrimonial || bien.cbi || `Bien ${bien.idBien}`;
         const secundarios = [
-            bien.codigoPatrimonial && bien.cbi ? `CBI ${bien.cbi}` : '',
+            bien.codigoPatrimonial && bien.cbi ? rotuloCbi(bien.cbi) : '',
             bien.marca,
             bien.modelo,
         ].filter(Boolean);
@@ -784,6 +788,7 @@ $(function () {
         language: { emptyTable: '', zeroRecords: 'No se encontraron movimientos.', search: 'Buscar:', searchPlaceholder: 'Buscar en el historial' },
         initComplete: function () { this.api().table().container().querySelector('.dt-search input')?.setAttribute('aria-label', 'Buscar en el historial de movimientos'); },
         ordering: true,
+        exportacion: { formatos: ['copyHtml5', 'excelHtml5', 'pdfHtml5'], columnas: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
         columns: columnasHistorialMovimiento(escapar)
     });
     const prestamos = crearDataTable('#dtPrestamosBien', {
@@ -792,6 +797,7 @@ $(function () {
         language: { emptyTable: '', zeroRecords: 'No se encontraron préstamos.', search: 'Buscar:', searchPlaceholder: 'Buscar préstamos' },
         initComplete: function () { this.api().table().container().querySelector('.dt-search input')?.setAttribute('aria-label', 'Buscar en los préstamos'); },
         ordering: true,
+        exportacion: { formatos: ['copyHtml5', 'excelHtml5', 'pdfHtml5'], columnas: [1, 2, 3, 4, 5, 6] },
         columns: columnasPrestamosMovimiento(escapar, editar)
     });
 
@@ -934,7 +940,9 @@ $(function () {
         const tipo = $('#tipoMovimientoBien').val();
         const poner = (id, fn) => selectoresBienes.get(id)?.definirBloqueo(fn);
         poner('bienesMovimiento', bien => baseBloqueo(bien)
-            || (tipo !== 'TRASLADO' && !ESTADOS_LIBRES.includes(bien.estadoCodigo) ? `Su estado (${bien.estadoNombre || 'no disponible'}) no permite asignar responsable.` : ''));
+            || (tipo !== 'TRASLADO' && !ESTADOS_LIBRES.includes(bien.estadoCodigo) ? `Su estado (${bien.estadoNombre || 'no disponible'}) no permite asignar responsable.` : '')
+            || (tipo === 'ENTREGA' && bien.responsable ? `Ya tiene responsable (${bien.responsable}): use «Cambiar de responsable».` : '')
+            || (tipo === 'CAMBIO_RESPONSABLE' && !bien.responsable ? 'No tiene responsable: use «Entregar a un responsable» para asignarle el primero.' : ''));
         poner('bienesPrestamo', bien => baseBloqueo(bien)
             || (!ESTADOS_LIBRES.includes(bien.estadoCodigo) ? `Su estado (${bien.estadoNombre || 'no disponible'}) no permite prestarlo.` : ''));
         poner('bienIncidencia', bien => bien.salaEnInventario ? baseBloqueo(bien)
@@ -1009,8 +1017,8 @@ $(function () {
     const modalOperacionEl = document.getElementById('modalOperacion');
     const OPERACIONES = {
         traslado: { form: 'frmMovimientoBien', tipo: 'TRASLADO', icono: 'arrow-left-right', titulo: 'Trasladar bienes', sub: 'Cambio permanente de sala. Es la única vía para mover un bien.', fuente: 'bienesMovimiento', enviar: 'Registrar traslado', ayuda: 'Elija los bienes que cambian de sala. En el paso siguiente indicará la sala de destino y sus grupos.' },
-        entrega: { form: 'frmMovimientoBien', tipo: 'ENTREGA', icono: 'person-check', titulo: 'Entregar a un responsable', sub: 'Asigna quién se hace cargo del bien.', fuente: 'bienesMovimiento', enviar: 'Registrar entrega', ayuda: 'Elija los bienes que se entregan. Solo bienes disponibles o asignados, sin préstamo vigente.' },
-        cambio_responsable: { form: 'frmMovimientoBien', tipo: 'CAMBIO_RESPONSABLE', icono: 'person-gear', titulo: 'Cambiar de responsable', sub: 'Pasa la custodia a otra persona.', fuente: 'bienesMovimiento', enviar: 'Registrar cambio', ayuda: 'Elija los bienes cuya custodia pasa a otra persona.' },
+        entrega: { form: 'frmMovimientoBien', tipo: 'ENTREGA', icono: 'person-check', titulo: 'Entregar a un responsable', sub: 'Asigna al primer responsable de bienes sin custodio.', fuente: 'bienesMovimiento', enviar: 'Registrar entrega', ayuda: 'Solo aparecen como elegibles los bienes SIN responsable. Si un bien ya tiene responsable, use «Cambiar de responsable».' },
+        cambio_responsable: { form: 'frmMovimientoBien', tipo: 'CAMBIO_RESPONSABLE', icono: 'person-gear', titulo: 'Cambiar de responsable', sub: 'Pasa la custodia de una persona a otra.', fuente: 'bienesMovimiento', enviar: 'Registrar cambio', ayuda: 'Solo aparecen como elegibles los bienes CON responsable. Se registra de quién a quién pasa la custodia.' },
         prestamo: { form: 'frmPrestamoBien', icono: 'clock-history', titulo: 'Prestar bienes', sub: 'Entrega temporal con fecha de retorno.', fuente: 'bienesPrestamo' },
         pedir: { form: 'frmSolicitudBien', icono: 'send', titulo: 'Pedir a otra sala', sub: 'Su encargado decide y se le avisa.', fuente: null },
         incidencia: { form: 'frmIncidenciaBien', icono: 'exclamation-triangle', titulo: 'Reportar pérdida o robo', sub: 'Abre una investigación y bloquea el bien.', fuente: 'bienIncidencia' },
@@ -1070,6 +1078,7 @@ $(function () {
         abrirOperacion,
         cerrarOperacion,
         operacionExitosa,
+        refrescar: () => { listar(); cargarOpciones(); },
         datos: () => ({ bienes: datosBienes, salas, personales }),
         selector: id => selectoresBienes.get(id),
         actual: () => operacionActual,
@@ -1448,6 +1457,7 @@ $(function () {
         const tipo = $('#tipoMovimientoBien').val();
         $('.campo-sala-destino').toggle(tipo === 'TRASLADO');
         $('.campo-personal-destino').toggle(tipo !== 'TRASLADO');
+        $('#etiquetaPersonalDestino').text(tipo === 'ENTREGA' ? '¿A quién se entrega?' : 'Nuevo responsable');
         $('#panelGruposTraslado').prop('hidden', tipo !== 'TRASLADO');
         if (tipo !== 'TRASLADO') {
             solicitudGruposDestino++;

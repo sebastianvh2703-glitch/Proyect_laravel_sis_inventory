@@ -47,6 +47,11 @@
 
     // Devuelve el texto del problema del paso, o '' si todo está bien.
     function problema(form, paso) {
+        if (form.id === 'frmSolicitudBien') {
+            const evento = new CustomEvent('operacion:validar', { detail: { paso, problema: '' } });
+            form.dispatchEvent(evento);
+            return evento.detail.problema;
+        }
         const esMov = form.id === 'frmMovimientoBien';
         const idFuente = esMov ? 'bienesMovimiento' : 'bienesPrestamo';
         if (paso === 1) {
@@ -69,7 +74,10 @@
                 }
                 return '';
             }
-            return valor('personalDestinoMovimiento') ? '' : 'Elija al nuevo responsable.';
+            const nuevo = valor('personalDestinoMovimiento');
+            if (!nuevo) return tipo === 'ENTREGA' ? 'Elija a quién se entrega.' : 'Elija al nuevo responsable.';
+            if (tipo === 'CAMBIO_RESPONSABLE' && bienesElegidos(idFuente).some(b => String(b.idResponsable) === nuevo)) return 'Alguno de los bienes ya está a cargo de esa persona. Elija un responsable distinto.';
+            return '';
         }
         if (paso === 2) {
             if (valor('tipoDestinatarioPrestamo') === 'EXTERNO') {
@@ -90,6 +98,7 @@
     }
 
     function resumir(form) {
+        if (form.id === 'frmSolicitudBien') { form.dispatchEvent(new CustomEvent('operacion:resumir')); return; }
         const esMov = form.id === 'frmMovimientoBien';
         const caja = document.getElementById(esMov ? 'resumenOperacionMovimiento' : 'resumenOperacionPrestamo');
         if (!caja) return;
@@ -110,7 +119,12 @@
                 caja.append(linea('Sala de destino', salas.find(s => String(s.idSala) === valor('salaDestinoMovimiento'))?.nombre || '—'));
                 caja.append(linea('Grupos', document.getElementById('resumenGruposDestino').textContent || 'Sin grupo'));
             } else {
-                caja.append(linea('Nuevo responsable', personales.find(p => String(p.idPersonal) === valor('personalDestinoMovimiento'))?.nombre || '—'));
+                const nombreNuevo = personales.find(p => String(p.idPersonal) === valor('personalDestinoMovimiento'))?.nombre || '—';
+                if (valor('tipoMovimientoBien') === 'CAMBIO_RESPONSABLE') {
+                    const anteriores = [...new Set(elegidos.map(b => b.responsable).filter(Boolean))];
+                    caja.append(linea('De', anteriores.join(', ') || '—'));
+                }
+                caja.append(linea(valor('tipoMovimientoBien') === 'ENTREGA' ? 'Se entrega a' : 'Pasa a', nombreNuevo));
             }
         } else {
             const externo = valor('tipoDestinatarioPrestamo') === 'EXTERNO';
