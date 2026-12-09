@@ -357,7 +357,7 @@ class BienSecurityIntegrityTest extends TestCase
             'descripcion' => 'Descripción actualizada',
         ]);
 
-        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien])
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien, 'motivoBaja' => 'DETERIORO'])
             ->assertOk()->assertJsonPath('activo', false);
         $this->assertDatabaseHas('bienes', [
             'idBien' => $bien->idBien,
@@ -369,6 +369,41 @@ class BienSecurityIntegrityTest extends TestCase
         $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien])
             ->assertOk()->assertJsonPath('activo', true);
         $this->assertDatabaseHas('bienes', ['idBien' => $bien->idBien, 'st_registro' => true]);
+    }
+
+    public function test_baja_exige_motivo_guarda_trazabilidad_y_se_revierte_si_no_fue_enviada(): void
+    {
+        $this->autenticar('Administrador');
+        $bien = $this->crearBien(['cbi' => 'BAJA-01']);
+
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien])->assertUnprocessable()->assertJsonValidationErrors('motivoBaja');
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien, 'motivoBaja' => 'OTRO'])->assertUnprocessable()->assertJsonValidationErrors('detalleBaja');
+        $this->assertTrue($bien->fresh()->st_registro);
+
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien, 'motivoBaja' => 'OBSOLESCENCIA'])->assertOk()->assertJsonPath('activo', false);
+        $baja = $bien->fresh();
+        $this->assertFalse($baja->st_registro);
+        $this->assertSame('OBSOLESCENCIA', $baja->motivoBaja);
+        $this->assertSame('PENDIENTE', $baja->tramiteBaja);
+        $this->assertNotNull($baja->fechaBaja);
+
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien])->assertOk()->assertJsonPath('activo', true);
+        $this->assertNull($bien->fresh()->motivoBaja);
+
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien, 'motivoBaja' => 'ROBO'])->assertOk();
+        $bien->fresh()->update(['tramiteBaja' => 'ENVIADO', 'oficioBaja' => 'OF-123']);
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien])->assertStatus(409);
+        $this->assertFalse($bien->fresh()->st_registro);
+    }
+
+    public function test_baja_se_rechaza_con_inventario_abierto_en_la_sala(): void
+    {
+        $this->autenticar('Administrador');
+        $bien = $this->crearBien(['cbi' => 'BAJA-02']);
+        $this->crearInventario($this->programa, $this->sala, 'ABIERTO');
+
+        $this->postJson('/bien/eliminar', ['id_bien' => $bien->idBien, 'motivoBaja' => 'DETERIORO'])->assertStatus(409);
+        $this->assertTrue($bien->fresh()->st_registro);
     }
 
     public function test_coordinador_y_asistente_pueden_operar_en_sus_programas_asignados(): void

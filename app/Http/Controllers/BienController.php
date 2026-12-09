@@ -390,13 +390,56 @@ class BienController extends Controller
         return response()->json(['men' => 'Bien actualizado con éxito.']);
     }
 
+    /**
+     * Alterna activo/inactivo. Desactivar es dar de baja: exige motivo, queda fecha y trámite
+     * pendiente, y se rechaza si el bien está comprometido (préstamo, investigación, inventario abierto).
+     */
     public function eliminarBien(Request $request)
     {
         $bien = $this->obtenerBienAutorizado((int) $request->id_bien);
         $this->asegurarAccesoSala($bien->idSala ? (int) $bien->idSala : null, true);
-        $nuevoEstado = !$bien->st_registro;
-        $bien->update(['st_registro' => $nuevoEstado]);
 
-        return response()->json(['men' => $nuevoEstado ? 'Bien activado con éxito.' : 'Bien desactivado con éxito.', 'activo' => $nuevoEstado]);
+        if (!$bien->st_registro) {
+            return $this->reactivarBaja($bien);
+        }
+
+        $datos = $request->validate([
+            'motivoBaja' => ['required', 'string', 'in:' . implode(',', array_keys(Bien::MOTIVOS_BAJA))],
+            'detalleBaja' => ['nullable', 'string', 'max:250', 'required_if:motivoBaja,OTRO'],
+        ], [
+            'motivoBaja.required' => 'Indique el motivo de la baja.',
+            'motivoBaja.in' => 'El motivo de baja no es válido.',
+            'detalleBaja.required_if' => 'Describa el motivo cuando elige «Otro motivo».',
+        ]);
+
+        DB::transaction(function () use ($bien, $datos) {
+            $bien = Bien::query()->lockForUpdate()->findOrFail($bien->idBien);
+            abort_if(DB::table('prestamos_bien_vigentes')->where('idBien', $bien->idBien)->exists(), 409, 'No se puede dar de baja un bien con préstamo vigente. Registre primero su devolución.');
+            abort_if(\App\Models\IncidenciaBien::query()->where('idBien', $bien->idBien)->where('estado', 'INVESTIGACION')->exists(), 409, 'No se puede dar de baja un bien en investigación. Resuelva primero la incidencia.');
+            abort_if($bien->idSala && \App\Models\Inventario::query()->where('idSala', $bien->idSala)->where('st_registro', true)->where('st_inventario', 'ABIERTO')->exists(), 409, 'La sala tiene un inventario abierto. Ciérrelo antes de dar de baja el bien.');
+            $bien->custodias()->where('vigente', true)->update(['vigente' => null, 'fechaFin' => now(), 'idUsuarioFin' => (int) session('idUsuario', 0) ?: null]);
+            $bien->update([
+                'st_registro' => false,
+                'fechaBaja' => now(),
+                'motivoBaja' => $datos['motivoBaja'],
+                'detalleBaja' => trim((string) ($datos['detalleBaja'] ?? '')) ?: null,
+                'tramiteBaja' => 'PENDIENTE',
+                'oficioBaja' => null,
+                'fechaEnvioBaja' => null,
+            ]);
+        });
+
+        return response()->json(['men' => 'Bien dado de baja con éxito.', 'activo' => false]);
+    }
+
+    private function reactivarBaja(Bien $bien)
+    {
+        abort_if($bien->tramiteBaja === 'ENVIADO', 409, 'Esta baja ya fue enviada a la DRELM' . ($bien->oficioBaja ? ' (oficio ' . $bien->oficioBaja . ')' : '') . ' y no puede revertirse desde aquí.');
+        $bien->update([
+            'st_registro' => true, 'fechaBaja' => null, 'motivoBaja' => null, 'detalleBaja' => null,
+            'tramiteBaja' => null, 'oficioBaja' => null, 'fechaEnvioBaja' => null,
+        ]);
+
+        return response()->json(['men' => 'Bien activado con éxito.', 'activo' => true]);
     }
 }

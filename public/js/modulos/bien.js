@@ -113,7 +113,7 @@ $(document).ready(function () {
                 }
 
                 const botonEstado = row.st_registro
-                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnEliminar', icono: 'x-circle', texto: `Desactivar bien ${idSeguro}`, variante: 'desactivar' })
+                    ? TablaEstandar.boton({ id: idSeguro, clase: 'btnEliminar', icono: 'x-circle', texto: `Dar de baja el bien ${idSeguro}`, variante: 'desactivar' })
                     : TablaEstandar.boton({ id: idSeguro, clase: 'btnEliminar', icono: 'check-circle', texto: `Activar bien ${idSeguro}`, variante: 'activar' });
                 const botonEditar = row.st_registro
                     ? TablaEstandar.boton({ id: idSeguro, clase: 'btnEditar', icono: 'pencil', texto: `Editar bien ${idSeguro}`, variante: 'editar' }) : '';
@@ -951,20 +951,44 @@ $(document).ready(function () {
         const id = $(this).data('id');
         const fila = table.row($(this).closest('tr')).data();
         const activar = fila && !fila.st_registro;
-        Mconfirmar(activar ? 'Activar bien' : 'Desactivar bien', activar ? '¿Deseas volver a activar este bien?' : '¿Deseas desactivar este bien?', function () {
-            $.ajax({
-                type: 'POST',
-                url: window.urlEliminar,
-                data: { id_bien: id },
-                success: function (response) {
-                    mostrarNotyf('success', response.men || 'Bien desactivado.');
+        const enviar = function (datos) {
+            return $.ajax({ type: 'POST', url: window.urlEliminar, data: Object.assign({ id_bien: id }, datos) })
+                .done(function (response) {
+                    mostrarNotyf('success', response.men || 'Bien actualizado.');
                     listarBienes();
-                },
-                error: function (xhr) {
-                    mostrarNotyf('error', xhr.responseJSON?.men || 'No se pudo eliminar.');
+                })
+                .fail(function (xhr) {
+                    const errores = Object.values(xhr.responseJSON?.errors || {}).flat().join(' ');
+                    mostrarNotyf('error', errores || xhr.responseJSON?.message || xhr.responseJSON?.men || 'No se pudo completar la operación.');
+                });
+        };
+        if (activar) {
+            Mconfirmar('Activar bien', '¿Deseas volver a activar este bien? Dejará de figurar como baja.', function () { enviar({}); });
+            return;
+        }
+        const motivos = window.motivosBaja || {};
+        const opciones = Object.entries(motivos).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+        window.Swal.fire({
+            title: 'Dar de baja el bien',
+            html: `<p class="text-start small text-muted mb-3">El bien deja de contarse en la sala, se cierra su responsable y pasa al reporte de bajas para enviarlo a la DRELM.</p>
+                <label class="form-label d-block text-start fw-semibold" for="swMotivoBaja">Motivo de la baja</label>
+                <select id="swMotivoBaja" class="swal2-select m-0 w-100">${opciones}</select>
+                <label class="form-label d-block text-start fw-semibold mt-3" for="swDetalleBaja">Detalle <span class="fw-normal text-muted">(obligatorio si elige «Otro motivo»)</span></label>
+                <textarea id="swDetalleBaja" class="swal2-textarea m-0 w-100" maxlength="250" rows="2"></textarea>`,
+            showCancelButton: true,
+            confirmButtonText: 'Dar de baja',
+            cancelButtonText: 'Cancelar',
+            focusConfirm: false,
+            preConfirm: function () {
+                const motivoBaja = document.getElementById('swMotivoBaja').value;
+                const detalleBaja = document.getElementById('swDetalleBaja').value.trim();
+                if (motivoBaja === 'OTRO' && !detalleBaja) {
+                    window.Swal.showValidationMessage('Describa el motivo de la baja.');
+                    return false;
                 }
-            });
-        });
+                return { motivoBaja, detalleBaja };
+            }
+        }).then(function (r) { if (r.isConfirmed) enviar(r.value); });
     });
 
     $('#agregarBien').on('hidden.bs.modal', function () {

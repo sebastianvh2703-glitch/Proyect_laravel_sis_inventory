@@ -93,6 +93,7 @@
         window.urlObtenerId = "{{ route('obtener.bien') }}";
         window.urlEditar = "{{ route('bien.editar') }}";
         window.urlEliminar = "{{ route('bien.eliminar') }}";
+        window.motivosBaja = @json(\App\Models\Bien::MOTIVOS_BAJA);
         window.urlAgregarReferenciaHistorica = "{{ route('bien.referencia-historica.agregar') }}";
         window.urlListarSalas = "{{ route('sala.lista') }}";
         window.urlListarProgramas = "{{ route('programaestudio.lista') }}";

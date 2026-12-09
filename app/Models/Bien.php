@@ -9,6 +9,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Bien extends Model
 {
+    public const MOTIVOS_BAJA = [
+        'DETERIORO' => 'Deterioro o mal estado',
+        'OBSOLESCENCIA' => 'Obsolescencia',
+        'PERDIDA' => 'Pérdida',
+        'ROBO' => 'Robo',
+        'OTRO' => 'Otro motivo',
+    ];
+
     use HasFactory, SoftDeletes, Auditable;
 
     protected $table = 'bienes';
@@ -30,6 +38,12 @@ class Bien extends Model
         'serieMedida',
         'color',
         'otrasEspecificaciones',
+        'fechaBaja',
+        'motivoBaja',
+        'detalleBaja',
+        'tramiteBaja',
+        'oficioBaja',
+        'fechaEnvioBaja',
         'st_registro',
         'idUsuarioCrea',
         'fechaCrea',
@@ -43,6 +57,8 @@ class Bien extends Model
         'st_registro' => 'boolean',
         'fechaCrea' => 'datetime',
         'fechaModifica' => 'datetime',
+        'fechaBaja' => 'datetime',
+        'fechaEnvioBaja' => 'datetime',
     ];
 
     protected static function booted(): void
